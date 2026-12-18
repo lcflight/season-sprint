@@ -4,9 +4,13 @@
 //
 // memory = {
 //   v: 1,
-//   metals:  { Gold: { desc, n, source } },   // templates; source "auto" | "learned"
+//   metals:  { Gold: { desc, n, source } },   // World Tour templates; source "auto" | "learned"
 //   pending: [{ id, metal, desc, sessions, createdAt }],
+//   ranked:  { metals, pending },             // Ranked badges: same learning, own art
 // }
+//
+// The functions below take a "bank" ({ metals, pending }): the memory itself
+// for World Tour, memory.ranked for Ranked (see bankFor).
 //
 // Learning:
 //   - "auto": below 24,000 the readout names the badge, so Bronze, Silver and
@@ -28,7 +32,23 @@ const AUTO_WEIGHT_MAX = 20 // auto templates follow slow drift (lighting, HDR)
 const PENDING_MAX = 12
 
 export function emptyMemory() {
-  return { v: 1, metals: {}, pending: [] }
+  return { v: 1, metals: {}, pending: [], ranked: { metals: {}, pending: [] } }
+}
+
+/** The template bank for a mode: Ranked badges look different from World Tour's. */
+export function bankFor(mem, mode) {
+  if (mode !== 'ranked') return mem
+  if (!mem.ranked) mem.ranked = { metals: {}, pending: [] }
+  return mem.ranked
+}
+
+function loadBank(b) {
+  const metals = {}
+  for (const [k, t] of Object.entries(b?.metals || {})) {
+    if (METALS.includes(k) && Array.isArray(t?.desc)) metals[k] = t
+  }
+  const pending = Array.isArray(b?.pending) ? b.pending.filter((p) => METALS.includes(p?.metal) && Array.isArray(p.desc)) : []
+  return { metals, pending }
 }
 
 /** A stored memory, or an empty one if it's missing or malformed. */
@@ -36,11 +56,7 @@ export function loadMemory(raw) {
   try {
     const m = typeof raw === 'string' ? JSON.parse(raw) : raw
     if (!m || m.v !== 1 || typeof m.metals !== 'object' || !Array.isArray(m.pending)) return emptyMemory()
-    const metals = {}
-    for (const [k, t] of Object.entries(m.metals)) {
-      if (METALS.includes(k) && Array.isArray(t?.desc)) metals[k] = t
-    }
-    return { v: 1, metals, pending: m.pending.filter((p) => METALS.includes(p?.metal) && Array.isArray(p.desc)) }
+    return { v: 1, ...loadBank(m), ranked: loadBank(m.ranked) }
   } catch {
     return emptyMemory()
   }
@@ -192,4 +208,56 @@ export function resolvePostCapRead(value, anchor) {
     return { total: null, why: `doesn't fit your saved ${anchor.toLocaleString()}` }
   }
   return { total, label: badgeLabel(n), why: '' }
+}
+
+// ── Ranked ────────────────────────────────────────────────────────────────
+// Leagues Bronze … Diamond span 10,000 RS in four tiers of 2,500 (Tier 4
+// lowest); the MODES panel shows RS within the tier ("189 / 2,499"). With the
+// metal (league) and tier from the badge, the total needs no saved score.
+
+export const RANKED_METALS = METALS.slice(0, 5)
+const RANKED_LEAGUE = 10000
+const RANKED_TIER = 2500
+
+/** Season rank score from the badge, or null if it isn't a ranked badge. */
+export function rankedTotalFromBadge(value, metal, tier) {
+  const league = RANKED_METALS.indexOf(metal)
+  if (league < 0 || !(tier >= 1 && tier <= 4) || !(value >= 0 && value < RANKED_TIER)) return null
+  return league * RANKED_LEAGUE + (4 - tier) * RANKED_TIER + value
+}
+
+/** "Gold 2" for a ranked total. */
+export function rankedLabel(total) {
+  const league = Math.min(RANKED_METALS.length - 1, Math.floor(total / RANKED_LEAGUE))
+  const tier = 4 - Math.min(3, Math.floor((total - league * RANKED_LEAGUE) / RANKED_TIER))
+  return `${RANKED_METALS[league]} ${tier}`
+}
+
+/**
+ * Name the badge behind a ranked read that the saved score couldn't place.
+ * Same shape as resolveCapRead: { total, label, source, match, why }.
+ */
+export function resolveRankedRead({ bank, badge, value, answers = [] }) {
+  const match = badge?.desc ? identify(bank, badge.desc) : { metal: null, score: 0, secondMetal: null, secondScore: 0, confident: false, source: 'none' }
+  const fail = (why) => ({ total: null, label: null, source: null, match, why })
+  if (!badge?.desc) return fail('no badge picture')
+  const place = (metal, tier, source) => {
+    const total = rankedTotalFromBadge(value, metal, tier)
+    if (total === null) return fail(`${metal} ${tier} isn't a ranked badge`)
+    return { total, label: `${metal} ${tier}`, source, match, why: '' }
+  }
+  if (match.confident) {
+    if (badge.tier === null || badge.tier === undefined) return fail(`looks ${match.metal}, but the tier number is unreadable`)
+    return place(match.metal, badge.tier, 'template')
+  }
+  const a = nearest(answers, badge.desc)
+  if (a) {
+    // Ranked score goes down as well as up, so without a readable tier the
+    // earlier answer's tier may be stale: ask again.
+    if (badge.tier === null || badge.tier === undefined) return fail('tier number unreadable since your answer')
+    return place(parseBadgeLabel(a.label).metal, badge.tier, 'answer')
+  }
+  return fail(match.metal
+    ? `not sure of the league (${match.metal} ${match.score.toFixed(2)}${match.secondMetal ? `, ${match.secondMetal} ${match.secondScore.toFixed(2)}` : ''})`
+    : 'ranked badge not learned yet')
 }

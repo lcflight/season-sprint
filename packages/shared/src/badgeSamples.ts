@@ -29,8 +29,12 @@ export const BadgeSampleKindSchema = z.enum(["prompt", "auto", "known"]);
 
 export const BADGE_IMAGE_MAX_CHARS = 60_000; // base64, ~45 KB
 
+export const BadgeSampleModeSchema = z.enum(["world-tour", "ranked"]);
+
 export const CreateBadgeSampleInputSchema = z.object({
   consent: z.literal(true),
+  // Older clients send World Tour samples without it.
+  mode: BadgeSampleModeSchema.default("world-tour"),
   kind: BadgeSampleKindSchema,
   image: z.string().min(1).max(BADGE_IMAGE_MAX_CHARS).regex(/^[A-Za-z0-9+/=]+$/),
   imageType: z.enum(["image/webp", "image/png"]),

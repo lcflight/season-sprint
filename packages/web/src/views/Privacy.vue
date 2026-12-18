@@ -58,7 +58,7 @@ export default { name: "PrivacyView" };
         <strong>Badge pictures (off unless you turn them on).</strong> The
         tracker card has an option to share badge pictures to help improve
         badge reading. Only if you turn it on, the tracker sends us a small
-        picture of your World Tour badge (about 96×137 pixels, nothing else
+        picture of your World Tour or ranked badge (about 96×137 pixels, nothing else
         from your screen), what the tracker read from it, the badge you picked
         when it asked, your capture resolution and a random ID for that
         tracking session. They're linked to your account, seen only by the

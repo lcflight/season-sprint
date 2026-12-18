@@ -114,6 +114,26 @@ describe("badge samples", () => {
     expect(del).toEqual({ deleted: 2 });
   });
 
+  it("stores the mode, defaults it for old clients, and filters by it", async () => {
+    await call(d1, "/me/records", { method: "POST", body: JSON.stringify({ date: "2026-12-01", winPoints: 1 }) });
+    const old: Record<string, unknown> = sample();
+    delete old.mode;
+    await call(d1, "/me/badge-samples", { method: "POST", body: JSON.stringify(old) });
+    await call(d1, "/me/badge-samples", {
+      method: "POST",
+      body: JSON.stringify(sample({ mode: "ranked", required: 2499, inRank: 189, userLabel: "Gold 2", decidedLabel: "Gold 2" })),
+    });
+    const all = (await (await call(d1, "/admin/badge-samples", {}, true)).json());
+    expect(all.map((r) => r.mode).sort()).toEqual(["ranked", "world-tour"]);
+    const ranked = (await (await call(d1, "/admin/badge-samples?mode=ranked", {}, true)).json());
+    expect(ranked.map((r) => r.mode)).toEqual(["ranked"]);
+    const m = (await (await call(d1, "/admin/badge-metrics?mode=ranked", {}, true)).json());
+    expect(m.mode).toBe("ranked");
+    expect(m.totals.samples).toBe(1);
+    const bad = await call(d1, "/me/badge-samples", { method: "POST", body: JSON.stringify(sample({ mode: "cashout" })) });
+    expect(bad.status).toBe(400);
+  });
+
   it("keeps the admin endpoints admin-only", async () => {
     expect((await call(d1, "/admin/badge-samples")).status).toBe(403);
     expect((await call(d1, "/admin/badge-metrics")).status).toBe(403);
@@ -150,7 +170,7 @@ describe("badge samples", () => {
 
 describe("badgeMetrics", () => {
   const base: BadgeSampleRow = {
-    id: "x", userId: "u", kind: "known", required: 8000, inRank: 1, tierRead: 2, tierScore: 0.9,
+    id: "x", userId: "u", mode: "world-tour", kind: "known", required: 8000, inRank: 1, tierRead: 2, tierScore: 0.9,
     predictedMetal: "Bronze", predictedScore: 0.97, secondMetal: "Silver", secondScore: 0.7,
     templateSource: "auto", knownLabel: "Bronze 2", userLabel: null, decidedLabel: "Bronze 2",
     learnEvent: "none", confirmations: 0, captureWidth: 2560, captureHeight: 1440, sessionId: "s",

@@ -93,6 +93,7 @@ model BadgeSample {
   id             String    @id @default(uuid())
   User           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId         String
+  mode           String    @default("world-tour")
   kind           String
   image          String
   imageType      String

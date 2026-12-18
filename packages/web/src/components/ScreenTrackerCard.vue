@@ -24,9 +24,10 @@
         </template>
         at {{ timeOf(state.lastSaved.at) }}
       </p>
-      <p v-if="mode === 'ranked' && state.rankedAnchor === null" class="tc-warn">
-        No ranked score saved this season yet. Enter your current one below so
-        ranked reads can be placed.
+      <p v-if="mode === 'ranked' && state.rankedAnchor === null" class="tc-text">
+        No ranked score saved this season yet. The tracker will ask which
+        badge you're on until it learns your league's badge, or you can enter
+        your current score below.
       </p>
       <p v-else-if="mode === 'ranked'" class="tc-text">
         Placing ranked reads from your saved
@@ -54,8 +55,9 @@
         you play, so you don't have to enter it. No app to install.
       </p>
       <p v-if="mode === 'ranked'" class="tc-text">
-        Enter your rank score below once each season first. The game only shows
-        your score within your tier, so the tracker works out the total from it.
+        The game only shows your score within your tier, so the tracker works
+        out the total from your saved score or, once it has learned them, from
+        your badge. Until then it may ask which badge you're on.
       </p>
       <p v-if="state.status === 'error'" class="tc-warn">{{ state.error }}</p>
       <div class="tc-row">
@@ -117,7 +119,7 @@
       </p>
     </details>
 
-    <div v-if="mode === 'world-tour'" class="tc-share">
+    <div class="tc-share">
       <label class="tc-share-toggle">
         <input
           type="checkbox"
@@ -128,7 +130,7 @@
       </label>
       <p class="tc-hint">
         Off by default. When on, the tracker sends a small picture of your
-        World Tour badge (nothing else from your screen), what it read and
+        World Tour or ranked badge (nothing else from your screen), what it read and
         the badge you pick when it asks. Only the developer sees them.
         <template v-if="state.sharedCount !== null">
           You've shared {{ state.sharedCount }}.
@@ -210,7 +212,9 @@
         aria-labelledby="tc-badge-title"
       >
         <header class="modal-header">
-          <h3 id="tc-badge-title">Which World Tour badge is this?</h3>
+          <h3 id="tc-badge-title">
+            Which {{ state.badgePrompt.mode === "ranked" ? "ranked" : "World Tour" }} badge is this?
+          </h3>
         </header>
         <section class="modal-body tc-badge">
           <div class="tc-badge-top">
@@ -219,7 +223,14 @@
               class="tc-badge-img"
               aria-label="Your badge, as the tracker sees it"
             ></canvas>
-            <p class="tc-text">
+            <p v-if="state.badgePrompt.mode === 'ranked'" class="tc-text">
+              The game shows
+              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 2,499</strong>,
+              your score within the tier, so the tracker needs your league and
+              tier to save it. Pick the badge on the left of the Rank Score
+              panel.
+            </p>
+            <p v-else class="tc-text">
               From Gold 2 up every badge needs 24,000 fans, so the tracker has
               to know your badge to save
               <strong>{{ state.badgePrompt.value.toLocaleString() }} / 24,000</strong>.
@@ -282,7 +293,7 @@
               Only the score it reads is saved to your account, the same as
               entering it yourself. (If you turn on
               <em>Share badge pictures</em>, small pictures of your World Tour
-              badge are sent too. It's off unless you turn it on.)
+              or ranked badge are sent too. It's off unless you turn it on.)
             </li>
             <li>
               Stop at any time with <strong>Stop</strong> here or your
@@ -360,19 +371,19 @@ const MODE_NAMES = { "world-tour": "World Tour", ranked: "Ranked" };
 
 const {
   state, start, stop, isSupported, onPreview, requestPreview, snapshot,
-  answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges, badgeChoices,
+  answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges,
 } = useScreenTracker();
 
 // The prompt's badge buttons, one row per metal: Gold 2, Gold 1, Platinum 4 …
-const badgeGroups = (() => {
+const badgeGroups = computed(() => {
   const groups = [];
-  for (const label of badgeChoices()) {
+  for (const label of state.badgePrompt?.choices || []) {
     const metal = label.split(" ")[0];
     if (!groups.length || groups[groups.length - 1].metal !== metal) groups.push({ metal, labels: [] });
     groups[groups.length - 1].labels.push(label);
   }
   return groups;
-})();
+});
 
 const badgeCanvas = ref(null);
 watch(
@@ -429,7 +440,7 @@ async function deleteShared() {
   }
 }
 onMounted(() => {
-  if (props.mode === "world-tour") refreshSharedCount().catch(() => {});
+  refreshSharedCount().catch(() => {});
 });
 const supported = isSupported();
 const showNotice = ref(false);
@@ -495,7 +506,7 @@ const statusText = computed(() => {
   if (v.startsWith("not on the MODES tab"))
     return "Watching for the MODES tab or a post-match score";
   if (v.includes("too low")) return "Game resolution too low to read";
-  if (state.badgePrompt) return "Waiting for you to name your World Tour badge";
+  if (state.badgePrompt) return "Waiting for you to name your badge";
   if (v.includes("fans this season")) return "Reading your World Tour score";
   if (v.startsWith("ranked:") && v.includes("not saving"))
     return "Read your ranked score, but couldn't place it";

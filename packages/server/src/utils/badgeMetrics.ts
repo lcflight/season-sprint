@@ -8,6 +8,7 @@
 export interface BadgeSampleRow {
   id: string;
   userId: string;
+  mode: string;
   kind: string;
   required: number;
   inRank: number;

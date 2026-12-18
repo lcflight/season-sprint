@@ -107,6 +107,9 @@ async function userTag(userId: string): Promise<string> {
     .join("");
 }
 
+const modeParam = (v: string | undefined) =>
+  v === "world-tour" || v === "ranked" ? v : undefined;
+
 function parseDateParam(v: string | undefined): Date | undefined {
   if (!v) return undefined;
   const d = new Date(v);
@@ -120,6 +123,7 @@ admin.get("/badge-samples", async (c) => {
     limit,
     before: parseDateParam(c.req.query("before")),
     kind: c.req.query("kind") || undefined,
+    mode: modeParam(c.req.query("mode")),
     reviewed: reviewedQ === "yes" ? true : reviewedQ === "no" ? false : undefined,
   });
   const tags = new Map<string, string>();
@@ -153,8 +157,9 @@ admin.patch(
 admin.get("/badge-metrics", async (c) => {
   const days = Math.min(365, Math.max(1, Number(c.req.query("days")) || 30));
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const rows = await c.get("db").listBadgeSamples({ limit: 20000, since });
-  return c.json({ days, ...badgeMetrics(rows) });
+  const mode = modeParam(c.req.query("mode"));
+  const rows = await c.get("db").listBadgeSamples({ limit: 20000, since, mode });
+  return c.json({ days, mode: mode ?? "all", ...badgeMetrics(rows) });
 });
 
 export default admin;
