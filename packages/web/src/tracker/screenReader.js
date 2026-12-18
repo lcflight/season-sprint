@@ -20,7 +20,7 @@
 // where data is RGBA bytes (as from getImageData), w*h*4 long.
 
 import { fansTotalFromReadout, FANS_CAP } from '@/utils/fans'
-import { badgeRect, badgeDescriptor, badgeThumb } from './badgeReader'
+import { badgeRect, pictureRect, badgeDescriptor, badgeThumb } from './badgeReader'
 
 export const REF_H = 1440
 export const REF_W = 2560
@@ -758,7 +758,11 @@ function readWorldTourBadge(img, hx, hy, tw, s, tiers) {
   const [x0, y0, x1, y1] = badgeRect(left, hy, s)
   const c = crop(img, x0, y0, x1, y1)
   if (c.w < 8 || c.h < 8) return { tier, tierScore, nextTier, desc: null, thumb: null }
-  return { tier, tierScore: tierScore !== null ? round3(tierScore) : null, nextTier, desc: badgeDescriptor(c), thumb: badgeThumb(c) }
+  // The picture (prompt, sharing) includes the tier number; the descriptor
+  // doesn't, so one template covers every tier of a metal.
+  const [px0, py0, px1, py1] = pictureRect(left, hy, s)
+  const pic = crop(img, px0, py0, px1, py1)
+  return { tier, tierScore: tierScore !== null ? round3(tierScore) : null, nextTier, desc: badgeDescriptor(c), thumb: badgeThumb(pic) }
 }
 
 export function gateZone(screenW, screenH) {
