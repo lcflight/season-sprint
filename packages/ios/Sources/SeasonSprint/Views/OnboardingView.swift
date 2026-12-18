@@ -11,6 +11,8 @@ struct OnboardingView: View {
     /// World Tour counts fans (Season 12+): `entries[.worldTour]` is the X of the in-game
     /// "X / Y" and this is the Y. Saved as the season total.
     @State private var worldTourRequired = ""
+    /// At "/ 24,000" (Gold 2 up) the badge, which Y alone doesn't give.
+    @State private var worldTourBadge: Int?
     @FocusState private var focusedMode: GameMode?
     @FocusState private var requiredFocused: Bool
 
@@ -23,7 +25,8 @@ struct OnboardingView: View {
             guard !raw.isEmpty, let value = Int(raw) else { continue }
             if mode == .worldTour {
                 if let required = Int(trimmed(worldTourRequired)),
-                   let total = fansTotal(inRank: value, required: required) {
+                   let total = fansTotal(inRank: value, required: required,
+                                         badge: fansBadgeArgument(requiredText: worldTourRequired, picked: worldTourBadge)) {
                     result[mode] = total
                 }
             } else {
@@ -81,8 +84,11 @@ struct OnboardingView: View {
                                             .focused($requiredFocused)
                                     }
                                 }
+                                if mode == .worldTour {
+                                    FansBadgePicker(requiredText: worldTourRequired, badge: $worldTourBadge)
+                                }
                                 if mode == .worldTour && worldTourInvalid {
-                                    Text("Enter both numbers. The second must be 4,000, 6,000 … 50,000, and the first can't be bigger.")
+                                    Text("Enter both numbers. The second must be 4,000, 6,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.")
                                         .font(.caption)
                                         .foregroundStyle(.red)
                                 }

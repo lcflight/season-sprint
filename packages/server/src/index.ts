@@ -12,6 +12,7 @@ import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
 import flags from "./routes/flags";
 import admin from "./routes/admin";
+import badgeSamples from "./routes/badgeSamples";
 
 interface Bindings {
   D1: D1Database;
@@ -94,6 +95,7 @@ app.use("*", resolveAuth);
 app.route("/me/records", records);
 app.route("/me/api-keys", apiKeys);
 app.route("/me/flags", flags);
+app.route("/me/badge-samples", badgeSamples);
 app.route("/admin", admin);
 
 // Deletion requests — authenticated so the email is derived from the

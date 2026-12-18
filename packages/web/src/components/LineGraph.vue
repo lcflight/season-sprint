@@ -486,7 +486,7 @@ import StatsPanel from "@/components/StatsPanel.vue";
 import SeasonControls from "@/components/SeasonControls.vue";
 import ImportModal from "@/components/modals/ImportModal.vue";
 import PointsModal from "@/components/modals/PointsModal.vue";
-import { legacyFansToEnter } from "@/utils/fans";
+import { legacyFansToEnter, uncappedFansToEnter } from "@/utils/fans";
 
 // eslint-disable-next-line no-undef
 const emit = defineEmits(["win-points", "read-only", "season-goals"]);
@@ -899,16 +899,18 @@ watch(
     // First time on a fans season (Season 12+): a goal saved on an older
     // scale moves to the same badge. "" = World Tour win points (e.g.
     // "Emerald 1" = 2,400 WP); "fans" = the first fans table, which had every
-    // badge one requirement too low. Done once, keyed on the saved scale,
-    // since a number alone is ambiguous (2,000 is Emerald 3 in points but
-    // Bronze 3 on the first fans table).
-    if (seasonGoals.value.fans && !isViewingPastSeason.value && goalScale.value !== "fans2") {
+    // badge one requirement too low; "fans2" = the second, which kept growing
+    // past Gold 2 instead of capping at 24,000. Done once, keyed on the saved
+    // scale, since a number alone is ambiguous (2,000 is Emerald 3 in points
+    // but Bronze 3 on the first fans table).
+    if (seasonGoals.value.fans && !isViewingPastSeason.value && goalScale.value !== "fans3") {
       const from = goalScale.value;
-      goalScale.value = "fans2";
+      goalScale.value = "fans3";
       const goal = Number(goalWinPoints.value);
       let old = null;
-      if (from === "fans") {
-        const n = activeGoalOptions.value.findIndex((_, i) => legacyFansToEnter(i + 1) === goal);
+      if (from === "fans" || from === "fans2") {
+        const enter = from === "fans" ? legacyFansToEnter : uncappedFansToEnter;
+        const n = activeGoalOptions.value.findIndex((_, i) => enter(i + 1) === goal);
         old = n >= 0 ? activeGoalOptions.value[n] : null;
       } else {
         old = props.goalOptions.find((o) => Number(o.points) === goal);

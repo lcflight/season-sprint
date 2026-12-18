@@ -1,5 +1,6 @@
 import { PrismaD1 } from "@prisma/adapter-d1";
 import { PrismaClient } from "../generated/prisma";
+import type { CreateBadgeSampleInput } from "@season-sprint/shared";
 
 export class DbService {
   private prisma: PrismaClient;
@@ -400,4 +401,82 @@ export class DbService {
     });
     return result.count > 0;
   }
+
+  // ── Badge samples (opt-in, see shared/badgeSamples.ts) ────────────────────
+
+  async createBadgeSample(
+    clerkUserId: string,
+    userEmail: string,
+    data: Omit<CreateBadgeSampleInput, "consent">
+  ) {
+    const user = await this.getOrCreateUserByClerkId(clerkUserId, userEmail);
+    return await this.prisma.badgeSample.create({
+      data: { ...data, userId: user.id },
+      select: { id: true, createdAt: true },
+    });
+  }
+
+  async countRecentBadgeSamples(clerkUserId: string, since: Date) {
+    return await this.prisma.badgeSample.count({
+      where: { User: { clerkUserId }, createdAt: { gte: since } },
+    });
+  }
+
+  async countBadgeSamples(clerkUserId: string) {
+    return await this.prisma.badgeSample.count({ where: { User: { clerkUserId } } });
+  }
+
+  async deleteBadgeSamples(clerkUserId: string): Promise<number> {
+    const user = await this.prisma.user.findUnique({ where: { clerkUserId } });
+    if (!user) return 0;
+    const result = await this.prisma.badgeSample.deleteMany({ where: { userId: user.id } });
+    return result.count;
+  }
+
+  /** Sample metadata (no image), newest first. */
+  async listBadgeSamples(opts: {
+    limit: number;
+    before?: Date;
+    since?: Date;
+    kind?: string;
+    reviewed?: boolean;
+  }) {
+    const createdAt: { lt?: Date; gte?: Date } = {};
+    if (opts.before) createdAt.lt = opts.before;
+    if (opts.since) createdAt.gte = opts.since;
+    return await this.prisma.badgeSample.findMany({
+      where: {
+        ...(opts.before || opts.since ? { createdAt } : {}),
+        ...(opts.kind ? { kind: opts.kind } : {}),
+        ...(opts.reviewed === undefined
+          ? {}
+          : opts.reviewed
+            ? { reviewedAt: { not: null } }
+            : { reviewedAt: null }),
+      },
+      omit: { image: true },
+      orderBy: { createdAt: "desc" },
+      take: opts.limit,
+    });
+  }
+
+  async getBadgeSampleImage(id: string) {
+    return await this.prisma.badgeSample.findUnique({
+      where: { id },
+      select: { image: true, imageType: true },
+    });
+  }
+
+  async reviewBadgeSample(id: string, reviewLabel: string | null, reviewInvalid: boolean) {
+    const result = await this.prisma.badgeSample.updateMany({
+      where: { id },
+      data: {
+        reviewLabel,
+        reviewInvalid,
+        reviewedAt: reviewLabel === null && !reviewInvalid ? null : new Date(),
+      },
+    });
+    return result.count > 0;
+  }
 }
+

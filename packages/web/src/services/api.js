@@ -7,6 +7,7 @@ import {
   SetUserOverrideInputSchema,
   SetUserAdminInputSchema,
   CreateDeletionRequestInputSchema,
+  CreateBadgeSampleInputSchema,
 } from "@season-sprint/shared";
 
 const isLocalDevHost =
@@ -236,6 +237,41 @@ export function adminDismissDeletionRequest(id, authorizationHeader) {
   return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}`, authorizationHeader, {
     method: "DELETE",
   });
+}
+
+// ── Badge samples (opt-in, from the screen tracker) ────────────────────────
+
+async function meFetch(path, authorizationHeader, options = {}) {
+  if (!authorizationHeader) {
+    throw new Error("Missing authorization header");
+  }
+  const apiBase = requireApiBaseUrl();
+  const response = await fetch(`${apiBase}${path}`, {
+    ...options,
+    headers: {
+      Authorization: authorizationHeader,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+export function shareBadgeSample(sample, authorizationHeader) {
+  return meFetch("/me/badge-samples", authorizationHeader, {
+    method: "POST",
+    body: JSON.stringify(validateBody(CreateBadgeSampleInputSchema, sample)),
+  });
+}
+
+export function countSharedBadgeSamples(authorizationHeader) {
+  return meFetch("/me/badge-samples/count", authorizationHeader);
+}
+
+export function deleteSharedBadgeSamples(authorizationHeader) {
+  return meFetch("/me/badge-samples", authorizationHeader, { method: "DELETE" });
 }
 
 // ── Feature flags ───────────────────────────────────────────────────────────

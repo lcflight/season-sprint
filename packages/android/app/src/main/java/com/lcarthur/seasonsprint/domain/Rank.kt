@@ -19,12 +19,16 @@ fun thresholdsFor(mode: GameMode, seasonKey: String? = null): List<Threshold> = 
 //
 // The game shows "X / Y": fans since entering the current badge / fans that badge needs.
 // Badge n (Bronze 4 = 1 … Emerald 1 = 24) needs 2,000·(n+1) (Bronze 2 = 8,000, Silver 1 =
-// 18,000 in game), so Y identifies the badge and the season total is 1,000·(n-1)·(n+2) + X.
-// Records store that season total.
+// 18,000 in game) until that reaches 24,000 at Gold 2; every badge from Gold 2 up needs
+// 24,000. Below Gold 2, Y identifies the badge; at "/ 24,000" the badge must be picked.
+// Records store the season total: fansToEnter(n) + X.
 
 const val FIRST_FANS_SEASON = 12
 const val FANS_STEP = 2000
 const val FANS_BADGES = 24
+/** The most a badge ever needs, and the first badge that needs it (Gold 2). */
+const val FANS_CAP = 24000
+const val FANS_CAP_BADGE = FANS_CAP / FANS_STEP - 1
 
 /** "Season 12" -> 12; null for names without a trailing number. */
 fun seasonNumber(name: String?): Int? =
@@ -33,8 +37,19 @@ fun seasonNumber(name: String?): Int? =
 /** Whether World Tour counts fans in this season. null/unknown = the live season = fans. */
 fun usesFans(seasonKey: String?): Boolean = seasonNumber(seasonKey)?.let { it >= FIRST_FANS_SEASON } ?: true
 
+/** Fans badge [n] (1-based) needs to progress. */
+fun fansRequired(n: Int): Int = minOf(FANS_STEP * (n + 1), FANS_CAP)
+
 /** Season-total fans at the moment you enter badge [n] (1-based). */
-fun fansToEnter(n: Int): Int = FANS_STEP / 2 * (n - 1) * (n + 2)
+fun fansToEnter(n: Int): Int =
+    if (n <= FANS_CAP_BADGE) uncappedFansToEnter(n)
+    else uncappedFansToEnter(FANS_CAP_BADGE) + FANS_CAP * (n - FANS_CAP_BADGE)
+
+/**
+ * Where the second fans table (Oct–Dec 2026) put badge [n]: it kept adding 2,000 per badge
+ * past Gold 2. Only used to move goals saved on it.
+ */
+fun uncappedFansToEnter(n: Int): Int = FANS_STEP / 2 * (n - 1) * (n + 2)
 
 /**
  * Where the first fans table (before Oct 2026's fix) put badge [n]: every badge one
@@ -42,11 +57,26 @@ fun fansToEnter(n: Int): Int = FANS_STEP / 2 * (n - 1) * (n + 2)
  */
 fun legacyFansToEnter(n: Int): Int = FANS_STEP / 2 * n * (n - 1)
 
-/** Season-total fans from the in-game "X / Y" readout, or null if it isn't a real badge. */
-fun fansTotal(inRank: Int, required: Int): Int? {
-    if (inRank < 0 || required <= 0 || required % FANS_STEP != 0) return null
+/** The badges (1-based) whose requirement is [required]: one below the cap, 14 at it. */
+fun fansBadgesFor(required: Int): List<Int> {
+    if (required <= 0 || required % FANS_STEP != 0) return emptyList()
+    if (required == FANS_CAP) return (FANS_CAP_BADGE..FANS_BADGES).toList()
     val n = required / FANS_STEP - 1
-    if (n < 1 || n > FANS_BADGES || inRank > required) return null
+    return if (n in 1 until FANS_CAP_BADGE) listOf(n) else emptyList()
+}
+
+/**
+ * Season-total fans from the in-game "X / Y" readout, or null if it isn't a real badge. At
+ * "/ 24,000" pass the [badge] (1-based); without it the readout is ambiguous (null).
+ */
+fun fansTotal(inRank: Int, required: Int, badge: Int? = null): Int? {
+    if (inRank < 0 || inRank > required) return null
+    val options = fansBadgesFor(required)
+    val n = when {
+        badge != null -> badge.takeIf { it in options } ?: return null
+        options.size == 1 -> options[0]
+        else -> return null
+    }
     return fansToEnter(n) + inRank
 }
 
@@ -99,11 +129,20 @@ fun fansGoalFromLegacy(goal: Int): Int? {
 }
 
 /**
- * A World Tour goal saved on the first fans table, moved to the same badge on the corrected
+ * A World Tour goal saved on the first fans table, moved to the same badge on the current
  * one; null if [goal] isn't one of its badge thresholds (a custom goal).
  */
 fun fansGoalFromFirstFansTable(goal: Int): Int? {
     val n = (1..FANS_BADGES).firstOrNull { legacyFansToEnter(it) == goal } ?: return null
+    return worldTourFansThresholds[n - 1].points
+}
+
+/**
+ * A World Tour goal saved on the second (uncapped) fans table, moved to the same badge on
+ * the current one; null if [goal] isn't one of its badge thresholds (a custom goal).
+ */
+fun fansGoalFromUncappedFansTable(goal: Int): Int? {
+    val n = (1..FANS_BADGES).firstOrNull { uncappedFansToEnter(it) == goal } ?: return null
     return worldTourFansThresholds[n - 1].points
 }
 
@@ -155,18 +194,18 @@ val worldTourFansThresholds: List<Threshold> = listOf(
     Threshold("Gold 3", 108000),
     Threshold("Gold 2", 130000),
     Threshold("Gold 1", 154000),
-    Threshold("Platinum 4", 180000),
-    Threshold("Platinum 3", 208000),
-    Threshold("Platinum 2", 238000),
-    Threshold("Platinum 1", 270000),
-    Threshold("Diamond 4", 304000),
-    Threshold("Diamond 3", 340000),
-    Threshold("Diamond 2", 378000),
-    Threshold("Diamond 1", 418000),
-    Threshold("Emerald 4", 460000),
-    Threshold("Emerald 3", 504000),
-    Threshold("Emerald 2", 550000),
-    Threshold("Emerald 1", 598000),
+    Threshold("Platinum 4", 178000),
+    Threshold("Platinum 3", 202000),
+    Threshold("Platinum 2", 226000),
+    Threshold("Platinum 1", 250000),
+    Threshold("Diamond 4", 274000),
+    Threshold("Diamond 3", 298000),
+    Threshold("Diamond 2", 322000),
+    Threshold("Diamond 1", 346000),
+    Threshold("Emerald 4", 370000),
+    Threshold("Emerald 3", 394000),
+    Threshold("Emerald 2", 418000),
+    Threshold("Emerald 1", 442000),
 )
 
 /**

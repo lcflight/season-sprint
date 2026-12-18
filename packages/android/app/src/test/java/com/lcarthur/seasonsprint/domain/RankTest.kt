@@ -104,33 +104,65 @@ class RankTest {
         assertEquals(0, fansTotal(0, 4000))
         assertEquals(12_726, fansTotal(2_726, 8_000)) // Bronze 2: 10,000 + 2,726
         assertEquals(73_053, fansTotal(3_053, 18_000)) // Silver 1: 70,000 + 3,053
-        assertEquals(648_000, fansTotal(50_000, 50_000))
+        assertEquals(184_450, fansTotal(6_450, 24_000, 13)) // Platinum 4: 178,000 + 6,450
+        assertEquals(466_000, fansTotal(24_000, 24_000, 24))
         assertNull(fansTotal(100, 2_000)) // below Bronze 4
         assertNull(fansTotal(100, 3_000)) // not a badge requirement
-        assertNull(fansTotal(100, 52_000)) // past Emerald 1
+        assertNull(fansTotal(100, 26_000, 12)) // past the cap
         assertNull(fansTotal(9_000, 8_000)) // X > Y
+    }
+
+    @Test
+    fun cappedReadoutNeedsTheBadge() {
+        assertNull(fansTotal(6_450, 24_000)) // Gold 2 … Emerald 1 all show / 24,000
+        assertNull(fansTotal(6_450, 24_000, 10)) // Gold 3 needs 22,000
+        assertEquals(136_450, fansTotal(6_450, 24_000, 11)) // Gold 2
+        assertNull(fansTotal(100, 8_000, 4)) // badge disagrees with Y
+        assertEquals((11..24).toList(), fansBadgesFor(24_000))
+        assertEquals(listOf(3), fansBadgesFor(8_000))
+    }
+
+    @Test
+    fun requirementCapsAtGold2() {
+        assertEquals(22_000, fansRequired(10)) // Gold 3
+        assertEquals(24_000, fansRequired(11)) // Gold 2
+        assertEquals(24_000, fansRequired(24)) // Emerald 1
+        assertEquals(154_000, fansToEnter(12)) // Gold 1
+        assertEquals(178_000, fansToEnter(13)) // Platinum 4
+        assertEquals(442_000, fansToEnter(24)) // Emerald 1
     }
 
     @Test
     fun fansTableMatchesFormula() {
         assertEquals(FANS_BADGES, worldTourFansThresholds.size)
-        worldTourFansThresholds.forEachIndexed { i, t -> assertEquals(fansToEnter(i + 1), t.points) }
+        worldTourFansThresholds.forEachIndexed { i, t ->
+            assertEquals(fansToEnter(i + 1), t.points)
+            if (i > 0) assertEquals(fansRequired(i), t.points - worldTourFansThresholds[i - 1].points)
+        }
         assertEquals(worldTourThresholds.map { it.badge }, worldTourFansThresholds.map { it.badge })
     }
 
     @Test
     fun legacyGoalMovesToSameBadge() {
-        assertEquals(598_000, fansGoalFromLegacy(2400)) // Emerald 1
-        assertEquals(180_000, fansGoalFromLegacy(700)) // Platinum 4
-        assertEquals(504_000, fansGoalFromLegacy(2000)) // Emerald 3 (badge 22), not Bronze 3
+        assertEquals(442_000, fansGoalFromLegacy(2400)) // Emerald 1
+        assertEquals(178_000, fansGoalFromLegacy(700)) // Platinum 4
+        assertEquals(394_000, fansGoalFromLegacy(2000)) // Emerald 3 (badge 22), not Bronze 3
         assertNull(fansGoalFromLegacy(1234)) // custom goal
     }
 
     @Test
     fun firstFansTableGoalMovesToSameBadge() {
-        assertEquals(598_000, fansGoalFromFirstFansTable(552_000)) // Emerald 1
+        assertEquals(442_000, fansGoalFromFirstFansTable(552_000)) // Emerald 1
         assertEquals(4_000, fansGoalFromFirstFansTable(2_000)) // Bronze 3
         assertEquals(88_000, fansGoalFromFirstFansTable(72_000)) // Gold 4
         assertNull(fansGoalFromFirstFansTable(1234)) // custom goal
+    }
+
+    @Test
+    fun uncappedFansTableGoalMovesToSameBadge() {
+        assertEquals(442_000, fansGoalFromUncappedFansTable(598_000)) // Emerald 1
+        assertEquals(178_000, fansGoalFromUncappedFansTable(180_000)) // Platinum 4
+        assertEquals(154_000, fansGoalFromUncappedFansTable(154_000)) // Gold 1: unchanged
+        assertNull(fansGoalFromUncappedFansTable(1234)) // custom goal
     }
 }

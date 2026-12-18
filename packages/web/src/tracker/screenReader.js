@@ -19,7 +19,8 @@
 //
 // where data is RGBA bytes (as from getImageData), w*h*4 long.
 
-import { fansTotalFromReadout } from '@/utils/fans'
+import { fansTotalFromReadout, FANS_CAP } from '@/utils/fans'
+import { badgeRect, badgeDescriptor, badgeThumb } from './badgeReader'
 
 export const REF_H = 1440
 export const REF_W = 2560
@@ -634,6 +635,10 @@ function newReading() {
     maxValue: null,
     total: null, // what to record: the season total
     tier: null, // ranked: badge tier (1-4) if both badges agree
+    // World Tour on MODES: the current badge, { tier, tierScore, desc, thumb }
+    // (see readWorldTourBadge). needsBadge: "/ 24,000", total left to the caller.
+    badge: null,
+    needsBadge: false,
     mode: null,
     verdict: '',
   }
@@ -654,6 +659,14 @@ function finish(r, rankedAnchor) {
   }
   if (r.mode !== 'world-tour') {
     r.total = r.value
+    return r
+  }
+  if (r.maxValue === FANS_CAP && r.value <= FANS_CAP) {
+    // Gold 2 through Emerald 1 all need 24,000: the readout alone can't say
+    // which. The tracker names the badge from r.badge (MODES) or the last
+    // saved total (post-match); see useScreenTracker.js.
+    r.needsBadge = true
+    r.verdict = `${r.verdict} — badge from Gold 2 up, identifying it`
     return r
   }
   const total = r.maxValue !== null ? fansTotalFromReadout(r.value, r.maxValue) : null
@@ -718,6 +731,34 @@ function badgeTier(img, hx, hy, tw, s, tiers) {
   const shown = `badges ${a ?? '?'} → ${b ?? '?'}`
   if (a === null || b === null || !(b === a - 1 || (a === 1 && b === 4))) return [null, `tier unknown (${shown})`]
   return [a, `tier ${a} (${shown})`]
+}
+
+/**
+ * The current World Tour badge (left of the panel): its tier number, read with
+ * the ranked tier digits, plus a descriptor and small picture of the badge for
+ * matching its metal (badgeReader.js). The right badge is the next one.
+ */
+function readWorldTourBadge(img, hx, hy, tw, s, tiers) {
+  const cx = hx + tw / 2
+  const left = cx - TIER_DX * s
+  let tier = null
+  let tierScore = null
+  let nextTier = null
+  if (Object.keys(tiers).length >= 2) {
+    const current = readBadgeTier(img, left, hy + TIER_DY * s, s, tiers)
+    tier = current[0]
+    tierScore = current[1]
+    nextTier = readBadgeTier(img, cx + TIER_DX * s, hy + TIER_DY * s, s, tiers)[0]
+    // The next badge is one tier up (or Tier 4 of the next metal); if it's
+    // read and disagrees, trust neither.
+    if (tier !== null && nextTier !== null && !(nextTier === tier - 1 || (tier === 1 && nextTier === 4))) {
+      tier = null
+    }
+  }
+  const [x0, y0, x1, y1] = badgeRect(left, hy, s)
+  const c = crop(img, x0, y0, x1, y1)
+  if (c.w < 8 || c.h < 8) return { tier, tierScore, nextTier, desc: null, thumb: null }
+  return { tier, tierScore: tierScore !== null ? round3(tierScore) : null, nextTier, desc: badgeDescriptor(c), thumb: badgeThumb(c) }
 }
 
 export function gateZone(screenW, screenH) {
@@ -855,6 +896,8 @@ export function readFrame(source, t, opts = {}) {
     const [tier, tierInfo] = badgeTier(region, hx, hy, tw, s, t.tiers)
     r.tier = tier
     r.verdict = `${r.verdict}, ${tierInfo}`
+  } else if (r.mode === 'world-tour') {
+    r.badge = readWorldTourBadge(region, hx, hy, tw, s, t.tiers)
   }
   return finish(r, opts.rankedAnchor)
 }

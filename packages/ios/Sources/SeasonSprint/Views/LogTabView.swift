@@ -9,13 +9,15 @@ struct LogTabView: View {
     @State private var newValueText = ""
     /// Fans seasons: the "Y" of the in-game "X / Y" (newValueText holds X).
     @State private var newRequiredText = ""
+    /// Fans seasons at "/ 24,000": the badge, which Y alone doesn't give.
+    @State private var newBadge: Int?
     @State private var editing: Point?
 
     private var parsedNewValue: Int? {
         guard let x = Int(newValueText.trimmingCharacters(in: .whitespaces)) else { return nil }
         guard store.usesFansEntry else { return x }
         guard let y = Int(newRequiredText.trimmingCharacters(in: .whitespaces)) else { return nil }
-        return fansTotal(inRank: x, required: y)
+        return fansTotal(inRank: x, required: y, badge: fansBadgeArgument(requiredText: newRequiredText, picked: newBadge))
     }
 
     var body: some View {
@@ -31,6 +33,7 @@ struct LogTabView: View {
                             TextField("Needed", text: $newRequiredText)
                                 .keyboardType(.numberPad)
                         }
+                        FansBadgePicker(requiredText: newRequiredText, badge: $newBadge)
                         if let total = parsedNewValue {
                             Text("= \(total.formatted()) fans this season")
                                 .font(.caption)
@@ -46,6 +49,7 @@ struct LogTabView: View {
                             await store.addOrSet(date: DateKey.dayString(from: newDate), winPoints: value)
                             newValueText = ""
                             newRequiredText = ""
+                            newBadge = nil
                         }
                     } label: {
                         Text("Save point")
@@ -57,7 +61,7 @@ struct LogTabView: View {
                     Text("Add point")
                 } footer: {
                     Text(store.usesFansEntry
-                         ? "Enter the fans shown on the World Tour panel, e.g. 1,250 / 6,000 — it's saved as your season total. Saving a date that already exists overwrites it."
+                         ? "Enter the fans shown on the World Tour panel, e.g. 1,250 / 6,000 (from Gold 2 up, also pick your badge) — it's saved as your season total. Saving a date that already exists overwrites it."
                          : "Points are your cumulative season total. Saving a date that already exists overwrites it.")
                 }
 

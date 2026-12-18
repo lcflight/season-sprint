@@ -54,6 +54,19 @@ export default { name: "PrivacyView" };
         yourself. Sharing stops when you press Stop, use your browser's "Stop
         sharing" control, or close the tab.
       </p>
+      <p>
+        <strong>Badge pictures (off unless you turn them on).</strong> The
+        tracker card has an option to share badge pictures to help improve
+        badge reading. Only if you turn it on, the tracker sends us a small
+        picture of your World Tour badge (about 96×100 pixels, nothing else
+        from your screen), what the tracker read from it, the badge you picked
+        when it asked, your capture resolution and a random ID for that
+        tracking session. They're linked to your account, seen only by the
+        developer, and used only to measure and improve badge reading. Turn
+        the option off at any time, and use "Delete my shared pictures" in
+        the same card to delete everything you've shared. They're also
+        deleted with your account.
+      </p>
 
       <h2 class="card-title">How your data is used</h2>
       <p>

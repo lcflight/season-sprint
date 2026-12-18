@@ -33,8 +33,16 @@
               aria-label="Fans your current badge needs"
             />
           </span>
+          <select
+            v-if="badgeChoices.length > 1"
+            v-model="worldTourBadge"
+            aria-label="Your current World Tour badge"
+          >
+            <option value="">Which badge are you on?</option>
+            <option v-for="n in badgeChoices" :key="n" :value="n">{{ FANS_BADGE_NAMES[n - 1] }}</option>
+          </select>
           <span v-if="worldTourInvalid" class="ob-error">
-            Enter both numbers. The second must be 4,000, 6,000 … 50,000, and the first can't be bigger.
+            Enter both numbers. The second must be 4,000, 6,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.
           </span>
         </label>
 
@@ -68,7 +76,7 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { fansTotalFromReadout } from "@/utils/fans";
+import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from "@/utils/fans";
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -85,14 +93,21 @@ const emit = defineEmits(["save", "skip"]);
 // rather than coercing to 0, which would anchor that mode's graph at zero.
 const worldTour = ref("");
 const worldTourRequired = ref("");
+const worldTourBadge = ref("");
 const ranked = ref("");
 
 const blank = (v) => String(v).trim() === "";
 // Season-total fans from the "X / Y" pair, or null.
+// Gold 2 onward every badge needs 24,000, so the badge is picked too.
+const badgeChoices = computed(() => fansBadgesFor(Number(worldTourRequired.value)));
 const worldTourTotal = computed(() =>
   blank(worldTour.value) || blank(worldTourRequired.value)
     ? null
-    : fansTotalFromReadout(Number(worldTour.value), Number(worldTourRequired.value))
+    : fansTotalFromReadout(
+        Number(worldTour.value),
+        Number(worldTourRequired.value),
+        badgeChoices.value.length > 1 ? worldTourBadge.value : null
+      )
 );
 // Started (either box filled) but not a usable pair. Blocks saving, so a
 // typo isn't silently dropped while Ranked saves.
@@ -184,7 +199,8 @@ function skip() {
   font-weight: 900;
 }
 
-.ob-field input {
+.ob-field input,
+.ob-field select {
   width: 100%;
   min-width: 0;
 }

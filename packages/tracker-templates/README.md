@@ -14,7 +14,7 @@ them by monitor height, since the game UI scales with vertical resolution.
 | `header_world_tour.pgm` | White mask of "WORLD TOUR SCORE" | real screenshot |
 | `header_placement.pgm` | White mask of "PLACEMENT ROUNDS" (recognised, never pushed) | real screenshot |
 | `header_ranked.pgm` | White mask of "RANK SCORE" (ranked, after placements) | real screenshot (Season 12, Gold 2) |
-| `badge_tier_1..4.pgm` | 24x20 glyphs of the tier number at the bottom of the ranked badges | `1` and `2` real; **`3` and `4` not yet captured** |
+| `badge_tier_1..4.pgm` | 24x20 glyphs of the tier number at the bottom of the ranked and World Tour badges | all real: `1`, `2` from ranked, `3`, `4` from a World Tour screen (`tier … --header world_tour`) |
 | `digit_0..9.pgm` | 24x20 normalised digit glyphs (MODES, italic) | all real, averaged over every sample (yellow current values and white maxes) |
 | `digit_8_yellow.pgm` | Variant 8 for the yellow current value; the white-derived `digit_8` sits too close to 0 for it | real |
 | `post_header_world_tour.pgm` | White mask of the post-match "WORLD TOUR SCORE" (upright font) | real, from a match-end recording |
@@ -77,8 +77,10 @@ python make_templates.py tier tier1.png 1    # current Tier 1: writes badge_tier
 python make_templates.py check tier4.png --anchor 25000
 ```
 
-Until `3` and `4` exist, only Tier 2 screens (badges 2 → 1) have a known
-tier. The other tiers still read, but under the smaller 1,000 RS limit.
+World Tour badges use the same digits in the same place, so a World Tour
+MODES screenshot works too: `python make_templates.py tier shot.png 4 --header world_tour`.
+The web tracker reads them to name the badge behind "X / 24,000" (Gold 2 up);
+see packages/web/src/tracker/badgeReader.js.
 
 The post-match templates were cut from a screen recording
 with a one-off script, not `make_templates.py`; the post-match screen is

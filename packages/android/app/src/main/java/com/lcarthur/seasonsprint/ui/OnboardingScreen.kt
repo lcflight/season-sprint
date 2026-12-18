@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lcarthur.seasonsprint.GameMode
-import com.lcarthur.seasonsprint.domain.fansTotal
 import com.lcarthur.seasonsprint.state.OnboardingViewModel
 
 /**
@@ -43,11 +42,13 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, modifier: Modifier = Modifi
     // World Tour counts fans (Season 12+): entries[WorldTour] is the X of the in-game
     // "X / Y" and this is the Y. Saved as the season total.
     var worldTourRequired by remember { mutableStateOf("") }
+    // At "/ 24,000" (Gold 2 up) the badge, which Y alone doesn't give.
+    var worldTourBadge by remember { mutableStateOf<Int?>(null) }
 
     val values = GameMode.entries.mapNotNull { mode ->
         val x = entries[mode]?.trim()?.toIntOrNull() ?: return@mapNotNull null
         if (mode == GameMode.WorldTour) {
-            worldTourRequired.trim().toIntOrNull()?.let { y -> fansTotal(x, y) }?.let { mode to it }
+            fansTotalFromFields(x.toString(), worldTourRequired, worldTourBadge)?.let { mode to it }
         } else {
             mode to x
         }
@@ -88,9 +89,10 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, modifier: Modifier = Modifi
                     onRequiredChange = { worldTourRequired = it },
                     label = "${mode.label} fans",
                 )
+                FansBadgeField(required = worldTourRequired, badge = worldTourBadge, onBadgeChange = { worldTourBadge = it })
                 if (worldTourInvalid) {
                     Text(
-                        "Enter both numbers. The second must be 4,000, 6,000 … 50,000, and the first can't be bigger.",
+                        "Enter both numbers. The second must be 4,000, 6,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

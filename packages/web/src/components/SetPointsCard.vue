@@ -32,7 +32,14 @@
         aria-label="Fans this badge needs"
       />
     </div>
-    <div class="cp-row" v-else>
+    <!-- Gold 2 onward every badge needs 24,000, so Y alone doesn't say which. -->
+    <div class="cp-row" v-if="fans && badgeChoices.length > 1">
+      <select v-model="fansBadge" aria-label="Your current badge">
+        <option value="">Which badge are you on?</option>
+        <option v-for="n in badgeChoices" :key="n" :value="n">{{ FANS_BADGE_NAMES[n - 1] }}</option>
+      </select>
+    </div>
+    <div class="cp-row" v-else-if="!fans">
       <input
         type="number"
         step="any"
@@ -42,9 +49,10 @@
     </div>
     <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInvalid }">
       <template v-if="fansInvalid">
-        The second number must be the badge's requirement (4,000, 6,000 … 50,000)
+        The second number must be the badge's requirement (4,000, 6,000 … 24,000)
         and the first can't be bigger.
       </template>
+      <template v-else-if="needsBadge">Pick your badge: from Gold 2 up, every badge needs 24,000.</template>
       <template v-else-if="fansTotal !== null">
         = {{ fansTotal.toLocaleString() }} fans this season
       </template>
@@ -64,7 +72,7 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { fansTotalFromReadout } from "@/utils/fans";
+import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from "@/utils/fans";
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -81,16 +89,28 @@ const customDate = ref(new Date().toISOString().slice(0, 10));
 const customY = ref(0);
 const fansInRank = ref("");
 const fansRequiredInput = ref("");
+const fansBadge = ref("");
 
 const fansEntered = computed(
   () => fansInRank.value !== "" && fansRequiredInput.value !== ""
 );
+// Badges the entered Y can mean: several at the 24,000 cap.
+const badgeChoices = computed(() => fansBadgesFor(fansRequiredInput.value));
+const needsBadge = computed(
+  () => fansEntered.value && badgeChoices.value.length > 1 && fansBadge.value === ""
+);
 const fansTotal = computed(() =>
-  fansEntered.value
-    ? fansTotalFromReadout(fansInRank.value, fansRequiredInput.value)
+  fansEntered.value && !needsBadge.value
+    ? fansTotalFromReadout(
+        fansInRank.value,
+        fansRequiredInput.value,
+        badgeChoices.value.length > 1 ? fansBadge.value : null
+      )
     : null
 );
-const fansInvalid = computed(() => fansEntered.value && fansTotal.value === null);
+const fansInvalid = computed(
+  () => fansEntered.value && !needsBadge.value && fansTotal.value === null
+);
 
 // The season total to save, or null when the input isn't usable yet.
 const value = computed(() => {
@@ -132,7 +152,8 @@ function submit() {
   flex-wrap: wrap;
 }
 .cp-row input[type="date"],
-.cp-row input[type="number"] {
+.cp-row input[type="number"],
+.cp-row select {
   flex: 1 1 110px;
   min-width: 0;
 }
