@@ -613,7 +613,7 @@ function begin() {
 }
 .tc-badge-img {
   width: 96px;
-  height: 100px;
+  height: 137px;
   flex: none;
   border-radius: 8px;
   background: #000;

@@ -16,7 +16,10 @@ export const METALS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emera
 // Badge crop, relative to the header's top and the badge's centre line.
 export const BADGE_HALF_W = 72
 export const BADGE_TOP = -38 // above the header's top
-export const BADGE_H = 150 // stops above the tier circle
+export const BADGE_H = 150 // stops above the tier circle (one template per metal)
+// The picture shown and shared reaches further down, to include the tier
+// number, so the user (and a reviewer) can see the whole badge.
+export const PICTURE_H = 206
 // Descriptor: the crop averaged down to GRID x GRID cells, keeping the
 // diamond-shaped frame and dropping the corners (map background) and the
 // centre (the season text, "S12", which changes every season).
@@ -25,7 +28,7 @@ const CENTRE_U = 0.55
 const CENTRE_V = 0.3
 // Picture kept for the prompt and (opt-in) sharing.
 export const THUMB_W = 96
-export const THUMB_H = 100
+export const THUMB_H = Math.round((THUMB_W * PICTURE_H) / (2 * BADGE_HALF_W)) // 137
 
 const CELL_MASK = (() => {
   const m = []
@@ -98,6 +101,12 @@ export function badgeRect(badgeCx, headerTop, s) {
     Math.round(badgeCx + BADGE_HALF_W * s),
     Math.round(headerTop + (BADGE_TOP + BADGE_H) * s),
   ]
+}
+
+/** Picture rectangle: the badge crop plus the tier number below it. */
+export function pictureRect(badgeCx, headerTop, s) {
+  const [x0, y0, x1] = badgeRect(badgeCx, headerTop, s)
+  return [x0, y0, x1, Math.round(headerTop + (BADGE_TOP + PICTURE_H) * s)]
 }
 
 /** Descriptor (plain array of RGB values, 0-255) of a badge crop. */

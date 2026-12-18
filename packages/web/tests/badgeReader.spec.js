@@ -55,6 +55,19 @@ describe('reading the badge from a real screen (Platinum 4, 6,450 / 24,000)', ()
     expect(r.badge.thumb.h).toBe(THUMB_H)
   })
 
+  it('shows the tier number in the picture (bright digit in the circle at the bottom centre)', () => {
+    const { w, h, data } = reads.wt_platinum4_6450.badge.thumb
+    expect(h).toBe(137)
+    let bright = 0
+    for (let y = Math.round(h * 0.84); y < Math.round(h * 0.96); y++) {
+      for (let x = Math.round(w * 0.42); x < Math.round(w * 0.58); x++) {
+        const i = (y * w + x) * 4
+        if (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] > 170) bright++
+      }
+    }
+    expect(bright).toBeGreaterThan(5)
+  })
+
   // Resized from the 1440p shot. The white "24,000" doesn't read at this size
   // (a digit-reader limit, not the badge's), but the badge does.
   it('reads the badge at 1080p too', () => {
