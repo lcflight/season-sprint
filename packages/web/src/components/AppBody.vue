@@ -13,12 +13,16 @@
     @save="save"
     @skip="skip"
   />
-  <router-view v-else />
+  <template v-else>
+    <router-view />
+    <TrackerLaunchPrompt />
+  </template>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import OnboardingPrompt from "./OnboardingPrompt.vue";
+import TrackerLaunchPrompt from "./TrackerLaunchPrompt.vue";
 import { useOnboarding } from "@/composables/useOnboarding";
 import { useFlags } from "@/composables/useFlags";
 

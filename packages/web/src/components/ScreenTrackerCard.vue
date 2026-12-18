@@ -76,6 +76,47 @@
       </div>
     </template>
 
+    <details class="tc-launch">
+      <summary>Start it with the game (Steam)</summary>
+      <p class="tc-hint">
+        Add this to THE FINALS' launch options and Season Sprint opens when the
+        game starts, asking whether to start the tracker. You still click
+        <strong>Start tracking</strong> and pick your screen, since browsers
+        don't let a site share your screen by itself.
+      </p>
+      <div class="tc-os" role="group" aria-label="Your system">
+        <button
+          v-for="o in LAUNCH_OS"
+          :key="o.id"
+          class="btn-ghost"
+          :class="{ 'tc-os-on': launchOs === o.id }"
+          :aria-pressed="launchOs === o.id"
+          @click="launchOs = o.id"
+        >
+          {{ o.label }}
+        </button>
+      </div>
+      <div class="tc-code">
+        <code>{{ launchOption }}</code>
+        <button class="btn-ghost" @click="copyLaunchOption">
+          {{ copied ? "Copied" : "Copy" }}
+        </button>
+      </div>
+      <ol class="tc-steps">
+        <li>In Steam, right-click <strong>THE FINALS</strong> → <strong>Properties…</strong></li>
+        <li>On <strong>General</strong>, paste it into <strong>Launch Options</strong>.</li>
+        <li>
+          Already have launch options? Keep them: put the part before
+          <code>%command%</code> in front of yours, or after them if they
+          don't use <code>%command%</code>.
+        </li>
+      </ol>
+      <p class="tc-hint">
+        If the game stops starting, clear the launch option and tell us your
+        setup.
+      </p>
+    </details>
+
     <div v-if="mode === 'world-tour'" class="tc-share">
       <label class="tc-share-toggle">
         <input
@@ -348,6 +389,34 @@ watch(
   { immediate: true }
 );
 
+// Steam launch option that opens the app with ?track (see TrackerLaunchPrompt).
+const LAUNCH_OS = [
+  { id: "windows", label: "Windows" },
+  { id: "linux", label: "Linux" },
+];
+const launchOs = ref(/linux|x11|cros/i.test(navigator.userAgent) ? "linux" : "windows");
+const launchUrl = `${window.location.origin}/?track`;
+const launchOption = computed(() =>
+  launchOs.value === "linux"
+    ? `xdg-open "${launchUrl}" & %command%`
+    : `cmd /c start "" "${launchUrl}" & %command%`
+);
+const copied = ref(false);
+let copiedTimer = null;
+async function copyLaunchOption() {
+  try {
+    await navigator.clipboard.writeText(launchOption.value);
+  } catch {
+    // Clipboard blocked: select the text so it can be copied by hand.
+    const code = document.querySelector(".tc-code code");
+    if (code) window.getSelection()?.selectAllChildren(code);
+    return;
+  }
+  copied.value = true;
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => (copied.value = false), 2000);
+}
+
 const deletingShared = ref(false);
 async function deleteShared() {
   deletingShared.value = true;
@@ -586,6 +655,61 @@ function begin() {
   color: var(--muted);
 }
 
+.tc-launch {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in oklab, var(--primary) 12%, transparent);
+  font-size: 13px;
+}
+.tc-launch summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.tc-launch .tc-hint {
+  color: var(--muted);
+}
+.tc-os {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.tc-os button {
+  height: 30px;
+  padding: 4px 10px;
+}
+.tc-os-on {
+  border-color: var(--primary) !important;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.tc-code {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.tc-code code {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--surface) 70%, #000);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.tc-code button {
+  height: auto;
+  padding: 4px 10px;
+}
+.tc-steps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.tc-steps code {
+  font-size: 12px;
+}
 .tc-share {
   margin-top: 12px;
   padding-top: 10px;
