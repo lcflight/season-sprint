@@ -1,3 +1,6 @@
+// "?track" (Steam launch option): read and strip it before the router module
+// loads. TrackerLaunchPrompt shows the popup once signed in.
+import "./tracker/captureLaunch";
 import { createApp } from "vue";
 import App from "./App.vue";
 import "./assets/theme.css";
@@ -8,6 +11,7 @@ import router from "./router";
 import { clerkPlugin } from "@clerk/vue";
 import { dark } from "@clerk/themes";
 import { registerServiceWorker } from "./registerServiceWorker";
+
 
 const PUBLISHABLE_KEY = process.env.VUE_APP_CLERK_PUBLISHABLE_KEY;
 const isLocalDevHost =
