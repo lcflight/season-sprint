@@ -3,28 +3,50 @@
 // Fans replaced World Tour points in Season 12. The game no longer shows a
 // season total: the "X / Y" readout is fans earned since entering the current
 // badge / fans that badge needs. Badge n (Bronze 4 = 1 … Emerald 1 = 24) needs
-// 2,000·(n+1) fans (Bronze 2 = 8,000 and Silver 1 = 18,000 in game), so Y
-// alone identifies the badge and the season total is
+// 2,000·(n+1) fans (Bronze 2 = 8,000 and Silver 1 = 18,000 in game) until that
+// reaches 24,000 at Gold 2; every badge from Gold 2 up to Emerald 1 needs
+// 24,000. So:
 //
-//   fans to enter badge n  =  2,000 · (2 + 3 + … + n)  =  1,000 · (n-1) · (n+2)
+//   fans to enter badge n  =  1,000 · (n-1) · (n+2)            n ≤ 11 (Gold 2)
+//                          =  130,000 + 24,000 · (n-11)        n > 11
 //   season total           =  that + X
+//
+// Below Gold 2, Y alone identifies the badge. "/ 24,000" is any of the 14
+// capped badges, so the caller must also say which (the badge picker in the
+// entry forms, the badge read off the screen in the tracker).
 //
 // Everything in the app (graph, pace, goals) works on the season total.
 
 export const FANS_STEP = 2000
 export const FANS_BADGES = 24
+// The most a badge ever needs, and the first badge that needs it (Gold 2).
+export const FANS_CAP = 24000
+export const FANS_CAP_BADGE = FANS_CAP / FANS_STEP - 1
 
-// The smallest and largest "Y" the game shows (Bronze 4, Emerald 1).
+export const FANS_BADGE_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald'].flatMap(
+  (metal) => [4, 3, 2, 1].map((tier) => `${metal} ${tier}`)
+)
+
+// The smallest and largest "Y" the game shows (Bronze 4, Gold 2 onward).
 export const FANS_MIN_REQUIRED = 2 * FANS_STEP
-export const FANS_MAX_REQUIRED = (FANS_BADGES + 1) * FANS_STEP
+export const FANS_MAX_REQUIRED = FANS_CAP
 
 /** Fans badge n needs to progress (n is 1-based). */
 export function fansRequired(n) {
-  return FANS_STEP * (n + 1)
+  return Math.min(FANS_STEP * (n + 1), FANS_CAP)
 }
 
 /** Season-total fans at the moment you enter badge n (n is 1-based). */
 export function fansToEnter(n) {
+  if (n <= FANS_CAP_BADGE) return (FANS_STEP / 2) * (n - 1) * (n + 2)
+  return fansToEnter(FANS_CAP_BADGE) + FANS_CAP * (n - FANS_CAP_BADGE)
+}
+
+/**
+ * Where the second fans table (Oct–Dec 2026) put badge n: it kept adding
+ * 2,000 per badge past Gold 2. Only used to move goals saved on it.
+ */
+export function uncappedFansToEnter(n) {
   return (FANS_STEP / 2) * (n - 1) * (n + 2)
 }
 
@@ -36,17 +58,36 @@ export function legacyFansToEnter(n) {
   return (FANS_STEP / 2) * n * (n - 1)
 }
 
+/** The badges (1-based) whose requirement is Y: one below the cap, 14 at it. */
+export function fansBadgesFor(required) {
+  const y = Number(required)
+  if (!Number.isInteger(y) || y <= 0 || y % FANS_STEP !== 0) return []
+  if (y === FANS_CAP) {
+    return Array.from({ length: FANS_BADGES - FANS_CAP_BADGE + 1 }, (_, i) => FANS_CAP_BADGE + i)
+  }
+  const n = y / FANS_STEP - 1
+  return n >= 1 && n < FANS_CAP_BADGE ? [n] : []
+}
+
 /**
  * Season-total fans from the in-game "X / Y" readout, or null when it doesn't
- * describe a real badge (Y not a multiple of 2,000 in range, or X > Y).
+ * describe a real badge (Y not a requirement the game shows, or X > Y). At
+ * "/ 24,000" pass the badge (1-based); without it the readout is ambiguous and
+ * this returns null.
  */
-export function fansTotalFromReadout(inRank, required) {
+export function fansTotalFromReadout(inRank, required, badge = null) {
   const x = Number(inRank)
   const y = Number(required)
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y <= 0) return null
-  if (y % FANS_STEP !== 0) return null
-  const n = y / FANS_STEP - 1
-  if (n < 1 || n > FANS_BADGES || x > y) return null
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > y) return null
+  const options = fansBadgesFor(y)
+  let n
+  if (badge === null || badge === undefined || badge === '') {
+    if (options.length !== 1) return null
+    n = options[0]
+  } else {
+    n = Number(badge)
+    if (!options.includes(n)) return null
+  }
   return fansToEnter(n) + x
 }
 

@@ -4,15 +4,24 @@ import {
   fansReadoutFromTotal,
   fansToEnter,
   fansRequired,
+  fansBadgesFor,
   legacyFansToEnter,
+  uncappedFansToEnter,
+  FANS_BADGE_NAMES,
+  FANS_CAP_BADGE,
 } from '@/utils/fans'
 
 describe('fans math', () => {
-  it('requirement grows by 2,000 per badge, from 4,000', () => {
+  it('requirement grows by 2,000 per badge, from 4,000, capped at 24,000 from Gold 2', () => {
     expect(fansRequired(1)).toBe(4000) // Bronze 4
     expect(fansRequired(3)).toBe(8000) // Bronze 2, as in game
     expect(fansRequired(8)).toBe(18000) // Silver 1, as in game
-    expect(fansRequired(24)).toBe(50000) // Emerald 1
+    expect(fansRequired(10)).toBe(22000) // Gold 3
+    expect(fansRequired(11)).toBe(24000) // Gold 2
+    expect(fansRequired(12)).toBe(24000) // Gold 1, as in game
+    expect(fansRequired(13)).toBe(24000) // Platinum 4, as in game
+    expect(fansRequired(24)).toBe(24000) // Emerald 1
+    expect(FANS_BADGE_NAMES[FANS_CAP_BADGE - 1]).toBe('Gold 2')
   })
 
   it('season total to enter a badge', () => {
@@ -20,20 +29,48 @@ describe('fans math', () => {
     expect(fansToEnter(2)).toBe(4000) // Bronze 3
     expect(fansToEnter(5)).toBe(28000) // Silver 4
     expect(fansToEnter(9)).toBe(88000) // Gold 4
-    expect(fansToEnter(24)).toBe(598000) // Emerald 1
+    expect(fansToEnter(11)).toBe(130000) // Gold 2
+    expect(fansToEnter(12)).toBe(154000) // Gold 1
+    expect(fansToEnter(13)).toBe(178000) // Platinum 4
+    expect(fansToEnter(24)).toBe(442000) // Emerald 1
+  })
+
+  it('names every badge', () => {
+    expect(FANS_BADGE_NAMES).toHaveLength(24)
+    expect(FANS_BADGE_NAMES[0]).toBe('Bronze 4')
+    expect(FANS_BADGE_NAMES[12]).toBe('Platinum 4')
+    expect(FANS_BADGE_NAMES[23]).toBe('Emerald 1')
+  })
+
+  it('lists the badges a requirement can mean', () => {
+    expect(fansBadgesFor(8000)).toEqual([3])
+    expect(fansBadgesFor(22000)).toEqual([10])
+    expect(fansBadgesFor(24000)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])
+    expect(fansBadgesFor(26000)).toEqual([])
+    expect(fansBadgesFor(3000)).toEqual([])
   })
 
   it('turns the in-game "X / Y" into a season total', () => {
     expect(fansTotalFromReadout(0, 4000)).toBe(0)
     expect(fansTotalFromReadout(2726, 8000)).toBe(12726) // Bronze 2: 10,000 + 2,726
     expect(fansTotalFromReadout(3053, 18000)).toBe(73053) // Silver 1: 70,000 + 3,053
-    expect(fansTotalFromReadout(50000, 50000)).toBe(648000)
+    expect(fansTotalFromReadout(6450, 24000, 13)).toBe(184450) // Platinum 4: 178,000 + 6,450
+    expect(fansTotalFromReadout(24000, 24000, 24)).toBe(466000)
+  })
+
+  it('needs the badge at "/ 24,000"', () => {
+    expect(fansTotalFromReadout(6450, 24000)).toBe(null)
+    expect(fansTotalFromReadout(6450, 24000, 10)).toBe(null) // Gold 3 needs 22,000
+    expect(fansTotalFromReadout(6450, 24000, 11)).toBe(136450) // Gold 2
+    expect(fansTotalFromReadout(6450, 24000, '11')).toBe(136450)
+    expect(fansTotalFromReadout(100, 8000, 4)).toBe(null) // badge disagrees with Y
+    expect(fansTotalFromReadout(100, 8000, 3)).toBe(10100)
   })
 
   it('rejects readouts that are not a real badge', () => {
     expect(fansTotalFromReadout(100, 3000)).toBe(null) // not a multiple of 2,000
     expect(fansTotalFromReadout(100, 2000)).toBe(null) // below Bronze 4
-    expect(fansTotalFromReadout(100, 52000)).toBe(null) // past Emerald 1
+    expect(fansTotalFromReadout(100, 26000, 12)).toBe(null) // past the cap
     expect(fansTotalFromReadout(100, 0)).toBe(null)
     expect(fansTotalFromReadout(9000, 8000)).toBe(null) // X > Y
     expect(fansTotalFromReadout(-1, 4000)).toBe(null)
@@ -41,15 +78,19 @@ describe('fans math', () => {
   })
 
   it('round-trips through the readout', () => {
-    for (const total of [0, 3999, 4000, 12726, 73053, 597999, 598000, 648000]) {
-      const { inRank, required } = fansReadoutFromTotal(total)
-      expect(fansTotalFromReadout(inRank, required)).toBe(total)
+    for (const total of [0, 3999, 4000, 12726, 73053, 129999, 130000, 153999, 154000, 184450, 441999, 442000, 466000]) {
+      const { inRank, required, badge } = fansReadoutFromTotal(total)
+      expect(fansTotalFromReadout(inRank, required, badge)).toBe(total)
     }
     expect(fansReadoutFromTotal(73053)).toEqual({ inRank: 3053, required: 18000, badge: 8 })
+    expect(fansReadoutFromTotal(184450)).toEqual({ inRank: 6450, required: 24000, badge: 13 })
   })
 
-  it('keeps the first table for moving old goals', () => {
+  it('keeps the older tables for moving old goals', () => {
     expect(legacyFansToEnter(2)).toBe(2000)
     expect(legacyFansToEnter(24)).toBe(552000)
+    expect(uncappedFansToEnter(12)).toBe(154000)
+    expect(uncappedFansToEnter(13)).toBe(180000)
+    expect(uncappedFansToEnter(24)).toBe(598000)
   })
 })

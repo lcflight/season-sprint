@@ -19,7 +19,7 @@
 //
 // where data is RGBA bytes (as from getImageData), w*h*4 long.
 
-import { fansTotalFromReadout } from '@/utils/fans'
+import { fansTotalFromReadout, FANS_CAP } from '@/utils/fans'
 
 export const REF_H = 1440
 export const REF_W = 2560
@@ -654,6 +654,12 @@ function finish(r, rankedAnchor) {
   }
   if (r.mode !== 'world-tour') {
     r.total = r.value
+    return r
+  }
+  if (r.maxValue === FANS_CAP && r.value <= FANS_CAP) {
+    // Gold 2 through Emerald 1 all need 24,000: the readout alone can't say which.
+    r.verdict = `${r.verdict} — every badge from Gold 2 up shows / ${FANS_CAP}, badge unknown, not saving`
+    r.value = r.maxValue = null
     return r
   }
   const total = r.maxValue !== null ? fansTotalFromReadout(r.value, r.maxValue) : null

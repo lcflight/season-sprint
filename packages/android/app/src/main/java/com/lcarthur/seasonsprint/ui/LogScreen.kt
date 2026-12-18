@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lcarthur.seasonsprint.domain.DateKey
 import com.lcarthur.seasonsprint.domain.Point
-import com.lcarthur.seasonsprint.domain.fansTotal
 import com.lcarthur.seasonsprint.state.DashboardViewModel
 
 /** Log tab: add/overwrite a point for a date, and an editable list of all records. */
@@ -43,11 +42,13 @@ fun LogScreen(
     var newValueText by remember { mutableStateOf("") }
     // Fans seasons: the "Y" of the in-game "X / Y" (newValueText holds X).
     var newRequiredText by remember { mutableStateOf("") }
+    // Fans seasons at "/ 24,000": the badge, which Y alone doesn't give.
+    var newBadge by remember { mutableStateOf<Int?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Point?>(null) }
     val parsedX = newValueText.trim().toIntOrNull()
     val parsedNew = if (state.usesFansEntry) {
-        newRequiredText.trim().toIntOrNull()?.let { y -> parsedX?.let { fansTotal(it, y) } }
+        fansTotalFromFields(newValueText, newRequiredText, newBadge)
     } else {
         parsedX
     }
@@ -78,6 +79,7 @@ fun LogScreen(
                             required = newRequiredText,
                             onRequiredChange = { newRequiredText = it },
                         )
+                        FansBadgeField(required = newRequiredText, badge = newBadge, onBadgeChange = { newBadge = it })
                         parsedNew?.let {
                             Text(
                                 "= ${"%,d".format(it)} fans this season",
@@ -95,13 +97,15 @@ fun LogScreen(
                                 viewModel.addOrSet(DateKey.dayStringFromUtcMillis(newDateMillis), it)
                                 newValueText = ""
                                 newRequiredText = ""
+                                newBadge = null
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Save point") }
                     Text(
                         if (state.usesFansEntry) {
-                            "Enter the fans shown on the World Tour panel, e.g. 1,250 / 6,000 — it's saved " +
+                            "Enter the fans shown on the World Tour panel, e.g. 1,250 / 6,000 (from Gold 2 up, " +
+                                "also pick your badge) — it's saved " +
                                 "as your season total. Saving a date that already exists overwrites it."
                         } else {
                             "Points are your cumulative season total. Saving a date that already exists overwrites it."

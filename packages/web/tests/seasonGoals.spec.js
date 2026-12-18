@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { resolveSeasonGoals, seasonNumber } from '@/utils/seasonGoals'
-import { fansToEnter, fansRequired, FANS_BADGES } from '@/utils/fans'
+import { fansToEnter, fansRequired, FANS_BADGES, FANS_BADGE_NAMES } from '@/utils/fans'
 import WT_THRESHOLDS from '@/data/worldTourRanks.json'
 import WT_BY_SEASON from '@/data/worldTourRanksBySeason.json'
 
@@ -23,8 +23,8 @@ describe('resolveSeasonGoals', () => {
     expect(byBadge['Bronze 4']).toBe(0)
     expect(byBadge['Bronze 3']).toBe(4000)
     expect(byBadge['Silver 4']).toBe(28000)
-    expect(byBadge['Platinum 4']).toBe(180000)
-    expect(byBadge['Emerald 1']).toBe(598000)
+    expect(byBadge['Platinum 4']).toBe(178000)
+    expect(byBadge['Emerald 1']).toBe(442000)
     expect(r.fans).toBe(true)
     expect(r.unit).toBe('fans')
     expect(r.yAxisLabel).toBe('Total Fans')
@@ -78,15 +78,19 @@ describe('worldTourRanksBySeason.json', () => {
     })
   }
 
-  it('the Season 12 table is the fans formula (badge n needs 2,000·(n+1))', () => {
+  it('the Season 12 table is the fans formula (badge n needs 2,000·(n+1), capped at 24,000)', () => {
     const t = WT_BY_SEASON['Season 12'].thresholds
     expect(t).toHaveLength(FANS_BADGES)
     t.forEach((row, i) => {
       expect(row.points).toBe(fansToEnter(i + 1))
       if (i + 1 < t.length) expect(t[i + 1].points - row.points).toBe(fansRequired(i + 1))
     })
-    // Completing Emerald 1 is 648,000 fans in total.
-    expect(t[t.length - 1].points + fansRequired(FANS_BADGES)).toBe(648000)
+    // Completing Emerald 1 is 466,000 fans in total.
+    expect(t[t.length - 1].points + fansRequired(FANS_BADGES)).toBe(466000)
+  })
+
+  it('names badges as utils/fans does', () => {
+    expect(WT_BY_SEASON['Season 12'].thresholds.map((t) => t.badge)).toEqual(FANS_BADGE_NAMES)
   })
 
   it('keeps the same badges, in order, as the original table', () => {

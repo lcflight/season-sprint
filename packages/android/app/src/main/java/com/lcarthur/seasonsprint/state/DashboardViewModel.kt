@@ -24,6 +24,7 @@ import com.lcarthur.seasonsprint.domain.computePace
 import com.lcarthur.seasonsprint.domain.computeRank
 import com.lcarthur.seasonsprint.domain.fansGoalFromFirstFansTable
 import com.lcarthur.seasonsprint.domain.fansGoalFromLegacy
+import com.lcarthur.seasonsprint.domain.fansGoalFromUncappedFansTable
 import com.lcarthur.seasonsprint.domain.mapOverlayByDayOfSeason
 import com.lcarthur.seasonsprint.domain.paceBaselineFor
 import com.lcarthur.seasonsprint.domain.seasonOptionsFrom
@@ -165,7 +166,7 @@ class DashboardViewModel(private val mode: GameMode, app: Application) : Android
 
     /**
      * Scale of the saved World Tour goal: unset = old win points, "fans" = the first fans
-     * table, "fans2" = the corrected fans table (Season 12+).
+     * table, "fans2" = the second (no 24,000 cap past Gold 2), "fans3" = the current one.
      */
     private val goalScaleKey = "$goalKey.scale"
 
@@ -176,11 +177,17 @@ class DashboardViewModel(private val mode: GameMode, app: Application) : Android
     private fun loadGoal(): Int? {
         val saved = if (prefs.contains(goalKey)) prefs.getInt(goalKey, 0) else null
         val scale = prefs.getString(goalScaleKey, null)
-        if (mode != GameMode.WorldTour || scale == "fans2") return saved
-        val moved = saved?.let { if (scale == "fans") fansGoalFromFirstFansTable(it) else fansGoalFromLegacy(it) }
+        if (mode != GameMode.WorldTour || scale == "fans3") return saved
+        val moved = saved?.let {
+            when (scale) {
+                "fans" -> fansGoalFromFirstFansTable(it)
+                "fans2" -> fansGoalFromUncappedFansTable(it)
+                else -> fansGoalFromLegacy(it)
+            }
+        }
         prefs.edit().apply {
             if (moved != null) putInt(goalKey, moved)
-            putString(goalScaleKey, "fans2")
+            putString(goalScaleKey, "fans3")
         }.apply()
         return moved ?: saved
     }

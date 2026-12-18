@@ -1,6 +1,6 @@
 {
   "Season 12": {
-    "note": "Season 12 onward: World Tour counts fans. Each badge needs 2,000 more fans than the one before (Bronze 4 = 4,000 … Emerald 1 = 50,000).",
+    "note": "Season 12 onward: World Tour counts fans. Each badge needs 2,000 more fans than the one before (Bronze 4 = 4,000) up to 24,000 at Gold 2; every badge from Gold 2 to Emerald 1 needs 24,000.",
     "fans": true,
     "unit": "fans",
     "yAxisLabel": "Total Fans",
@@ -17,18 +17,18 @@
       { "badge": "Gold 3", "points": 108000 },
       { "badge": "Gold 2", "points": 130000 },
       { "badge": "Gold 1", "points": 154000 },
-      { "badge": "Platinum 4", "points": 180000 },
-      { "badge": "Platinum 3", "points": 208000 },
-      { "badge": "Platinum 2", "points": 238000 },
-      { "badge": "Platinum 1", "points": 270000 },
-      { "badge": "Diamond 4", "points": 304000 },
-      { "badge": "Diamond 3", "points": 340000 },
-      { "badge": "Diamond 2", "points": 378000 },
-      { "badge": "Diamond 1", "points": 418000 },
-      { "badge": "Emerald 4", "points": 460000 },
-      { "badge": "Emerald 3", "points": 504000 },
-      { "badge": "Emerald 2", "points": 550000 },
-      { "badge": "Emerald 1", "points": 598000 }
+      { "badge": "Platinum 4", "points": 178000 },
+      { "badge": "Platinum 3", "points": 202000 },
+      { "badge": "Platinum 2", "points": 226000 },
+      { "badge": "Platinum 1", "points": 250000 },
+      { "badge": "Diamond 4", "points": 274000 },
+      { "badge": "Diamond 3", "points": 298000 },
+      { "badge": "Diamond 2", "points": 322000 },
+      { "badge": "Diamond 1", "points": 346000 },
+      { "badge": "Emerald 4", "points": 370000 },
+      { "badge": "Emerald 3", "points": 394000 },
+      { "badge": "Emerald 2", "points": 418000 },
+      { "badge": "Emerald 1", "points": 442000 }
     ]
   }
 }
