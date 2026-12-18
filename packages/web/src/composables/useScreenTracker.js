@@ -4,16 +4,29 @@
 // MODES tab and post-match panel from it with the same template matching as
 // the desktop trackers (src/tracker/screenReader.js), and confirmed changes
 // are saved like a manual entry. Frames stay in the browser: only the score
-// read from them is sent to the server.
+// read from them is sent to the server, plus, if the user opts in, small
+// pictures of their World Tour badge (see tracker/badgeSharing.js).
+//
+// World Tour "X / 24,000" (Gold 2 to Emerald 1) needs the badge named: see
+// tracker/badgeMemory.js. Unknown badges raise state.badgePrompt for the card.
 //
 // Module-level state, so tracking keeps running when the user switches pages.
 
 import { reactive, readonly } from 'vue'
-import { getAuthorizationHeader, getRecords, upsertRecord } from '@/services/api'
+import {
+  getAuthorizationHeader, getRecords, upsertRecord, shareBadgeSample, countSharedBadgeSamples, deleteSharedBadgeSamples,
+} from '@/services/api'
 import { formatDate } from '@/utils/date'
 import { loadTemplateFiles } from '@/tracker/templateFiles'
 import { loadSeasonJson } from '@/utils/season'
 import { currentSeasonStart, rankedAnchorFrom } from '@/tracker/rankedAnchor'
+import { FANS_CAP, FANS_CAP_BADGE, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
+import { METALS, badgeLabel, badgeNumber, badgeSimilarity, parseBadgeLabel } from '@/tracker/badgeReader'
+import {
+  loadMemory, learnKnown, identify, recordAnswer, resolveCapRead, resolvePostCapRead, pendingConfirmations,
+  PENDING_MATCH,
+} from '@/tracker/badgeMemory'
+import { loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
 
 // Confirm rules, as in packages/local-win/season_tracker.py.
 const CONFIRM_READS = 2 // MODES: identical reads in a row
@@ -29,6 +42,11 @@ const FALLBACK_FRAME_MS = 200
 // When a ranked read can't be placed, re-fetch it at most this often, so an
 // entry made in the app while tracking is picked up.
 const ANCHOR_REFRESH_MS = 60 * 1000
+
+// Learn a metal from reads below 24,000 at most this often.
+const LEARN_EVERY_MS = 30 * 1000
+const MEMORY_KEY = 'season-sprint:screen-tracker:badges:v1'
+const CLIENT_VERSION = 'web'
 
 const MODE_LABELS = { 'world-tour': 'World Tour', ranked: 'Ranked' }
 const lastKey = (mode) => `season-sprint:screen-tracker:last:${mode}`
@@ -54,6 +72,15 @@ const state = reactive({
   hdr: false,
   // Last saved ranked score, used to place ranked reads (null = none saved).
   rankedAnchor: null,
+  // Last saved World Tour total: fans never go down, and post-match
+  // "/ 24,000" reads are placed from it.
+  worldTourAnchor: null,
+  // "Which badge is this?" for an unknown badge at "/ 24,000":
+  // { thumb: { w, h, data }, value, tierRead, why, confirmations } or null.
+  badgePrompt: null,
+  // Opt-in: share badge pictures to improve badge reading.
+  shareBadges: loadShareSetting(),
+  sharedCount: null,
 })
 
 let worker = null
@@ -69,6 +96,32 @@ const previewListeners = new Set()
 let snapshotWaiter = null
 let anchorFetchedAt = 0
 const tracks = new Map() // "screen|mode" -> { reads, lastVal, restUntil }
+
+// Badges. memory persists (localStorage); the rest is per tracker run.
+let memory = loadMemory(readStorage(MEMORY_KEY))
+let sessionId = ''
+let answers = [] // this run's prompt answers: { desc, label, inRank }
+let skipped = [] // descriptors the user skipped this run: don't ask again
+let promptRead = null // the reading behind state.badgePrompt
+let learnedAt = 0
+let sharedKeys = new Set() // "kind|label" shared this run (auto/known: once each)
+let titleBefore = null
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function saveMemory() {
+  try {
+    localStorage.setItem(MEMORY_KEY, JSON.stringify(memory))
+  } catch {
+    // Learning just won't survive a reload.
+  }
+}
 
 function log(text) {
   state.log.unshift({ at: Date.now(), text })
@@ -97,18 +150,21 @@ function setRankedAnchor(value) {
   worker?.postMessage({ type: 'anchor', ranked: value })
 }
 
-/** Fetch the latest saved ranked score from this season. */
+/** Fetch the latest saved ranked score and World Tour total from this season. */
 async function refreshRankedAnchor() {
   const first = !anchorFetchedAt
   anchorFetchedAt = performance.now()
   try {
     const auth = await getAuthorizationHeader()
     if (!auth) return
-    const [records, seasonJson] = await Promise.all([
+    const [records, wtRecords, seasonJson] = await Promise.all([
       getRecords(auth, 'ranked'),
+      getRecords(auth, 'world-tour').catch(() => null),
       loadSeasonJson().catch(() => null),
     ])
-    const latest = rankedAnchorFrom(records, currentSeasonStart(seasonJson?.seasons, Date.now()))
+    const seasonStart = currentSeasonStart(seasonJson?.seasons, Date.now())
+    if (wtRecords) state.worldTourAnchor = rankedAnchorFrom(wtRecords, seasonStart)
+    const latest = rankedAnchorFrom(records, seasonStart)
     if (first || latest !== state.rankedAnchor) {
       setRankedAnchor(latest)
       log(latest === null
@@ -127,6 +183,7 @@ async function save(mode, value, label) {
     await upsertRecord(formatDate(new Date()), value, auth, mode)
     writeLast(mode, value)
     if (mode === 'ranked') setRankedAnchor(value)
+    else state.worldTourAnchor = value
     state.lastSaved = { mode, value, at: Date.now() }
     log(`Saved ${label}: ${value.toLocaleString()}`)
   } catch (e) {
@@ -159,6 +216,11 @@ function onReading({ reading: r, ms, width, height, at }) {
   if (r.mode === 'ranked' && r.total === null && r.value !== null &&
       performance.now() - anchorFetchedAt > ANCHOR_REFRESH_MS) {
     refreshRankedAnchor()
+  }
+
+  if (r.mode === 'world-tour') {
+    worldTourBadge(r, width, height)
+    state.verdict = r.verdict
   }
 
   const key = r.mode && r.total !== null ? `${r.screen}|${r.mode}` : null
@@ -197,6 +259,165 @@ function onReading({ reading: r, ms, width, height, at }) {
   else log(`${label}: ${r.total.toLocaleString()} (unchanged)`)
 }
 
+// ── World Tour badges ─────────────────────────────────────────────────────
+
+/**
+ * Name the badge for a World Tour read, learn from it, and fill in r.total
+ * for "/ 24,000" when the badge is known; otherwise ask the user.
+ */
+function worldTourBadge(r, width, height) {
+  const badge = r.badge
+  if (r.screen === 'post' && r.needsBadge) {
+    const res = resolvePostCapRead(r.value, state.worldTourAnchor)
+    if (res.total !== null) {
+      r.total = res.total
+      r.verdict = `${r.verdict}: ${res.label} from your saved total = ${res.total} fans this season`
+    } else {
+      r.verdict = `${r.verdict}: ${res.why}, not saving`
+    }
+    return
+  }
+  if (r.screen !== 'modes' || !badge?.desc) return
+
+  if (!r.needsBadge && r.total !== null) {
+    // Below 24,000 the readout names the badge: learn its metal.
+    const n = fansReadoutFromTotal(r.total).badge
+    if (n >= FANS_CAP_BADGE) return
+    const now = performance.now()
+    if (now - learnedAt < LEARN_EVERY_MS) return
+    learnedAt = now
+    const metal = METALS[Math.floor((n - 1) / 4)]
+    const match = identify(memory, badge.desc) // before learning: an honest test of the matcher
+    learnKnown(memory, badge.desc, metal)
+    saveMemory()
+    share('known', r, { match, knownBadge: n, decidedLabel: badgeLabel(n), width, height })
+    return
+  }
+  if (!r.needsBadge) return
+
+  const res = resolveCapRead({ mem: memory, badge, value: r.value, anchor: state.worldTourAnchor, answers })
+  if (res.total !== null) {
+    r.total = res.total
+    r.verdict = `${r.verdict}: ${res.label} (${res.source === 'template' ? 'recognised' : 'your answer'}) = ${res.total} fans this season`
+    if (res.source === 'template') share('auto', r, { match: res.match, decidedLabel: res.label, width, height })
+    return
+  }
+  r.verdict = `${r.verdict}: ${res.why}`
+  askBadge(r, res, width, height)
+}
+
+function askBadge(r, res, width, height) {
+  if (state.badgePrompt) {
+    // Keep the open question's numbers current.
+    promptRead = { ...promptRead, reading: r }
+    state.badgePrompt = { ...state.badgePrompt, value: r.value }
+    return
+  }
+  if (skipped.some((d) => badgeSimilarity(d, r.badge.desc) >= PENDING_MATCH)) return
+  promptRead = { reading: r, match: res.match, width, height }
+  state.badgePrompt = {
+    thumb: r.badge.thumb,
+    value: r.value,
+    tierRead: r.badge.tier,
+    why: res.why,
+    confirmations: pendingConfirmations(memory, r.badge.desc),
+  }
+  log(`Which World Tour badge is this? (${res.why})`)
+  if (typeof document !== 'undefined' && titleBefore === null) {
+    titleBefore = document.title
+    document.title = `(1) Which badge? · ${titleBefore}`
+  }
+}
+
+function closePrompt() {
+  state.badgePrompt = null
+  promptRead = null
+  if (titleBefore !== null && typeof document !== 'undefined') document.title = titleBefore
+  titleBefore = null
+}
+
+/** The user's answer to state.badgePrompt: a label like "Platinum 4", or null to skip. */
+export function answerBadgePrompt(label) {
+  if (!promptRead) return
+  const { reading: r, match, width, height } = promptRead
+  const desc = r.badge.desc
+  closePrompt()
+  if (!parseBadgeLabel(label)) {
+    skipped.push(desc)
+    log('Skipped naming the badge; it won\'t ask again this run')
+    share('prompt', r, { match, width, height })
+    return
+  }
+  const learn = recordAnswer(memory, desc, label, sessionId)
+  saveMemory()
+  answers.push({ desc, label, inRank: r.value })
+  const { metal, tier } = parseBadgeLabel(label)
+  const total = fansTotalFromReadout(r.value, FANS_CAP, badgeNumber(metal, tier))
+  share('prompt', r, { match, userLabel: label, decidedLabel: total !== null ? label : null, learn, width, height })
+  if (learn.event === 'promoted') log(`Learned ${metal}: it'll be recognised from now on`)
+  else if (learn.event === 'conflict') log(`That answer disagrees with an earlier one, so ${metal} starts learning again`)
+  if (total === null) {
+    log(`${label} doesn't need ${FANS_CAP.toLocaleString()} fans, so nothing was saved`)
+    return
+  }
+  if (total !== readLast('world-tour')) save('world-tour', total, `World Tour (${label})`)
+  else log(`World Tour: ${total.toLocaleString()} (unchanged)`)
+}
+
+/** Send a badge sample if the user has opted in. auto/known: once per label per run. */
+function share(kind, r, extra) {
+  if (!state.shareBadges || !r.badge?.thumb) return
+  const key = `${kind}|${extra.decidedLabel ?? ''}`
+  if (kind !== 'prompt') {
+    if (sharedKeys.has(key)) return
+    sharedKeys.add(key)
+  }
+  const sample = buildSample({ kind, reading: r, sessionId, clientVersion: CLIENT_VERSION, ...extra })
+  ;(async () => {
+    const auth = await getAuthorizationHeader()
+    if (!auth) return
+    const img = await encodeThumb(r.badge.thumb)
+    await shareBadgeSample({ ...sample, ...img }, auth)
+    if (state.sharedCount !== null) state.sharedCount++
+  })().catch((e) => {
+    sharedKeys.delete(key)
+    log(`Couldn't share a badge picture: ${e?.message || e}`)
+  })
+}
+
+/** Turn badge sharing on or off (remembered on this device). */
+export function setShareBadges(on) {
+  state.shareBadges = !!on
+  saveShareSetting(state.shareBadges)
+  log(on ? 'Sharing badge pictures to improve badge reading' : 'Stopped sharing badge pictures')
+}
+
+/** How many badge pictures this account has shared. */
+export async function refreshSharedCount() {
+  const auth = await getAuthorizationHeader()
+  if (!auth) return
+  state.sharedCount = (await countSharedBadgeSamples(auth)).count
+}
+
+/** Delete every badge picture this account has shared. */
+export async function deleteSharedBadges() {
+  const auth = await getAuthorizationHeader()
+  if (!auth) throw new Error('signed out')
+  const { deleted } = await deleteSharedBadgeSamples(auth)
+  state.sharedCount = 0
+  log(`Deleted ${deleted} shared badge picture${deleted === 1 ? '' : 's'}`)
+  return deleted
+}
+
+/** Forget everything learned about badges on this device. */
+export function forgetBadges() {
+  memory = loadMemory(null)
+  saveMemory()
+  answers = []
+  skipped = []
+  log('Forgot the badges learned on this device')
+}
+
 function cleanup() {
   clearInterval(fallbackTimer)
   fallbackTimer = null
@@ -217,6 +438,11 @@ function cleanup() {
   snapshotWaiter?.reject(new Error('stopped'))
   snapshotWaiter = null
   anchorFetchedAt = 0
+  closePrompt()
+  answers = []
+  skipped = []
+  sharedKeys = new Set()
+  learnedAt = 0
 }
 
 export function stop() {
@@ -331,6 +557,9 @@ export async function start(options = {}) {
   }
   state.status = 'running'
   state.rankedAnchor = null
+  state.worldTourAnchor = null
+  sessionId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
+  memory = loadMemory(readStorage(MEMORY_KEY))
   refreshRankedAnchor()
   try {
     state.hdr = window.matchMedia('(dynamic-range: high)').matches
@@ -373,7 +602,11 @@ export function snapshot() {
 }
 
 export function useScreenTracker() {
-  return { state: readonly(state), start, stop, isSupported, onPreview, requestPreview, snapshot }
+  return {
+    state: readonly(state), start, stop, isSupported, onPreview, requestPreview, snapshot,
+    answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges, forgetBadges,
+    badgeChoices: () => Array.from({ length: 24 - FANS_CAP_BADGE + 1 }, (_, i) => badgeLabel(FANS_CAP_BADGE + i)),
+  }
 }
 
 // Development builds: let a test feed in any stream, e.g. a canvas showing a

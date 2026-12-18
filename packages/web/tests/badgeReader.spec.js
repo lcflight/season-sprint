@@ -1,0 +1,163 @@
+// World Tour badge reading (web tracker only): the tier number and metal of
+// the badge left of the "X / 24,000" panel, and the learning that names it.
+import { describe, it, expect, beforeAll } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import { decodePng, sourceOf } from './helpers/png'
+import { buildTemplates, readFrame } from '@/tracker/screenReader'
+import {
+  badgeNumber, badgeLabel, parseBadgeLabel, badgeSimilarity, DESCRIPTOR_LEN, THUMB_W, THUMB_H,
+} from '@/tracker/badgeReader'
+import {
+  emptyMemory, loadMemory, learnKnown, identify, recordAnswer, resolveCapRead, resolvePostCapRead,
+  pendingConfirmations, CONFIRM_RUNS,
+} from '@/tracker/badgeMemory'
+
+const TEMPLATES = path.resolve(__dirname, '../../tracker-templates')
+const FIXTURES = path.resolve(__dirname, 'fixtures/badges')
+
+let t
+const reads = {}
+beforeAll(() => {
+  const files = {}
+  for (const f of fs.readdirSync(TEMPLATES)) if (f.endsWith('.pgm')) files[f] = new Uint8Array(fs.readFileSync(path.join(TEMPLATES, f)))
+  t = buildTemplates(files)
+  for (const name of ['wt_platinum4_6450', 'wt_platinum4_6450_1080']) {
+    reads[name] = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(FIXTURES, `${name}.png`)))), t, { chromaSafe: true })
+  }
+})
+
+describe('badge labels', () => {
+  it('numbers badges like utils/fans', () => {
+    expect(badgeNumber('Bronze', 4)).toBe(1)
+    expect(badgeNumber('Gold', 2)).toBe(11)
+    expect(badgeNumber('Platinum', 4)).toBe(13)
+    expect(badgeNumber('Emerald', 1)).toBe(24)
+    expect(badgeNumber('Ruby', 1)).toBe(null)
+    expect(badgeLabel(13)).toBe('Platinum 4')
+    expect(parseBadgeLabel('Diamond 2')).toEqual({ metal: 'Diamond', tier: 2 })
+    expect(parseBadgeLabel('Diamond 5')).toBe(null)
+  })
+})
+
+describe('reading the badge from a real screen (Platinum 4, 6,450 / 24,000)', () => {
+  it('reads the value, leaves the total to the badge, reads tier 4', () => {
+    const r = reads.wt_platinum4_6450
+    expect(r.mode).toBe('world-tour')
+    expect(r.value).toBe(6450)
+    expect(r.maxValue).toBe(24000)
+    expect(r.total).toBe(null)
+    expect(r.needsBadge).toBe(true)
+    expect(r.badge.tier).toBe(4)
+    expect(r.badge.nextTier).toBe(3)
+    expect(r.badge.desc).toHaveLength(DESCRIPTOR_LEN)
+    expect(r.badge.thumb.w).toBe(THUMB_W)
+    expect(r.badge.thumb.h).toBe(THUMB_H)
+  })
+
+  // Resized from the 1440p shot. The white "24,000" doesn't read at this size
+  // (a digit-reader limit, not the badge's), but the badge does.
+  it('reads the badge at 1080p too', () => {
+    const r = reads.wt_platinum4_6450_1080
+    expect(r.badge.tier).toBe(4)
+    expect(r.badge.desc).toHaveLength(DESCRIPTOR_LEN)
+  })
+
+  it('describes the badge the same way at 1080p and 1440p', () => {
+    expect(badgeSimilarity(reads.wt_platinum4_6450.badge.desc, reads.wt_platinum4_6450_1080.badge.desc)).toBeGreaterThan(0.95)
+  })
+})
+
+describe('learning and naming badges', () => {
+  const plat = () => reads.wt_platinum4_6450.badge
+  // A clearly different badge: the same picture, shifted towards gold.
+  const goldish = () => plat().desc.map((v, i) => (i % 3 === 2 ? Math.max(0, v - 90) : Math.min(255, v + 20)))
+
+  it('asks when nothing is learned', () => {
+    const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450 })
+    expect(res.total).toBe(null)
+    expect(res.why).toMatch(/not learned/)
+  })
+
+  it('promotes an answer given on three different runs, not three times in one', () => {
+    const mem = emptyMemory()
+    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run1').event).toBe('pending')
+    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run1').event).toBe('pending')
+    expect(pendingConfirmations(mem, plat().desc)).toBe(1)
+    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run2')).toEqual({ event: 'confirmed', confirmations: 2 })
+    expect(identify(mem, plat().desc).metal).toBe(null)
+    expect(recordAnswer(mem, plat().desc, 'Platinum 3', 'run3')).toEqual({ event: 'promoted', confirmations: CONFIRM_RUNS })
+    expect(mem.pending).toHaveLength(0)
+    expect(mem.metals.Platinum.source).toBe('learned')
+    // Now named without asking, with the tier from the digit.
+    const res = resolveCapRead({ mem, badge: plat(), value: 6450 })
+    expect(res).toMatchObject({ total: 184450, label: 'Platinum 4', source: 'template' })
+  })
+
+  it('throws a candidate away when answers disagree', () => {
+    const mem = emptyMemory()
+    recordAnswer(mem, plat().desc, 'Platinum 4', 'run1')
+    recordAnswer(mem, plat().desc, 'Platinum 4', 'run2')
+    expect(recordAnswer(mem, plat().desc, 'Diamond 4', 'run3')).toEqual({ event: 'conflict', confirmations: 1 })
+    expect(mem.pending).toHaveLength(1)
+    expect(mem.pending[0].metal).toBe('Diamond')
+  })
+
+  it('drops a learned template the user contradicts', () => {
+    const mem = emptyMemory()
+    for (const run of ['a', 'b', 'c']) recordAnswer(mem, plat().desc, 'Diamond 4', run)
+    expect(mem.metals.Diamond.source).toBe('learned')
+    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'd').event).toBe('conflict')
+    expect(mem.metals.Diamond).toBeUndefined()
+  })
+
+  it('learns metals from reads below 24,000 and tells them apart', () => {
+    const mem = emptyMemory()
+    learnKnown(mem, goldish(), 'Gold')
+    expect(identify(mem, plat().desc).confident).toBe(false) // only Gold known, and it isn't
+    learnKnown(mem, plat().desc, 'Platinum') // (stand-in for a learned one)
+    const m = identify(mem, plat().desc)
+    expect(m.metal).toBe('Platinum')
+    expect(m.confident).toBe(true)
+    expect(identify(mem, goldish()).metal).toBe('Gold')
+  })
+
+  it('reuses an answer for the rest of the run', () => {
+    const answers = [{ desc: plat().desc, label: 'Platinum 4', inRank: 6000 }]
+    const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450, answers })
+    expect(res).toMatchObject({ total: 184450, label: 'Platinum 4', source: 'answer' })
+    // Tier unreadable and the fans wrapped round: it's a promotion, so ask.
+    const wrapped = resolveCapRead({ mem: emptyMemory(), badge: { ...plat(), tier: null }, value: 100, answers })
+    expect(wrapped.total).toBe(null)
+  })
+
+  it("asks instead of saving a total below the saved one", () => {
+    const answers = [{ desc: plat().desc, label: 'Platinum 4', inRank: 0 }]
+    const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450, anchor: 200000, answers })
+    expect(res.total).toBe(null)
+    expect(res.why).toMatch(/below your saved/)
+  })
+
+  it('survives a corrupt stored memory', () => {
+    expect(loadMemory('{nope')).toEqual(emptyMemory())
+    expect(loadMemory({ v: 1, metals: { Ruby: { desc: [] }, Gold: { desc: [1] } }, pending: [null] })).toEqual({
+      v: 1, metals: { Gold: { desc: [1] } }, pending: [],
+    })
+  })
+})
+
+describe('post-match "/ 24,000" reads, placed from the saved total', () => {
+  it('stays in the saved badge while the fans go up', () => {
+    expect(resolvePostCapRead(7000, 184450)).toMatchObject({ total: 185000, label: 'Platinum 4' })
+  })
+  it('moves up a badge when the fans wrap round', () => {
+    expect(resolvePostCapRead(1000, 184450)).toMatchObject({ total: 203000, label: 'Platinum 3' })
+  })
+  it('goes from Gold 3 into Gold 2', () => {
+    expect(resolvePostCapRead(500, 120000)).toMatchObject({ total: 130500, label: 'Gold 2' })
+  })
+  it("won't guess from far below, or without a saved total", () => {
+    expect(resolvePostCapRead(500, 50000).total).toBe(null)
+    expect(resolvePostCapRead(500, null).total).toBe(null)
+  })
+})

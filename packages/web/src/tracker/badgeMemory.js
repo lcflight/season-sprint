@@ -1,0 +1,195 @@
+// What the screen tracker has learned about World Tour badges, and how it names
+// the badge behind an "X / 24,000" readout. Pure functions over a plain object
+// (kept in localStorage by useScreenTracker.js), so they can be tested.
+//
+// memory = {
+//   v: 1,
+//   metals:  { Gold: { desc, n, source } },   // templates; source "auto" | "learned"
+//   pending: [{ id, metal, desc, sessions, createdAt }],
+// }
+//
+// Learning:
+//   - "auto": below 24,000 the readout names the badge, so Bronze, Silver and
+//     Gold (4 and 3) teach their metal without asking.
+//   - "learned": at 24,000 an unknown badge prompts the user. An answer starts
+//     a pending candidate; the same answer for a matching badge on CONFIRM_RUNS
+//     different tracker runs promotes it to a template. A different answer for
+//     it throws it away (a misclick, or two badges that looked alike) and
+//     starts again. Until then each run asks once and reuses the answer.
+
+import { FANS_CAP, FANS_CAP_BADGE, fansTotalFromReadout, fansReadoutFromTotal } from '@/utils/fans'
+import { badgeSimilarity, badgeNumber, badgeLabel, parseBadgeLabel, matchMetal, METALS } from './badgeReader'
+
+export const MATCH_MIN = 0.9 // a template this similar names the metal…
+export const MATCH_MARGIN = 0.03 // …if no other metal is this close
+export const PENDING_MATCH = 0.9 // an answer is about the same badge as a pending one
+export const CONFIRM_RUNS = 3
+const AUTO_WEIGHT_MAX = 20 // auto templates follow slow drift (lighting, HDR)
+const PENDING_MAX = 12
+
+export function emptyMemory() {
+  return { v: 1, metals: {}, pending: [] }
+}
+
+/** A stored memory, or an empty one if it's missing or malformed. */
+export function loadMemory(raw) {
+  try {
+    const m = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (!m || m.v !== 1 || typeof m.metals !== 'object' || !Array.isArray(m.pending)) return emptyMemory()
+    const metals = {}
+    for (const [k, t] of Object.entries(m.metals)) {
+      if (METALS.includes(k) && Array.isArray(t?.desc)) metals[k] = t
+    }
+    return { v: 1, metals, pending: m.pending.filter((p) => METALS.includes(p?.metal) && Array.isArray(p.desc)) }
+  } catch {
+    return emptyMemory()
+  }
+}
+
+const blend = (a, b, wb) => a.map((v, i) => Math.round(v * (1 - wb) + b[i] * wb))
+
+/** Learn a metal from a read whose badge the readout itself gives. */
+export function learnKnown(mem, desc, metal) {
+  if (!desc || !METALS.includes(metal)) return mem
+  const t = mem.metals[metal]
+  if (!t || t.desc.length !== desc.length) {
+    mem.metals[metal] = { desc: [...desc], n: 1, source: 'auto' }
+  } else if (t.source === 'auto') {
+    const n = Math.min(t.n + 1, AUTO_WEIGHT_MAX)
+    mem.metals[metal] = { desc: blend(t.desc, desc, 1 / n), n, source: 'auto' }
+  }
+  return mem
+}
+
+/** Template match plus whether it's sure: { metal, score, secondMetal, secondScore, confident }. */
+export function identify(mem, desc) {
+  const m = matchMetal(desc, mem.metals)
+  const confident = m.metal !== null && m.score >= MATCH_MIN && m.score - m.secondScore >= MATCH_MARGIN
+  return { ...m, confident, source: m.metal ? mem.metals[m.metal].source : 'none' }
+}
+
+function nearest(list, desc, key = (x) => x.desc) {
+  let best = null
+  let bestScore = PENDING_MATCH
+  for (const x of list) {
+    const sc = badgeSimilarity(desc, key(x))
+    if (sc >= bestScore) {
+      best = x
+      bestScore = sc
+    }
+  }
+  return best
+}
+
+/**
+ * Record the user's answer for a badge. Returns { event, confirmations }:
+ * "none" (a template already knew it), "pending" (new candidate, or the same
+ * run again), "confirmed" (another run agreed), "promoted" (now a template),
+ * "conflict" (contradicted a candidate or learned template: it was dropped).
+ */
+export function recordAnswer(mem, desc, label, sessionId, now = Date.now()) {
+  const parsed = parseBadgeLabel(label)
+  if (!desc || !parsed) return { event: 'none', confirmations: 0 }
+  const { metal } = parsed
+
+  const own = mem.metals[metal]
+  if (own && badgeSimilarity(desc, own.desc) >= MATCH_MIN) return { event: 'none', confirmations: 0 }
+
+  let event = null
+  // A learned template for another metal that claims this badge was wrong.
+  const m = identify(mem, desc)
+  if (m.confident && m.metal !== metal && mem.metals[m.metal].source === 'learned') {
+    delete mem.metals[m.metal]
+    event = 'conflict'
+  }
+
+  const p = nearest(mem.pending, desc)
+  if (p && p.metal === metal) {
+    if (!p.sessions.includes(sessionId)) {
+      p.sessions.push(sessionId)
+      p.desc = blend(p.desc, desc, 1 / p.sessions.length)
+      if (p.sessions.length >= CONFIRM_RUNS) {
+        mem.metals[metal] = { desc: p.desc, n: p.sessions.length, source: 'learned' }
+        mem.pending = mem.pending.filter((x) => x !== p)
+        return { event: 'promoted', confirmations: p.sessions.length }
+      }
+      return { event: event || 'confirmed', confirmations: p.sessions.length }
+    }
+    return { event: event || 'pending', confirmations: p.sessions.length }
+  }
+  if (p) {
+    mem.pending = mem.pending.filter((x) => x !== p)
+    event = 'conflict'
+  }
+  mem.pending.push({ id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, metal, desc: [...desc], sessions: [sessionId], createdAt: now })
+  if (mem.pending.length > PENDING_MAX) mem.pending.shift()
+  return { event: event || 'pending', confirmations: 1 }
+}
+
+/** Confirmations so far for the pending candidate this badge matches (0 if none). */
+export function pendingConfirmations(mem, desc) {
+  return nearest(mem.pending, desc)?.sessions.length ?? 0
+}
+
+/**
+ * Name the badge behind a MODES "X / 24,000" read.
+ *   badge: { tier, desc } from the reader
+ *   anchor: last saved World Tour total (fans never go down), or null
+ *   answers: this run's prompt answers, [{ desc, label, inRank }]
+ * Returns { total, label, source, match, why }: total null with why = the
+ * reason to ask the user.
+ */
+export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] }) {
+  const match = badge?.desc ? identify(mem, badge.desc) : { metal: null, score: 0, secondMetal: null, secondScore: 0, confident: false, source: 'none' }
+  const fail = (why) => ({ total: null, label: null, source: null, match, why })
+  if (!badge?.desc) return fail('no badge picture')
+
+  const place = (metal, tier, source) => {
+    const n = badgeNumber(metal, tier)
+    if (n === null || n < FANS_CAP_BADGE) return fail(`${metal} ${tier} doesn't need ${FANS_CAP.toLocaleString()}`)
+    const total = fansTotalFromReadout(value, FANS_CAP, n)
+    if (total === null) return fail('readout out of range')
+    if (anchor !== null && total < anchor) {
+      return fail(`${badgeLabel(n)} would be ${total.toLocaleString()}, below your saved ${anchor.toLocaleString()}`)
+    }
+    return { total, label: badgeLabel(n), source, match, why: '' }
+  }
+
+  if (match.confident) {
+    if (badge.tier === null || badge.tier === undefined) return fail(`looks ${match.metal}, but the tier number is unreadable`)
+    return place(match.metal, badge.tier, 'template')
+  }
+  // Answered earlier this run.
+  const a = nearest(answers, badge.desc)
+  if (a) {
+    const was = parseBadgeLabel(a.label)
+    // Same badge as answered unless the tier number says otherwise; without a
+    // tier read, only while the fans haven't wrapped round (a promotion).
+    const tier = badge.tier ?? (value >= a.inRank ? was.tier : null)
+    if (tier === null) return fail('tier number unreadable since your answer')
+    return place(was.metal, tier, 'answer')
+  }
+  return fail(match.metal
+    ? `not sure of the metal (${match.metal} ${match.score.toFixed(2)}${match.secondMetal ? `, ${match.secondMetal} ${match.secondScore.toFixed(2)}` : ''})`
+    : 'badge not learned yet')
+}
+
+/**
+ * Season total for a post-match "X / 24,000" read, from the last saved total
+ * (the post-match screen shows no badge). The badge is the saved one's, or the
+ * next if the fans wrapped round; anything further is too far to guess.
+ */
+export function resolvePostCapRead(value, anchor) {
+  if (anchor === null || anchor === undefined) return { total: null, why: 'no saved World Tour total to place it from' }
+  const a = fansReadoutFromTotal(anchor)
+  let n
+  if (a.badge >= FANS_CAP_BADGE) n = value >= a.inRank ? a.badge : a.badge + 1
+  else if (a.badge === FANS_CAP_BADGE - 1) n = FANS_CAP_BADGE // Gold 3 -> Gold 2
+  else return { total: null, why: `saved total ${anchor.toLocaleString()} is below Gold 3` }
+  const total = fansTotalFromReadout(value, FANS_CAP, n)
+  if (total === null) return { total: null, why: 'past Emerald 1' }
+  if (total < anchor || total - anchor > FANS_CAP) {
+    return { total: null, why: `doesn't fit your saved ${anchor.toLocaleString()}` }
+  }
+  return { total, label: badgeLabel(n), why: '' }
+}

@@ -162,9 +162,12 @@ def cmd_digits(shot: str, value: str, only: str = "", blend: bool = False,
         print(f"{'blended' if blend else 'wrote'} {path.name} ({len(gs)} sample{'s' * (len(gs) > 1)})")
 
 
-def cmd_tier(shot: str, tier: str, only: str = "", blend: bool = False) -> None:
-    """Write badge_tier_<n>.pgm for both badges of a ranked MODES screen.
-    `tier` is the current (left) badge's tier; the right one is the next."""
+def cmd_tier(shot: str, tier: str, only: str = "", blend: bool = False,
+             header: str = "ranked") -> None:
+    """Write badge_tier_<n>.pgm for both badges of a ranked (or, with
+    --header world_tour, World Tour) MODES screen. `tier` is the current
+    (left) badge's tier; the right one is the next. Both panels put the
+    badges in the same place relative to the header."""
     if tier not in "1234" or len(tier) != 1:
         sys.exit("tier must be 1, 2, 3 or 4")
     a = int(tier)
@@ -174,12 +177,12 @@ def cmd_tier(shot: str, tier: str, only: str = "", blend: bool = False) -> None:
     rx0, ry0 = int(W / 2 - 640 * s), int(H - 380 * s)
     region = rgb[ry0:H, rx0:int(W / 2 + 640 * s)]
     t = sr.Templates.load(HERE)
-    if "ranked" not in t.headers:
-        sys.exit("header_ranked.pgm missing — cut it first")
-    tm = sr.scale_mask(t.headers["ranked"], s)
+    if header not in t.headers:
+        sys.exit(f"header_{header}.pgm missing — cut it first")
+    tm = sr.scale_mask(t.headers[header], s)
     hx, hy, score = sr.match_template(sr.white_mask(region), tm, max(1, int(4 * s)))
     if score < sr.HEADER_MIN:
-        sys.exit(f"no ranked header found (match {score:.2f})")
+        sys.exit(f"no {header} header found (match {score:.2f})")
     cx, cy = hx + tm.shape[1] / 2, hy + sr.TIER_DY * s
     for n, x in ((a, cx - sr.TIER_DX * s), (b, cx + sr.TIER_DX * s)):
         if only and str(n) not in only:
@@ -216,7 +219,7 @@ def cmd_check(shot: str, anchor: Optional[int] = None) -> None:
 
 def main(argv: list[str]) -> None:
     # Flags (digits only): --only 39, --blend
-    only, blend, variant, anchor, args = "", False, "", None, []
+    only, blend, variant, anchor, header, args = "", False, "", None, "ranked", []
     it = iter(argv)
     for a in it:
         if a == "--only":
@@ -225,6 +228,8 @@ def main(argv: list[str]) -> None:
             blend = True
         elif a == "--variant":
             variant = next(it, "")
+        elif a == "--header":
+            header = next(it, "ranked")
         elif a == "--anchor":
             anchor = int(next(it, "0"))
         else:
@@ -232,7 +237,7 @@ def main(argv: list[str]) -> None:
     if args and args[0] == "digits" and len(args) == 3:
         return cmd_digits(args[1], args[2], only, blend, variant)
     if args and args[0] == "tier" and len(args) == 3:
-        return cmd_tier(args[1], args[2], only, blend)
+        return cmd_tier(args[1], args[2], only, blend, header)
     if args and args[0] == "check" and len(args) == 2:
         return cmd_check(args[1], anchor)
     argv = args

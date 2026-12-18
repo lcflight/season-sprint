@@ -76,6 +76,34 @@
       </div>
     </template>
 
+    <div v-if="mode === 'world-tour'" class="tc-share">
+      <label class="tc-share-toggle">
+        <input
+          type="checkbox"
+          :checked="state.shareBadges"
+          @change="setShareBadges($event.target.checked)"
+        />
+        <span>Share badge pictures to help improve badge reading</span>
+      </label>
+      <p class="tc-hint">
+        Off by default. When on, the tracker sends a small picture of your
+        World Tour badge (nothing else from your screen), what it read and
+        the badge you pick when it asks. Only the developer sees them.
+        <template v-if="state.sharedCount !== null">
+          You've shared {{ state.sharedCount }}.
+        </template>
+      </p>
+      <div v-if="state.shareBadges || state.sharedCount" class="tc-row">
+        <button
+          class="btn-ghost"
+          :disabled="deletingShared || state.sharedCount === 0"
+          @click="deleteShared"
+        >
+          {{ deletingShared ? "Deleting…" : "Delete my shared pictures" }}
+        </button>
+      </div>
+    </div>
+
     <div v-if="showDetails" class="tc-details">
       <template v-if="state.status === 'running'">
         <canvas
@@ -131,6 +159,61 @@
     </div>
 
     <div
+      v-if="state.badgePrompt"
+      class="modal-backdrop"
+    >
+      <div
+        class="modal tc-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tc-badge-title"
+      >
+        <header class="modal-header">
+          <h3 id="tc-badge-title">Which World Tour badge is this?</h3>
+        </header>
+        <section class="modal-body tc-badge">
+          <div class="tc-badge-top">
+            <canvas
+              ref="badgeCanvas"
+              class="tc-badge-img"
+              aria-label="Your badge, as the tracker sees it"
+            ></canvas>
+            <p class="tc-text">
+              From Gold 2 up every badge needs 24,000 fans, so the tracker has
+              to know your badge to save
+              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 24,000</strong>.
+              Pick the badge on the left of the World Tour panel.
+            </p>
+          </div>
+          <p class="tc-sub">
+            <template v-if="state.badgePrompt.confirmations">
+              You've named this badge on {{ state.badgePrompt.confirmations }}
+              earlier run{{ state.badgePrompt.confirmations === 1 ? "" : "s" }}.
+            </template>
+            After the same answer on {{ CONFIRM_RUNS }} different runs, the
+            tracker recognises it by itself.
+          </p>
+          <div v-for="g in badgeGroups" :key="g.metal" class="tc-badge-row">
+            <span class="tc-badge-metal">{{ g.metal }}</span>
+            <button
+              v-for="label in g.labels"
+              :key="label"
+              class="btn-ghost tc-badge-btn"
+              @click="answerBadgePrompt(label)"
+            >
+              {{ label.slice(-1) }}
+            </button>
+          </div>
+        </section>
+        <footer class="modal-footer">
+          <button class="btn-ghost" @click="answerBadgePrompt(null)">
+            Not sure — skip
+          </button>
+        </footer>
+      </div>
+    </div>
+
+    <div
       v-if="showNotice"
       class="modal-backdrop"
       @click.self="showNotice = false"
@@ -156,7 +239,9 @@
               The reading happens in this browser tab, on your computer. Your
               screen is <strong>never recorded, uploaded or sent anywhere</strong>.
               Only the score it reads is saved to your account, the same as
-              entering it yourself.
+              entering it yourself. (If you turn on
+              <em>Share badge pictures</em>, small pictures of your World Tour
+              badge are sent too. It's off unless you turn it on.)
             </li>
             <li>
               Stop at any time with <strong>Stop</strong> here or your
@@ -214,8 +299,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useScreenTracker } from "@/composables/useScreenTracker";
+import { CONFIRM_RUNS } from "@/tracker/badgeMemory";
 
 // Which tab the card is on. The tracker itself reads both modes either way;
 // this only picks the wording.
@@ -231,8 +317,51 @@ const mode = computed(() => props.mode);
 const UNITS = { "world-tour": "fans", ranked: "RS" };
 const MODE_NAMES = { "world-tour": "World Tour", ranked: "Ranked" };
 
-const { state, start, stop, isSupported, onPreview, requestPreview, snapshot } =
-  useScreenTracker();
+const {
+  state, start, stop, isSupported, onPreview, requestPreview, snapshot,
+  answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges, badgeChoices,
+} = useScreenTracker();
+
+// The prompt's badge buttons, one row per metal: Gold 2, Gold 1, Platinum 4 …
+const badgeGroups = (() => {
+  const groups = [];
+  for (const label of badgeChoices()) {
+    const metal = label.split(" ")[0];
+    if (!groups.length || groups[groups.length - 1].metal !== metal) groups.push({ metal, labels: [] });
+    groups[groups.length - 1].labels.push(label);
+  }
+  return groups;
+})();
+
+const badgeCanvas = ref(null);
+watch(
+  () => state.badgePrompt?.thumb,
+  async (thumb) => {
+    if (!thumb) return;
+    await nextTick();
+    const c = badgeCanvas.value;
+    if (!c) return;
+    c.width = thumb.w;
+    c.height = thumb.h;
+    c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(thumb.data), thumb.w, thumb.h), 0, 0);
+  },
+  { immediate: true }
+);
+
+const deletingShared = ref(false);
+async function deleteShared() {
+  deletingShared.value = true;
+  try {
+    await deleteSharedBadges();
+  } catch {
+    // Logged by the tracker.
+  } finally {
+    deletingShared.value = false;
+  }
+}
+onMounted(() => {
+  if (props.mode === "world-tour") refreshSharedCount().catch(() => {});
+});
 const supported = isSupported();
 const showNotice = ref(false);
 const showDetails = ref(false);
@@ -297,6 +426,7 @@ const statusText = computed(() => {
   if (v.startsWith("not on the MODES tab"))
     return "Watching for the MODES tab or a post-match score";
   if (v.includes("too low")) return "Game resolution too low to read";
+  if (state.badgePrompt) return "Waiting for you to name your World Tour badge";
   if (v.includes("fans this season")) return "Reading your World Tour score";
   if (v.startsWith("ranked:") && v.includes("not saving"))
     return "Read your ranked score, but couldn't place it";
@@ -454,6 +584,55 @@ function begin() {
   margin: 0 0 6px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.tc-share {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in oklab, var(--primary) 12%, transparent);
+}
+.tc-share-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tc-share-toggle input {
+  margin-top: 2px;
+}
+.tc-share .tc-hint {
+  color: var(--muted);
+}
+.tc-badge-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.tc-badge-img {
+  width: 96px;
+  height: 100px;
+  flex: none;
+  border-radius: 8px;
+  background: #000;
+  image-rendering: auto;
+}
+.tc-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.tc-badge-metal {
+  width: 76px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tc-badge-btn {
+  min-width: 44px;
+  height: 36px;
 }
 
 @media (max-width: 480px) {

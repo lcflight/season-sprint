@@ -23,6 +23,7 @@ model User {
   records       Record[]
   apiKeys       ApiKey[]
   flagOverrides UserFlagOverride[]
+  badgeSamples  BadgeSample[]
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 }
@@ -83,4 +84,41 @@ model DeletionRequest {
   email     String
   reason    String?
   createdAt DateTime @default(now())
+}
+
+// Opt-in World Tour badge samples from the web screen tracker: a small badge
+// picture plus what the tracker and the user made of it. Feeds the Badge Lab
+// metrics app; reviewLabel is a developer's verdict on what it really shows.
+model BadgeSample {
+  id             String    @id @default(uuid())
+  User           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  kind           String
+  image          String
+  imageType      String
+  required       Int
+  inRank         Int
+  tierRead       Int?
+  tierScore      Float?
+  predictedMetal String?
+  predictedScore Float?
+  secondMetal    String?
+  secondScore    Float?
+  templateSource String
+  knownLabel     String?
+  userLabel      String?
+  decidedLabel   String?
+  learnEvent     String
+  confirmations  Int       @default(0)
+  captureWidth   Int
+  captureHeight  Int
+  sessionId      String
+  clientVersion  String    @default("")
+  reviewLabel    String?
+  reviewInvalid  Boolean   @default(false)
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

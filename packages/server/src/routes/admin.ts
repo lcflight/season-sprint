@@ -5,10 +5,12 @@ import {
   ToggleFlagInputSchema,
   SetUserOverrideInputSchema,
   SetUserAdminInputSchema,
+  ReviewBadgeSampleInputSchema,
 } from "@season-sprint/shared";
 import type { Env } from "../index";
 import { requireAdmin, allowlist } from "../middleware/admin";
 import { audit } from "../utils/audit";
+import { badgeMetrics } from "../utils/badgeMetrics";
 
 const admin = new Hono<Env>();
 
@@ -93,6 +95,66 @@ admin.delete("/deletion-requests/:id", async (c) => {
   const dismissed = await c.get("db").dismissDeletionRequest(id);
   audit(c, "deletionRequest.dismiss", { id });
   return c.json({ dismissed });
+});
+
+// ── Badge samples (Badge Lab) ─────────────────────────────────────────────
+
+/** A stable, non-reversible tag for a user, so the lab can group without IDs. */
+async function userTag(userId: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`badge-lab:${userId}`));
+  return Array.from(new Uint8Array(digest).slice(0, 4))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function parseDateParam(v: string | undefined): Date | undefined {
+  if (!v) return undefined;
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? undefined : d;
+}
+
+admin.get("/badge-samples", async (c) => {
+  const limit = Math.min(200, Math.max(1, Number(c.req.query("limit")) || 50));
+  const reviewedQ = c.req.query("reviewed");
+  const rows = await c.get("db").listBadgeSamples({
+    limit,
+    before: parseDateParam(c.req.query("before")),
+    kind: c.req.query("kind") || undefined,
+    reviewed: reviewedQ === "yes" ? true : reviewedQ === "no" ? false : undefined,
+  });
+  const tags = new Map<string, string>();
+  for (const r of rows) if (!tags.has(r.userId)) tags.set(r.userId, await userTag(r.userId));
+  return c.json(rows.map(({ userId, ...r }) => ({ ...r, user: tags.get(userId) })));
+});
+
+admin.get("/badge-samples/:id/image", async (c) => {
+  const row = await c.get("db").getBadgeSampleImage(c.req.param("id"));
+  if (!row) return c.text("Not found", 404);
+  const bin = Uint8Array.from(atob(row.image), (ch) => ch.charCodeAt(0));
+  return c.body(bin, 200, {
+    "Content-Type": row.imageType,
+    "Cache-Control": "private, max-age=86400",
+  });
+});
+
+admin.patch(
+  "/badge-samples/:id",
+  zValidator("json", ReviewBadgeSampleInputSchema),
+  async (c) => {
+    const id = c.req.param("id");
+    const { reviewLabel, reviewInvalid } = c.req.valid("json");
+    const ok = await c.get("db").reviewBadgeSample(id, reviewInvalid ? null : reviewLabel, !!reviewInvalid);
+    if (!ok) return c.text("Not found", 404);
+    audit(c, "badgeSample.review", { id, reviewLabel, reviewInvalid: !!reviewInvalid });
+    return c.json({ ok });
+  }
+);
+
+admin.get("/badge-metrics", async (c) => {
+  const days = Math.min(365, Math.max(1, Number(c.req.query("days")) || 30));
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const rows = await c.get("db").listBadgeSamples({ limit: 20000, since });
+  return c.json({ days, ...badgeMetrics(rows) });
 });
 
 export default admin;
