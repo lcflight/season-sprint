@@ -3,7 +3,7 @@
 // reading works and improve it. Only used when the user has turned sharing on
 // in the tracker card; nothing else from the screen is ever sent.
 
-import { badgeLabel, parseBadgeLabel } from './badgeReader'
+import { parseBadgeLabel } from './badgeReader'
 
 export const SHARE_KEY = 'season-sprint:screen-tracker:share-badges'
 
@@ -42,13 +42,14 @@ const round = (v) => (v === null || v === undefined ? null : Math.round(v * 1000
 
 /**
  * Sample payload (without the image). kind: "known" | "auto" | "prompt".
- * match: identify() result; known: badge number the readout gave (or null).
+ * match: identify() result; knownLabel: the badge the numbers gave (or null).
  */
-export function buildSample({ kind, reading, match, knownBadge = null, userLabel = null, decidedLabel = null,
+export function buildSample({ kind, reading, match, knownLabel = null, userLabel = null, decidedLabel = null,
   learn = { event: 'none', confirmations: 0 }, width, height, sessionId, clientVersion = '' }) {
   const b = reading.badge || {}
   return {
     consent: true,
+    mode: reading.mode === 'ranked' ? 'ranked' : 'world-tour',
     kind,
     required: reading.maxValue ?? 0,
     inRank: reading.value ?? 0,
@@ -59,7 +60,7 @@ export function buildSample({ kind, reading, match, knownBadge = null, userLabel
     secondMetal: match?.secondMetal ?? null,
     secondScore: match?.secondMetal ? round(match.secondScore) : null,
     templateSource: match?.metal ? match.source : 'none',
-    knownLabel: knownBadge ? badgeLabel(knownBadge) : null,
+    knownLabel: parseBadgeLabel(knownLabel) ? knownLabel : null,
     userLabel: parseBadgeLabel(userLabel) ? userLabel : null,
     decidedLabel: parseBadgeLabel(decidedLabel) ? decidedLabel : null,
     learnEvent: learn.event,

@@ -24,7 +24,7 @@ import { FANS_CAP, FANS_CAP_BADGE, fansReadoutFromTotal, fansTotalFromReadout } 
 import { METALS, badgeLabel, badgeNumber, badgeSimilarity, parseBadgeLabel } from '@/tracker/badgeReader'
 import {
   loadMemory, learnKnown, identify, recordAnswer, resolveCapRead, resolvePostCapRead, pendingConfirmations,
-  PENDING_MATCH,
+  PENDING_MATCH, bankFor, resolveRankedRead, rankedTotalFromBadge, rankedLabel, RANKED_METALS,
 } from '@/tracker/badgeMemory'
 import { loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
 
@@ -76,7 +76,7 @@ const state = reactive({
   // "/ 24,000" reads are placed from it.
   worldTourAnchor: null,
   // "Which badge is this?" for an unknown badge at "/ 24,000":
-  // { thumb: { w, h, data }, value, tierRead, why, confirmations } or null.
+  // { mode, thumb: { w, h, data }, value, required, choices, why, confirmations } or null.
   badgePrompt: null,
   // Opt-in: share badge pictures to improve badge reading.
   shareBadges: loadShareSetting(),
@@ -100,10 +100,10 @@ const tracks = new Map() // "screen|mode" -> { reads, lastVal, restUntil }
 // Badges. memory persists (localStorage); the rest is per tracker run.
 let memory = loadMemory(readStorage(MEMORY_KEY))
 let sessionId = ''
-let answers = [] // this run's prompt answers: { desc, label, inRank }
-let skipped = [] // descriptors the user skipped this run: don't ask again
+let answers = [] // this run's prompt answers: { mode, desc, label, inRank }
+let skipped = [] // { mode, desc } the user skipped this run: don't ask again
 let promptRead = null // the reading behind state.badgePrompt
-let learnedAt = 0
+let learnedAt = {} // mode -> last time a known read taught a metal
 let sharedKeys = new Set() // "kind|label" shared this run (auto/known: once each)
 let titleBefore = null
 
@@ -218,10 +218,9 @@ function onReading({ reading: r, ms, width, height, at }) {
     refreshRankedAnchor()
   }
 
-  if (r.mode === 'world-tour') {
-    worldTourBadge(r, width, height)
-    state.verdict = r.verdict
-  }
+  if (r.mode === 'world-tour') worldTourBadge(r, width, height)
+  else if (r.mode === 'ranked') rankedBadge(r, width, height)
+  state.verdict = r.verdict
 
   const key = r.mode && r.total !== null ? `${r.screen}|${r.mode}` : null
   for (const [k, tr] of tracks) {
@@ -283,22 +282,63 @@ function worldTourBadge(r, width, height) {
     // Below 24,000 the readout names the badge: learn its metal.
     const n = fansReadoutFromTotal(r.total).badge
     if (n >= FANS_CAP_BADGE) return
-    const now = performance.now()
-    if (now - learnedAt < LEARN_EVERY_MS) return
-    learnedAt = now
+    if (!learnNow('world-tour')) return
     const metal = METALS[Math.floor((n - 1) / 4)]
     const match = identify(memory, badge.desc) // before learning: an honest test of the matcher
     learnKnown(memory, badge.desc, metal)
     saveMemory()
-    share('known', r, { match, knownBadge: n, decidedLabel: badgeLabel(n), width, height })
+    share('known', r, { match, knownLabel: badgeLabel(n), decidedLabel: badgeLabel(n), width, height })
     return
   }
   if (!r.needsBadge) return
 
-  const res = resolveCapRead({ mem: memory, badge, value: r.value, anchor: state.worldTourAnchor, answers })
+  const res = resolveCapRead({ mem: memory, badge, value: r.value, anchor: state.worldTourAnchor, answers: answersFor('world-tour') })
   if (res.total !== null) {
     r.total = res.total
     r.verdict = `${r.verdict}: ${res.label} (${res.source === 'template' ? 'recognised' : 'your answer'}) = ${res.total} fans this season`
+    if (res.source === 'template') share('auto', r, { match: res.match, decidedLabel: res.label, width, height })
+    return
+  }
+  r.verdict = `${r.verdict}: ${res.why}`
+  askBadge(r, res, width, height)
+}
+
+function learnNow(mode) {
+  const now = performance.now()
+  if (now - (learnedAt[mode] || 0) < LEARN_EVERY_MS) return false
+  learnedAt[mode] = now
+  return true
+}
+
+const answersFor = (mode) => answers.filter((a) => a.mode === mode)
+
+const RANKED_MAX = 2499 // ranked "X / 2,499"
+const RANKED_CHOICES = RANKED_METALS.flatMap((m) => [4, 3, 2, 1].map((t) => `${m} ${t}`))
+const CAP_CHOICES = Array.from({ length: 24 - FANS_CAP_BADGE + 1 }, (_, i) => badgeLabel(FANS_CAP_BADGE + i))
+
+/**
+ * Ranked: the saved score places most reads (rankedTotal). Those teach the
+ * league's badge; reads it can't place (no saved score this season, or too
+ * far from it) are named from the badge, or the user is asked.
+ */
+function rankedBadge(r, width, height) {
+  const badge = r.badge
+  if (r.screen !== 'modes' || !badge?.desc || r.value === null || r.maxValue !== RANKED_MAX) return
+  const bank = bankFor(memory, 'ranked')
+  if (r.total !== null) {
+    // Placed from the saved score with both tier numbers read: a reliable label.
+    if (r.tier === null || !learnNow('ranked')) return
+    const label = rankedLabel(r.total)
+    const match = identify(bank, badge.desc) // before learning: an honest test
+    learnKnown(bank, badge.desc, label.split(' ')[0])
+    saveMemory()
+    share('known', r, { match, knownLabel: label, decidedLabel: label, width, height })
+    return
+  }
+  const res = resolveRankedRead({ bank, badge, value: r.value, answers: answersFor('ranked') })
+  if (res.total !== null) {
+    r.total = res.total
+    r.verdict = `${r.verdict}: ${res.label} (${res.source === 'template' ? 'recognised' : 'your answer'}) = ${res.total} RS`
     if (res.source === 'template') share('auto', r, { match: res.match, decidedLabel: res.label, width, height })
     return
   }
@@ -313,16 +353,19 @@ function askBadge(r, res, width, height) {
     state.badgePrompt = { ...state.badgePrompt, value: r.value }
     return
   }
-  if (skipped.some((d) => badgeSimilarity(d, r.badge.desc) >= PENDING_MATCH)) return
+  const mode = r.mode
+  if (skipped.some((x) => x.mode === mode && badgeSimilarity(x.desc, r.badge.desc) >= PENDING_MATCH)) return
   promptRead = { reading: r, match: res.match, width, height }
   state.badgePrompt = {
+    mode,
     thumb: r.badge.thumb,
     value: r.value,
-    tierRead: r.badge.tier,
+    required: r.maxValue,
+    choices: mode === 'ranked' ? RANKED_CHOICES : CAP_CHOICES,
     why: res.why,
-    confirmations: pendingConfirmations(memory, r.badge.desc),
+    confirmations: pendingConfirmations(bankFor(memory, mode), r.badge.desc),
   }
-  log(`Which World Tour badge is this? (${res.why})`)
+  log(`Which ${MODE_LABELS[mode]} badge is this? (${res.why})`)
   if (typeof document !== 'undefined' && titleBefore === null) {
     titleBefore = document.title
     document.title = `(1) Which badge? · ${titleBefore}`
@@ -341,17 +384,31 @@ export function answerBadgePrompt(label) {
   if (!promptRead) return
   const { reading: r, match, width, height } = promptRead
   const desc = r.badge.desc
+  const mode = r.mode
   closePrompt()
   if (!parseBadgeLabel(label)) {
-    skipped.push(desc)
+    skipped.push({ mode, desc })
     log('Skipped naming the badge; it won\'t ask again this run')
     share('prompt', r, { match, width, height })
     return
   }
-  const learn = recordAnswer(memory, desc, label, sessionId)
+  const learn = recordAnswer(bankFor(memory, mode), desc, label, sessionId)
   saveMemory()
-  answers.push({ desc, label, inRank: r.value })
+  answers.push({ mode, desc, label, inRank: r.value })
   const { metal, tier } = parseBadgeLabel(label)
+  if (mode === 'ranked') {
+    const rs = rankedTotalFromBadge(r.value, metal, tier)
+    share('prompt', r, { match, userLabel: label, decidedLabel: rs !== null ? label : null, learn, width, height })
+    if (learn.event === 'promoted') log(`Learned ranked ${metal}: it'll be recognised from now on`)
+    else if (learn.event === 'conflict') log(`That answer disagrees with an earlier one, so ranked ${metal} starts learning again`)
+    if (rs === null) {
+      log(`${label} isn't a ranked badge, so nothing was saved`)
+      return
+    }
+    if (rs !== readLast('ranked')) save('ranked', rs, `Ranked (${label})`)
+    else log(`Ranked: ${rs.toLocaleString()} (unchanged)`)
+    return
+  }
   const total = fansTotalFromReadout(r.value, FANS_CAP, badgeNumber(metal, tier))
   share('prompt', r, { match, userLabel: label, decidedLabel: total !== null ? label : null, learn, width, height })
   if (learn.event === 'promoted') log(`Learned ${metal}: it'll be recognised from now on`)
@@ -442,7 +499,7 @@ function cleanup() {
   answers = []
   skipped = []
   sharedKeys = new Set()
-  learnedAt = 0
+  learnedAt = {}
 }
 
 export function stop() {
@@ -605,7 +662,6 @@ export function useScreenTracker() {
   return {
     state: readonly(state), start, stop, isSupported, onPreview, requestPreview, snapshot,
     answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges, forgetBadges,
-    badgeChoices: () => Array.from({ length: 24 - FANS_CAP_BADGE + 1 }, (_, i) => badgeLabel(FANS_CAP_BADGE + i)),
   }
 }
 

@@ -635,8 +635,8 @@ function newReading() {
     maxValue: null,
     total: null, // what to record: the season total
     tier: null, // ranked: badge tier (1-4) if both badges agree
-    // World Tour on MODES: the current badge, { tier, tierScore, desc, thumb }
-    // (see readWorldTourBadge). needsBadge: "/ 24,000", total left to the caller.
+    // On MODES: the current badge, { tier, tierScore, desc, thumb } (see
+    // readBadge). needsBadge: World Tour "/ 24,000", total left to the caller.
     badge: null,
     needsBadge: false,
     mode: null,
@@ -734,11 +734,11 @@ function badgeTier(img, hx, hy, tw, s, tiers) {
 }
 
 /**
- * The current World Tour badge (left of the panel): its tier number, read with
- * the ranked tier digits, plus a descriptor and small picture of the badge for
- * matching its metal (badgeReader.js). The right badge is the next one.
+ * The current badge (left of the World Tour or ranked panel): its tier number,
+ * plus a descriptor and small picture of the badge for matching its metal
+ * (badgeReader.js). The right badge is the next one.
  */
-function readWorldTourBadge(img, hx, hy, tw, s, tiers) {
+function readBadge(img, hx, hy, tw, s, tiers) {
   const cx = hx + tw / 2
   const left = cx - TIER_DX * s
   let tier = null
@@ -900,9 +900,10 @@ export function readFrame(source, t, opts = {}) {
     const [tier, tierInfo] = badgeTier(region, hx, hy, tw, s, t.tiers)
     r.tier = tier
     r.verdict = `${r.verdict}, ${tierInfo}`
-  } else if (r.mode === 'world-tour') {
-    r.badge = readWorldTourBadge(region, hx, hy, tw, s, t.tiers)
   }
+  // Both panels have the current badge on the left: its picture names the
+  // league/metal where the numbers alone can't (see badgeMemory.js).
+  r.badge = readBadge(region, hx, hy, tw, s, t.tiers)
   return finish(r, opts.rankedAnchor)
 }
 

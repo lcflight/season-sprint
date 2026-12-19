@@ -10,11 +10,12 @@ import {
 } from '@/tracker/badgeReader'
 import {
   emptyMemory, loadMemory, learnKnown, identify, recordAnswer, resolveCapRead, resolvePostCapRead,
-  pendingConfirmations, CONFIRM_RUNS,
+  pendingConfirmations, CONFIRM_RUNS, bankFor, rankedTotalFromBadge, rankedLabel, resolveRankedRead,
 } from '@/tracker/badgeMemory'
 
 const TEMPLATES = path.resolve(__dirname, '../../tracker-templates')
 const FIXTURES = path.resolve(__dirname, 'fixtures/badges')
+const TRACKER_FIXTURES = path.resolve(__dirname, 'fixtures/tracker')
 
 let t
 const reads = {}
@@ -25,6 +26,8 @@ beforeAll(() => {
   for (const name of ['wt_platinum4_6450', 'wt_platinum4_6450_1080']) {
     reads[name] = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(FIXTURES, `${name}.png`)))), t, { chromaSafe: true })
   }
+  // Ranked Gold 2, "189 / 2,499", read without a saved score.
+  reads.ranked = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(TRACKER_FIXTURES, 'ranked_189.png')))), t, { chromaSafe: true })
 })
 
 describe('badge labels', () => {
@@ -154,7 +157,7 @@ describe('learning and naming badges', () => {
   it('survives a corrupt stored memory', () => {
     expect(loadMemory('{nope')).toEqual(emptyMemory())
     expect(loadMemory({ v: 1, metals: { Ruby: { desc: [] }, Gold: { desc: [1] } }, pending: [null] })).toEqual({
-      v: 1, metals: { Gold: { desc: [1] } }, pending: [],
+      v: 1, metals: { Gold: { desc: [1] } }, pending: [], ranked: { metals: {}, pending: [] },
     })
   })
 })
@@ -172,5 +175,53 @@ describe('post-match "/ 24,000" reads, placed from the saved total', () => {
   it("won't guess from far below, or without a saved total", () => {
     expect(resolvePostCapRead(500, 50000).total).toBe(null)
     expect(resolvePostCapRead(500, null).total).toBe(null)
+  })
+})
+
+describe('ranked badges (same learning, own templates)', () => {
+  const gold = () => reads.ranked.badge
+
+  it('reads the ranked badge too', () => {
+    const r = reads.ranked
+    expect(r.mode).toBe('ranked')
+    expect(r.value).toBe(189)
+    expect(r.maxValue).toBe(2499)
+    expect(r.total).toBe(null) // no saved score to place it from
+    expect(gold().tier).toBe(2)
+    expect(gold().desc).toHaveLength(DESCRIPTOR_LEN)
+  })
+
+  it('works out the total from league + tier', () => {
+    expect(rankedTotalFromBadge(189, 'Gold', 2)).toBe(25189)
+    expect(rankedTotalFromBadge(0, 'Bronze', 4)).toBe(0)
+    expect(rankedTotalFromBadge(2499, 'Diamond', 1)).toBe(49999)
+    expect(rankedTotalFromBadge(10, 'Emerald', 1)).toBe(null) // no Emerald league
+    expect(rankedTotalFromBadge(2500, 'Gold', 2)).toBe(null)
+    expect(rankedLabel(25189)).toBe('Gold 2')
+    expect(rankedLabel(0)).toBe('Bronze 4')
+    expect(rankedLabel(49999)).toBe('Diamond 1')
+  })
+
+  it('keeps ranked templates apart from World Tour ones', () => {
+    const mem = emptyMemory()
+    learnKnown(bankFor(mem, 'ranked'), gold().desc, 'Gold')
+    expect(mem.metals.Gold).toBeUndefined()
+    expect(bankFor(mem, 'ranked').metals.Gold.source).toBe('auto')
+    expect(identify(mem, gold().desc).metal).toBe(null)
+  })
+
+  it('places a read with no saved score once the league is learned', () => {
+    const mem = emptyMemory()
+    const bank = bankFor(mem, 'ranked')
+    expect(resolveRankedRead({ bank, badge: gold(), value: 189 }).why).toMatch(/not learned/)
+    for (const run of ['a', 'b', 'c']) recordAnswer(bank, gold().desc, 'Gold 2', run)
+    expect(resolveRankedRead({ bank, badge: gold(), value: 189 })).toMatchObject({ total: 25189, label: 'Gold 2', source: 'template' })
+  })
+
+  it("asks again rather than reuse an answer when the tier can't be read", () => {
+    const answers = [{ desc: gold().desc, label: 'Gold 2', inRank: 100 }]
+    const bank = emptyMemory().ranked
+    expect(resolveRankedRead({ bank, badge: gold(), value: 189, answers }).total).toBe(25189)
+    expect(resolveRankedRead({ bank, badge: { ...gold(), tier: null }, value: 189, answers }).total).toBe(null)
   })
 })

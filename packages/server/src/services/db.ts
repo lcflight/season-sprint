@@ -439,6 +439,7 @@ export class DbService {
     before?: Date;
     since?: Date;
     kind?: string;
+    mode?: string;
     reviewed?: boolean;
   }) {
     const createdAt: { lt?: Date; gte?: Date } = {};
@@ -448,6 +449,7 @@ export class DbService {
       where: {
         ...(opts.before || opts.since ? { createdAt } : {}),
         ...(opts.kind ? { kind: opts.kind } : {}),
+        ...(opts.mode ? { mode: opts.mode } : {}),
         ...(opts.reviewed === undefined
           ? {}
           : opts.reviewed
