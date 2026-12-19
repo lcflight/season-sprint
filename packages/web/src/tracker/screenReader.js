@@ -41,7 +41,7 @@ export const POST_HEADER_MODES = { world_tour: 'world-tour', ranked: 'ranked' }
 export const POST_GLYPHS = { 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', slash: '/' }
 
 const GATE_MIN = 0.6
-const GATE_MIN_YELLOW = 0.5
+const GATE_MIN_ACCENT = 0.5
 const HEADER_MIN = 0.6
 const DIGIT_MIN = 0.7
 const DIGIT_MARGIN = 0.04
@@ -213,6 +213,21 @@ function yellowMask(img) {
   return { w: img.w, h: img.h, data: out }
 }
 
+// Colourblind settings recolour the accent the reader looks for: the score
+// value turns pale cyan (~198,244,255) and, under some settings, so does the
+// MODES tab. The panel behind the value is blue-grey (b - r ~ 50), so cyan is
+// told apart from it by brightness and from white text by b - r.
+function cyanMask(img) {
+  const n = img.w * img.h
+  const out = new Uint8Array(n)
+  const d = img.data
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]
+    out[i] = g > 200 && b > 220 && b - r > 30 && g - r > 20 ? 1 : 0
+  }
+  return { w: img.w, h: img.h, data: out }
+}
+
 function whiteMask(img, threshold = 200) {
   const n = img.w * img.h
   const out = new Uint8Array(n)
@@ -229,6 +244,17 @@ function yellowInk(img) {
   const n = img.w * img.h
   const out = new Float32Array(n)
   for (let i = 0; i < n; i++) out[i] = clip01((img.data[i * 4] - img.data[i * 4 + 2] - 60) / 120)
+  return { w: img.w, h: img.h, data: out }
+}
+
+function cyanInk(img) {
+  const n = img.w * img.h
+  const out = new Float32Array(n)
+  const d = img.data
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]
+    out[i] = clip01((Math.min(g, b) - 150) / 70) * clip01((b - r - 10) / 35)
+  }
   return { w: img.w, h: img.h, data: out }
 }
 
@@ -254,24 +280,28 @@ const CS_INK_SPAN = 45
 
 const luma = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
 
-/** Yellow glyph mask for chroma-subsampled frames (see above). */
-function brightYellowMask(img) {
+// How strongly a pixel leans towards each accent, for chroma-safe reading.
+const YELLOW_CHROMA = (d, i) => d[i] - d[i + 2] // r - b
+const CYAN_CHROMA = (d, i) => d[i + 2] - d[i] // b - r
+const CS_CYAN_BR = 30
+
+/** Accent glyph mask for chroma-subsampled frames (see above). */
+function brightAccentMask(img, chroma, minChroma) {
   const n = img.w * img.h
   const bright = new Uint8Array(n)
   for (let i = 0; i < n; i++) bright[i] = luma(img.data, i * 4) > CS_LUMA_MIN ? 1 : 0
   const out = new Uint8Array(n)
   for (const c of components({ w: img.w, h: img.h, data: bright })) {
-    let rb = 0
+    let sum = 0
     let k = 0
     for (let y = 0; y < c.h; y++) {
       for (let x = 0; x < c.w; x++) {
         if (!c.mask[y * c.w + x]) continue
-        const i = ((c.y0 + y) * img.w + c.x0 + x) * 4
-        rb += img.data[i] - img.data[i + 2]
+        sum += chroma(img.data, ((c.y0 + y) * img.w + c.x0 + x) * 4)
         k++
       }
     }
-    if (rb / k <= CS_YELLOW_RB) continue
+    if (sum / k <= minChroma) continue
     for (let y = 0; y < c.h; y++) {
       for (let x = 0; x < c.w; x++) {
         if (c.mask[y * c.w + x]) out[(c.y0 + y) * img.w + c.x0 + x] = 1
@@ -281,16 +311,35 @@ function brightYellowMask(img) {
   return { w: img.w, h: img.h, data: out }
 }
 
-/** Yellow ink for chroma-subsampled frames: brightness, weighted by yellowness. */
-function brightYellowInk(img) {
+/** Accent ink for chroma-subsampled frames: brightness, weighted by the hue. */
+function brightAccentInk(img, chroma, full) {
   const n = img.w * img.h
   const out = new Float32Array(n)
   const d = img.data
   for (let i = 0; i < n; i++) {
-    out[i] = clip01((luma(d, i * 4) - CS_INK_LO) / CS_INK_SPAN) * clip01((d[i * 4] - d[i * 4 + 2]) / 80)
+    out[i] = clip01((luma(d, i * 4) - CS_INK_LO) / CS_INK_SPAN) * clip01(chroma(d, i * 4) / full)
   }
   return { w: img.w, h: img.h, data: out }
 }
+
+// The colours the MODES tab and the score value can be drawn in, tried in
+// order: the game's default, then the colourblind settings' cyan.
+const ACCENTS = [
+  {
+    name: 'yellow',
+    mask: yellowMask,
+    ink: yellowInk,
+    safeMask: (img) => brightAccentMask(img, YELLOW_CHROMA, CS_YELLOW_RB),
+    safeInk: (img) => brightAccentInk(img, YELLOW_CHROMA, 80),
+  },
+  {
+    name: 'cyan',
+    mask: cyanMask,
+    ink: cyanInk,
+    safeMask: (img) => brightAccentMask(img, CYAN_CHROMA, CS_CYAN_BR),
+    safeInk: (img) => brightAccentInk(img, CYAN_CHROMA, 40),
+  },
+]
 
 // ── Template matching ────────────────────────────────────────────────────────
 
@@ -640,6 +689,7 @@ function newReading() {
     badge: null,
     needsBadge: false,
     mode: null,
+    accent: null, // colour the value was found in: "yellow", or "cyan" (colourblind settings)
     verdict: '',
   }
 }
@@ -779,16 +829,22 @@ export function postZone(screenW, screenH) {
   return [x0, y0, x1 - x0, y1 - y0]
 }
 
-/** Is the yellow MODES tab highlighted? [onModes, score] */
+/** Is the MODES tab highlighted (yellow, or cyan in colourblind modes)? [onModes, score] */
 function checkGate(source, t) {
   const H = source.height
   const s = uiScale(source.width, H)
   const [zw, zh] = gateZone(source.width, H)
-  const ymask = yellowMask(source.region(0, 0, zw, zh))
-  if (maskSum(ymask) < GATE_MIN_YELLOW * t.modes.sum * s * s) return [false, 0]
+  const zone = source.region(0, 0, zw, zh)
   const tm = scaleMask(t.modes, s)
-  const [, , score] = matchTemplate(ymask, tm, Math.max(1, int(4 * s)))
-  return [score >= GATE_MIN, score]
+  let best = 0
+  for (const a of ACCENTS) {
+    const mask = a.mask(zone)
+    if (maskSum(mask) < GATE_MIN_ACCENT * t.modes.sum * s * s) continue
+    const [, , score] = matchTemplate(mask, tm, Math.max(1, int(4 * s)))
+    if (score >= GATE_MIN) return [true, score]
+    best = Math.max(best, score)
+  }
+  return [false, best]
 }
 
 function bestHeader(wmask, headers, s, d, scores) {
@@ -859,13 +915,24 @@ export function readFrame(source, t, opts = {}) {
     Math.min(region.w, int(hx + tw + 40 * s)),
     Math.min(region.h, int(hy + th + 42 * s))
   )
-  const yAll = components(opts.chromaSafe ? brightYellowMask(row) : yellowMask(row))
-  const ycomps = yAll.filter((c) => digitLike(c, s))
-  if (!ycomps.length) {
-    r.verdict = `'${name}' header found, but no yellow value under it`
+  // The value is drawn in the accent colour, the "/ max" after it in white.
+  let accent = null
+  let yAll = []
+  let ycomps = []
+  for (const a of ACCENTS) {
+    yAll = components(opts.chromaSafe ? a.safeMask(row) : a.mask(row))
+    ycomps = yAll.filter((c) => digitLike(c, s))
+    if (ycomps.length) {
+      accent = a
+      break
+    }
+  }
+  if (!accent) {
+    r.verdict = `'${name}' header found, but no yellow or cyan value under it`
     return r
   }
-  const yInk = opts.chromaSafe ? brightYellowInk(row) : yellowInk(row)
+  r.accent = accent.name
+  const yInk = opts.chromaSafe ? accent.safeInk(row) : accent.ink(row)
   const [value, info] = readNumber(ycomps, yInk, t.digits, true)
   if (value === null) {
     r.verdict = `'${name}' value unreadable: ${info}`

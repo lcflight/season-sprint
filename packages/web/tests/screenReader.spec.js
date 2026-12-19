@@ -168,6 +168,11 @@ describe('screenReader chromaSafe (browser captures)', () => {
     expect(r.total).toBe(null)
   })
 
+  it('reports the default accent as yellow', () => {
+    const img = decodePng(fs.readFileSync(path.join(FIXTURES, 'modes_2726.png')))
+    expect(readFrame(sourceOf(img), templates, { chromaSafe: true }).accent).toBe('yellow')
+  })
+
   it('the desktop reader alone would reject a converted frame', () => {
     const img = decodePng(fs.readFileSync(path.join(FIXTURES, 'modes_4051_yuv420.png')))
     expect(readFrame(sourceOf(img), templates).total).toBe(null)
@@ -246,4 +251,28 @@ describe('rankedTotal', () => {
     expect(rankedTotal(189, null, 2, 25000)[0]).toBe(null)
     expect(rankedTotal(189, 8000, 2, 25000)[0]).toBe(null)
   })
+})
+
+// Colourblind settings draw the score value in pale cyan instead of yellow;
+// some of them recolour the MODES tab cyan too. Both frames: Diamond 3,
+// "240 / 24,000" (the badge decides the total, so it's left to the caller).
+describe('screenReader colourblind settings', () => {
+  for (const name of ['cb_tabyellow_240', 'cb_tabcyan_240']) {
+    for (const variant of ['', '_yuv420']) {
+      for (const chromaSafe of variant ? [true] : [false, true]) {
+        it(`${name}${variant}${chromaSafe ? ' (chromaSafe)' : ''} reads 240 / 24,000 in cyan`, () => {
+          const img = decodePng(fs.readFileSync(path.join(FIXTURES, `${name}${variant}.png`)))
+          const r = readFrame(sourceOf(img), templates, { chromaSafe })
+          expect(r.onModes).toBe(true)
+          expect(r.mode).toBe('world-tour')
+          expect(r.accent).toBe('cyan')
+          expect(r.value).toBe(240)
+          expect(r.maxValue).toBe(24000)
+          expect(r.needsBadge).toBe(true)
+          expect(r.badge.tier).toBe(3)
+          expect(r.badge.desc).not.toBe(null)
+        })
+      }
+    }
+  }
 })
