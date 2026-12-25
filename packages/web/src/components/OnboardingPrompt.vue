@@ -42,7 +42,7 @@
             <option v-for="n in badgeChoices" :key="n" :value="n">{{ FANS_BADGE_NAMES[n - 1] }}</option>
           </select>
           <span v-if="worldTourInvalid" class="ob-error">
-            Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.
+            Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge. At Emerald 1, enter 444,000 / 444,000.
           </span>
         </label>
 

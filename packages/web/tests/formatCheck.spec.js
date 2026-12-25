@@ -26,6 +26,9 @@ describe('unknownFormat', () => {
   it('accepts known numbers, even when the total needs more than the readout', () => {
     expect(unknownFormat(read('world-tour', 500, 8000))).toBe(null)
     expect(unknownFormat(read('world-tour', 500, 24000))).toBe(null) // badge needed
+    const maxed = read('world-tour', 444000, 444000)
+    expect(unknownFormat(maxed)).toBe(null)
+    expect(maxed.total).toBe(444000)
     expect(unknownFormat(read('ranked', 189, 2499))).toBe(null) // no saved score to place it
     expect(unknownFormat(nothing())).toBe(null)
   })

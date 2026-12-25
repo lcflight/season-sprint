@@ -1,6 +1,6 @@
 {
   "Season 12": {
-    "note": "Season 12 onward: World Tour counts fans. Bronze 4 takes 2,000; each badge needs 2,000 more fans than the one before (Bronze 4 = 4,000) up to 24,000 at Gold 2; every badge from Gold 2 to Emerald 1 needs 24,000.",
+    "note": "Season 12 onward: World Tour counts fans. Bronze 4 takes 2,000; each badge needs 2,000 more fans than the one before (Bronze 4 = 4,000) up to 24,000 at Gold 2; every badge from Gold 2 to Emerald 2 needs 24,000. Emerald 1 is reached at 444,000, the top.",
     "fans": true,
     "unit": "fans",
     "yAxisLabel": "Total Fans",

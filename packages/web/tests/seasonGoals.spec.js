@@ -85,8 +85,8 @@ describe('worldTourRanksBySeason.json', () => {
       expect(row.points).toBe(fansToEnter(i + 1))
       if (i + 1 < t.length) expect(t[i + 1].points - row.points).toBe(fansRequired(i + 1))
     })
-    // Completing Emerald 1 is 468,000 fans in total.
-    expect(t[t.length - 1].points + fansRequired(FANS_BADGES)).toBe(468000)
+    // Emerald 1 is the end: it shows its own total, 444,000 / 444,000.
+    expect(fansRequired(FANS_BADGES)).toBe(t[t.length - 1].points)
   })
 
   it('names badges as utils/fans does', () => {

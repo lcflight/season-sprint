@@ -72,6 +72,8 @@ const total = computed(() => {
 const note = computed(() => {
   if (entry.value === "")
     return props.fans ? "Type the first number from the World Tour panel." : "Type your current total.";
+  if (total.value === null && badge.value === FANS_BADGES)
+    return `${badgeName.value} is the top badge: enter ${fmt(needed.value)}.`;
   if (total.value === null)
     return `${badgeName.value} only needs ${fmt(needed.value)}. Ranked up? Tap ›`;
   if (date.value !== props.today) return `= ${fmt(total.value)} ${props.unit} this season`;
