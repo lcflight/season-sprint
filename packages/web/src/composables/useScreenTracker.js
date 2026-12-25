@@ -168,7 +168,7 @@ async function refreshRankedAnchor() {
     if (first || latest !== state.rankedAnchor) {
       setRankedAnchor(latest)
       log(latest === null
-        ? 'No ranked score saved this season: enter your current one in the app so ranked reads can be placed'
+        ? 'No ranked score saved this season yet'
         : `Ranked reads placed from your saved ${latest.toLocaleString()} RS`)
     }
   } catch (e) {
@@ -312,21 +312,21 @@ function learnNow(mode) {
 
 const answersFor = (mode) => answers.filter((a) => a.mode === mode)
 
-const RANKED_MAX = 2499 // ranked "X / 2,499"
+const RANKED_MAX = 2499 // ranked "X / 2,499": RS within the tier, so the badge is needed
 const RANKED_CHOICES = RANKED_METALS.flatMap((m) => [4, 3, 2, 1].map((t) => `${m} ${t}`))
 const CAP_CHOICES = Array.from({ length: 24 - FANS_CAP_BADGE + 1 }, (_, i) => badgeLabel(FANS_CAP_BADGE + i))
 
 /**
- * Ranked: the saved score places most reads (rankedTotal). Those teach the
- * league's badge; reads it can't place (no saved score this season, or too
+ * Ranked: the readout or the saved score gives most totals (rankedTotal).
+ * Those teach the league's badge; reads it can't place (no saved score this season, or too
  * far from it) are named from the badge, or the user is asked.
  */
 function rankedBadge(r, width, height) {
   const badge = r.badge
-  if (r.screen !== 'modes' || !badge?.desc || r.value === null || r.maxValue !== RANKED_MAX) return
+  if (r.screen !== 'modes' || !badge?.desc || r.value === null) return
   const bank = bankFor(memory, 'ranked')
   if (r.total !== null) {
-    // Placed from the saved score with both tier numbers read: a reliable label.
+    // A total whose tier matches both badges' tier numbers: a reliable label.
     if (r.tier === null || !learnNow('ranked')) return
     const label = rankedLabel(r.total)
     const match = identify(bank, badge.desc) // before learning: an honest test
@@ -335,6 +335,7 @@ function rankedBadge(r, width, height) {
     share('known', r, { match, knownLabel: label, decidedLabel: label, width, height })
     return
   }
+  if (r.maxValue !== RANKED_MAX) return
   const res = resolveRankedRead({ bank, badge, value: r.value, answers: answersFor('ranked') })
   if (res.total !== null) {
     r.total = res.total

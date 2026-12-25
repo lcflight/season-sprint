@@ -2,13 +2,14 @@
 // screen tracker. A port of packages/local-win/screen_reader.py (which
 // packages/local-linux/season-tracker.c also mirrors): keep all three in step,
 // with the same masks, thresholds and geometry. The comments there explain the
-// why. tests/screenReader.spec.js checks this file against the Python reader.
+// why. (Exception: only this one reads ranked season totals, "27,710 / 29,999";
+// the desktop trackers are retired.) tests/screenReader.spec.js checks this file against the Python reader.
 //
 // Two screens are read: the lobby MODES tab (World Tour / Ranked panel at the
-// bottom centre) and the post-match "WORLD TOUR SCORE" panel. Ranked shows RS
-// within the current tier ("189 / 2,499"), so the reader also reads the tier
-// number on the badges and places the total next to the last saved ranked
-// score (opts.rankedAnchor; see rankedTotal). Templates are binary
+// bottom centre) and the post-match "WORLD TOUR SCORE" panel. Ranked shows the
+// season total ("27,710 / 29,999"). Earlier in Season 12 it showed RS within
+// the tier ("189 / 2,499"): then the reader uses the tier number on the badges
+// and the last saved ranked score (opts.rankedAnchor; see rankedTotal). Templates are binary
 // masks cut from 2560x1440 screenshots (packages/tracker-templates), scaled
 // by screen height since the game UI scales with vertical resolution.
 //
@@ -72,16 +73,30 @@ const RANKED_LEAGUE = 4 * RANKED_TIER
 const RANKED_LEAGUES = 5
 const RANKED_MAX_STEP = 2000
 const RANKED_MAX_STEP_NO_TIER = 1000
+const RANKED_TOP = RANKED_LEAGUES * RANKED_LEAGUE // end of Diamond 1
 
 /**
- * Season rank score from the ranked "X / 2,499" readout. tier: the badge tier
- * (1-4) or null; anchor: the last saved ranked score, needed to pick the
- * league. Returns [total or null, reason].
+ * Season rank score from the ranked readout. The game has shown it two ways:
+ *   "27,710 / 29,999"  the season total, up to the end of the tier. Needs no
+ *                      saved score; the badge tier (if read) must agree.
+ *   "189 / 2,499"      RS within the tier (early Season 12; also Bronze 4 in
+ *                      the other form). Placed by the tier and anchor.
+ * tier: the badge tier (1-4) or null; anchor: the last saved ranked score.
+ * Returns [total or null, reason].
  */
 export function rankedTotal(value, maxValue, tier, anchor) {
   if (maxValue !== RANKED_TIER - 1) {
     const shown = maxValue !== null ? `${value} / ${maxValue}` : `${value} (no max)`
-    return [null, `${shown} isn't a ranked tier (expected / ${RANKED_TIER - 1})`]
+    const end = maxValue + 1
+    if (maxValue === null || end % RANKED_TIER !== 0 || end > RANKED_TOP ||
+        value < end - RANKED_TIER || value > maxValue) {
+      return [null, `${shown} isn't a ranked tier`]
+    }
+    const shownTier = 4 - ((end / RANKED_TIER - 1) % 4)
+    if (tier !== null && tier !== shownTier) {
+      return [null, `${shown} is tier ${shownTier}, but the badge reads tier ${tier}`]
+    }
+    return [value, `${value} RS`]
   }
   if (anchor === null || anchor === undefined || anchor < 0) {
     return [null, 'no saved ranked score to place it from (enter it once in the app)']
@@ -862,7 +877,7 @@ function bestHeader(wmask, headers, s, d, scores) {
  * Gate -> header -> value on one frame. `opts.chromaSafe` reads the yellow
  * value by brightness (for video frames with half-resolution colour); without
  * it the reader matches the desktop trackers exactly. `opts.rankedAnchor` is
- * the last saved ranked score; without it a ranked read isn't saved.
+ * the last saved ranked score, needed only for a ranked "X / 2,499" read.
  */
 export function readFrame(source, t, opts = {}) {
   const r = newReading()

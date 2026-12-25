@@ -161,6 +161,17 @@ describe('screenReader chromaSafe (browser captures)', () => {
     })
   }
 
+  for (const variant of ['', '_yuv420']) {
+    it(`ranked_27710${variant} reads the season total with no saved score`, () => {
+      const img = decodePng(fs.readFileSync(path.join(FIXTURES, `ranked_27710${variant}.png`)))
+      const r = readFrame(sourceOf(img), templates, { chromaSafe: true })
+      expect(r.mode).toBe('ranked')
+      expect(r.maxValue).toBe(29999)
+      expect(r.tier).toBe(1)
+      expect(r.total).toBe(27710)
+    })
+  }
+
   it('still skips placement rounds', () => {
     const img = decodePng(fs.readFileSync(path.join(FIXTURES, 'placement.png')))
     const r = readFrame(sourceOf(img), templates, { chromaSafe: true })
@@ -246,7 +257,24 @@ describe('rankedTotal', () => {
     expect(why).toMatch(/update it in the app/)
   })
 
-  it('needs a saved score and a "/ 2,499" readout', () => {
+  it('takes a season-total readout ("27,710 / 29,999") as it is', () => {
+    expect(rankedTotal(27710, 29999, 1, null)).toEqual([27710, '27710 RS']) // Gold 1
+    expect(rankedTotal(27710, 29999, null, null)[0]).toBe(27710) // tier unreadable
+    expect(rankedTotal(27710, 29999, 1, 12000)[0]).toBe(27710) // saved score is stale
+    expect(rankedTotal(30000, 32499, 4, null)[0]).toBe(30000) // Platinum 4
+    expect(rankedTotal(2500, 4999, 3, null)[0]).toBe(2500) // Bronze 3
+    expect(rankedTotal(49999, 49999, 1, null)[0]).toBe(49999) // Diamond 1
+  })
+
+  it('refuses a season-total readout that contradicts itself', () => {
+    expect(rankedTotal(27710, 29999, 2, 27000)[0]).toBe(null) // badge says tier 2
+    expect(rankedTotal(21710, 29999, 1, 27000)[0]).toBe(null) // below the tier
+    expect(rankedTotal(2771, 29999, 1, 27000)[0]).toBe(null) // dropped digit
+    expect(rankedTotal(27710, 29989, 1, 27000)[0]).toBe(null) // not a tier end
+    expect(rankedTotal(52000, 52499, 4, 49000)[0]).toBe(null) // past Diamond 1
+  })
+
+  it('needs a saved score for a "/ 2,499" readout, and a max that ends a tier', () => {
     expect(rankedTotal(189, 2499, 2, null)[0]).toBe(null)
     expect(rankedTotal(189, null, 2, 25000)[0]).toBe(null)
     expect(rankedTotal(189, 8000, 2, 25000)[0]).toBe(null)
