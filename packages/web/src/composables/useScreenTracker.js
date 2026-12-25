@@ -20,6 +20,7 @@ import { formatDate } from '@/utils/date'
 import { loadTemplateFiles } from '@/tracker/templateFiles'
 import { loadSeasonJson } from '@/utils/season'
 import { currentSeasonStart, rankedAnchorFrom } from '@/tracker/rankedAnchor'
+import { createFormatCheck } from '@/tracker/formatCheck'
 import { FANS_CAP, FANS_CAP_BADGE, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
 import { METALS, badgeLabel, badgeNumber, badgeSimilarity, parseBadgeLabel } from '@/tracker/badgeReader'
 import {
@@ -78,6 +79,9 @@ const state = reactive({
   // "Which badge is this?" for an unknown badge at "/ 24,000":
   // { mode, thumb: { w, h, data }, value, required, choices, why, confirmations } or null.
   badgePrompt: null,
+  // Score numbers the tracker doesn't recognise, so isn't saving:
+  // mode -> { value, maxValue }. Kept after stopping, until the next start.
+  formatWarnings: {},
   // Opt-in: share badge pictures to improve badge reading.
   shareBadges: loadShareSetting(),
   sharedCount: null,
@@ -94,6 +98,7 @@ let heartbeatReads = 0
 let sizeLogged = false
 const previewListeners = new Set()
 let snapshotWaiter = null
+let formatCheck = createFormatCheck()
 let anchorFetchedAt = 0
 const tracks = new Map() // "screen|mode" -> { reads, lastVal, restUntil }
 
@@ -221,6 +226,7 @@ function onReading({ reading: r, ms, width, height, at }) {
   if (r.mode === 'world-tour') worldTourBadge(r, width, height)
   else if (r.mode === 'ranked') rankedBadge(r, width, height)
   state.verdict = r.verdict
+  checkFormat(r, at)
 
   const key = r.mode && r.total !== null ? `${r.screen}|${r.mode}` : null
   for (const [k, tr] of tracks) {
@@ -256,6 +262,18 @@ function onReading({ reading: r, ms, width, height, at }) {
   tr.lastVal = null
   if (r.total !== readLast(r.mode)) save(r.mode, r.total, label)
   else log(`${label}: ${r.total.toLocaleString()} (unchanged)`)
+}
+
+/** Warn while a mode's numbers aren't in a form the tracker knows. */
+function checkFormat(r, at) {
+  const result = formatCheck.check(r, at)
+  if (result === 'ok') delete state.formatWarnings[r.mode]
+  else if (result === 'unknown') {
+    if (!state.formatWarnings[r.mode]) {
+      log(`${MODE_LABELS[r.mode]} numbers look different from what the tracker expects, so the score isn't being saved`)
+    }
+    state.formatWarnings[r.mode] = { ...r.shown }
+  }
 }
 
 // ── World Tour badges ─────────────────────────────────────────────────────
@@ -539,6 +557,8 @@ export async function start(options = {}) {
   state.reads = 0
   state.maxHiddenGapMs = 0
   state.verdict = ''
+  state.formatWarnings = {}
+  formatCheck = createFormatCheck()
   try {
     stream = options.stream || await navigator.mediaDevices.getDisplayMedia({
       // A low frame rate is plenty (reads run at most 5 times a second) and

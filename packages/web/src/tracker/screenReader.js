@@ -698,6 +698,7 @@ function newReading() {
     value: null, // as shown: World Tour = fans in this badge
     maxValue: null,
     total: null, // what to record: the season total
+    shown: null, // { value, maxValue } as read, kept even if refused (see formatCheck.js)
     tier: null, // ranked: badge tier (1-4) if both badges agree
     // On MODES: the current badge, { tier, tierScore, desc, thumb } (see
     // readBadge). needsBadge: World Tour "/ 24,000", total left to the caller.
@@ -711,7 +712,8 @@ function newReading() {
 
 const round3 = (v) => Math.round(v * 1000) / 1000
 
-function finish(r, rankedAnchor) {
+export function finish(r, rankedAnchor) {
+  r.shown = { value: r.value, maxValue: r.maxValue }
   if (r.mode === 'ranked') {
     const [total, why] = rankedTotal(r.value, r.maxValue, r.tier, rankedAnchor)
     if (total === null) {

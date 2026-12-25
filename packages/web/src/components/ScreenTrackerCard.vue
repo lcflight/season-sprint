@@ -4,6 +4,18 @@
       Screen tracker <span class="tc-beta">Beta</span>
     </div>
 
+    <p
+      v-for="(w, m) in state.formatWarnings"
+      :key="m"
+      class="tc-warn"
+      role="alert"
+    >
+      <strong>Your {{ MODE_NAMES[m] }} score isn't being saved.</strong>
+      The game shows {{ readout(w) }}, which the tracker doesn't recognise. The
+      game may have changed how it shows scores. Enter your score by hand until
+      the tracker is updated.
+    </p>
+
     <template v-if="!supported">
       <p class="tc-text">
         This browser can't share its screen with a web page. Try Chrome or Edge
@@ -507,6 +519,11 @@ const statusText = computed(() => {
   if (v.startsWith("ranked:")) return "Reading your ranked score";
   return "Watching";
 });
+
+function readout({ value, maxValue }) {
+  const x = value.toLocaleString();
+  return maxValue === null ? x : `${x} / ${maxValue.toLocaleString()}`;
+}
 
 function timeOf(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
