@@ -1,14 +1,19 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, unref } from 'vue'
 import { clamp } from '@/utils/date'
 
 /**
  * Encapsulates pan/zoom interaction logic for an SVG element.
  *
- * @param {{ width: number, height: number, padding: number }} dimensions - SVG dimensions
+ * @param {{ width, height, padding }} dimensions - SVG dimensions, as numbers or refs
  * @param {import('vue').Ref<boolean>} enableNavigation - whether pan/zoom is active
  * @param {import('vue').Ref<number>} navSensitivity - sensitivity multiplier
  */
-export function usePanZoom({ width, height, padding }, enableNavigation, navSensitivity) {
+export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
+  const size = () => ({
+    width: unref(dimensions.width),
+    height: unref(dimensions.height),
+    padding: unref(dimensions.padding),
+  })
   const svgRef = ref(null)
   const zoomScale = ref(1)
   const minScale = 1
@@ -33,6 +38,7 @@ export function usePanZoom({ width, height, padding }, enableNavigation, navSens
   }
 
   function clampTranslate() {
+    const { width, height, padding } = size()
     const s = zoomScale.value
     const maxTx = padding - padding * s
     const minTx = (width - padding) - (width - padding) * s
@@ -55,6 +61,7 @@ export function usePanZoom({ width, height, padding }, enableNavigation, navSens
   }
 
   function svgPointFromEvent(evt) {
+    const { width, height } = size()
     const svg = svgRef.value
     if (!svg) return { x: 0, y: 0 }
     const rect = svg.getBoundingClientRect()
@@ -64,6 +71,7 @@ export function usePanZoom({ width, height, padding }, enableNavigation, navSens
   }
 
   function onWheel(evt) {
+    const { width, height, padding } = size()
     if (!enableNavigation.value) return
     evt.preventDefault()
     const { x, y } = svgPointFromEvent(evt)
@@ -98,6 +106,7 @@ export function usePanZoom({ width, height, padding }, enableNavigation, navSens
   }
 
   function onPointerDown(evt) {
+    const { width, height, padding } = size()
     if (!enableNavigation.value) return
     const { x, y } = svgPointFromEvent(evt)
     if (x < padding || x > width - padding || y < padding || y > height - padding)
@@ -111,6 +120,7 @@ export function usePanZoom({ width, height, padding }, enableNavigation, navSens
   }
 
   function onPointerMove(evt) {
+    const { width, height } = size()
     if (!enableNavigation.value) return
     if (!pointers.has(evt.pointerId)) return
     updatePointer(evt)

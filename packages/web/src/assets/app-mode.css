@@ -1,0 +1,333 @@
+/* Installed-app layout. Everything here is keyed on html.app-mode, which
+   useAppMode sets only when running installed on a phone-sized screen. */
+
+html.app-mode,
+html.app-mode body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.app-mode body {
+  padding: 0;
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html.app-mode #app {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The one scrolling pane, between the top bar and the action bar. */
+html.app-mode .app-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* Screens without the action bar clear the home indicator themselves. */
+html.app-mode .app-scroll.no-bar {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+html.app-mode .container {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 10px max(16px, env(safe-area-inset-right)) 8px
+    max(16px, env(safe-area-inset-left));
+}
+html.app-mode .auth-loading {
+  flex: 1;
+}
+
+/* Text on controls shouldn't select or call up the copy menu on a long press. */
+html.app-mode button,
+html.app-mode nav,
+html.app-mode label,
+html.app-mode header {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+html.app-mode button {
+  touch-action: manipulation;
+}
+/* Touch has no hover: iOS leaves the last tapped button in its hover state. */
+@media (hover: none) {
+  html.app-mode button:hover,
+  html.app-mode .button:hover {
+    transform: none;
+    box-shadow: none;
+    filter: none;
+  }
+}
+html.app-mode button:active:not(:disabled) {
+  opacity: 0.6;
+}
+/* 16px stops iOS zooming in on focus, at every width. */
+html.app-mode input:not([type="checkbox"]):not([type="range"]),
+html.app-mode select {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+/* ── Mode dashboards ── */
+/* Let the graph take whatever height is left on the main screen. */
+html.app-mode .container > section:has(> .mode-layout),
+html.app-mode .mode-layout,
+html.app-mode .ml-main,
+html.app-mode .line-graph {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+html.app-mode .mode-layout {
+  gap: 16px;
+  align-items: stretch;
+}
+html.app-mode .line-graph {
+  width: 100%;
+  margin: 0;
+  gap: 12px;
+}
+html.app-mode .mode-layout[data-view="home"] .ml-aside {
+  display: none;
+}
+html.app-mode .mode-layout[data-view="records"] .ml-aside {
+  order: -1;
+}
+html.app-mode .mode-layout[data-view="records"] .ml-main {
+  flex-grow: 0;
+}
+
+/* The chart is drawn at the size of its frame (see LineGraph), so the frame
+   sets the size and the svg never pushes back on it. */
+html.app-mode .chart-wrapper {
+  flex: 1 0 220px;
+  /* Edge to edge */
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0
+    calc(-1 * max(16px, env(safe-area-inset-left)));
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  overflow: hidden;
+}
+html.app-mode .rank-label {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.app-mode .app-goal line {
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+html.app-mode .app-goal text {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--primary);
+}
+html.app-mode .app-date {
+  font-size: 12px;
+  fill: var(--muted);
+}
+html.app-mode .chart-wrapper > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+html.app-mode .recenter-btn {
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+}
+
+/* Cards: one flat surface instead of nested outlines and shadows. */
+html.app-mode .season-card,
+html.app-mode .custom-point,
+html.app-mode .tracker-card,
+html.app-mode .settings-card {
+  border: 0;
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface);
+  box-shadow: none;
+}
+html.app-mode .chart-actions {
+  margin: 0;
+}
+html.app-mode .chart-actions .action-group {
+  flex: 1;
+}
+html.app-mode .chart-actions .btn-danger {
+  flex-basis: 100%;
+}
+html.app-mode .app-group-title {
+  margin: 0 0 8px 2px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+/* A phone on its side: numbers on the left, graph on the right. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html.app-mode .mode-layout[data-view="home"] .line-graph {
+    flex-direction: row;
+    gap: 24px;
+  }
+  html.app-mode .mode-layout[data-view="home"] .app-home {
+    flex: 0 0 38%;
+  }
+  html.app-mode .app-home .ah-number {
+    font-size: 48px;
+  }
+  html.app-mode .chart-wrapper {
+    margin-left: 0;
+    min-height: 180px;
+  }
+  html.app-mode .app-action-bar button {
+    height: 48px;
+  }
+  html.app-mode .app-top-bar {
+    min-height: 44px;
+  }
+}
+
+/* ── Settings and other pushed screens ── */
+/* The top bar carries the title and the way back. */
+html.app-mode .settings-page-head,
+html.app-mode .privacy-page-head {
+  display: none;
+}
+html.app-mode .settings .setting-group {
+  grid-template-columns: 1fr auto;
+}
+html.app-mode .settings .setting-control .toggle-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html.app-mode .settings .setting-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.app-mode .toggle {
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+}
+html.app-mode .toggle::after {
+  width: 25px;
+  height: 25px;
+}
+html.app-mode .toggle:checked {
+  background: var(--primary);
+}
+
+/* ── Dialogs and the account menu become bottom sheets ── */
+html.app-mode .modal-backdrop {
+  align-items: flex-end;
+}
+html.app-mode .modal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100% - env(safe-area-inset-top) - 24px);
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+html.app-mode .menu-scrim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+html.app-mode .menu-panel {
+  position: fixed;
+  inset: auto 0 0;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+  backdrop-filter: none;
+}
+html.app-mode .menu-item {
+  min-height: 48px;
+  padding: 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  justify-content: flex-start;
+}
+html.app-mode .menu-fade-enter-from,
+html.app-mode .menu-fade-leave-to {
+  opacity: 1;
+  transform: translateY(100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.app-mode .menu-fade-enter-active,
+  html.app-mode .menu-fade-leave-active {
+    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  html.app-mode .modal {
+    animation: app-sheet-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  html.app-mode .settings-page,
+  html.app-mode .privacy-page {
+    animation: app-push-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes app-sheet-in {
+  from { transform: translateY(100%); }
+}
+@keyframes app-push-in {
+  from { transform: translateX(28px); opacity: 0; }
+}
+
+/* Form details */
+html.app-mode input,
+html.app-mode select {
+  box-sizing: border-box;
+}
+html.app-mode .season-select {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
+}
+html.app-mode .season-select > span {
+  text-align: left;
+  font-size: 13px;
+}
+
+/* A clean line on the main screen: only the latest record gets a dot. */
+html.app-mode .point:not(:last-child) {
+  display: none;
+}
+html.app-mode .point:last-child circle {
+  r: 6px;
+}

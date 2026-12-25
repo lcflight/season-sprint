@@ -17,13 +17,18 @@
       </template>
       <template #aside>
         <!-- Season picker + overlay teleport here from LineGraph -->
-        <div class="season-card">
+        <div v-show="inView('records')" class="season-card">
           <div class="season-card-header">Seasons</div>
           <div id="season-controls-ranked"></div>
         </div>
-        <ScreenTrackerCard v-if="flags.screenTracker" mode="ranked" />
+        <ScreenTrackerCard
+          v-if="showTracker"
+          v-show="inView('records')"
+          mode="ranked" />
+        <!-- The app layout has its own add sheet, in LineGraph. -->
+        <template v-if="isApp"></template>
         <SetPointsCard
-          v-if="!readOnly"
+          v-else-if="!readOnly"
           @add-at-date="addCustom"
           @add-today="addToday"
         />
@@ -43,6 +48,8 @@ import SetPointsCard from '@/components/SetPointsCard.vue'
 import ModeLayout from '@/components/ModeLayout.vue'
 import ScreenTrackerCard from '@/components/ScreenTrackerCard.vue'
 import { useFlags } from '@/composables/useFlags'
+import { useAppMode } from '@/composables/useAppMode'
+import { useScreenTracker } from '@/composables/useScreenTracker'
 import { useRankInfo } from '@/composables/useRankInfo'
 
 // Ranked RS thresholds from THE FINALS wiki (Rank Score to reach tier)
@@ -80,7 +87,13 @@ export default {
     const { rankInfo, toNext, progressPct } = useRankInfo(rankScore, thresholds)
     // Screen tracker test build: shown only to users with the flag on.
     const { flags } = useFlags()
-    return { rankScore, rankedThresholds: RANKED_THRESHOLDS, rankInfo, toNext, progressPct, flags }
+    // Phones can't share their screen, so the app layout leaves the card out.
+    const { isApp, inView } = useAppMode()
+    const { isSupported } = useScreenTracker()
+    const showTracker = computed(
+      () => !!flags.screenTracker && (!isApp.value || isSupported())
+    )
+    return { rankScore, rankedThresholds: RANKED_THRESHOLDS, rankInfo, toNext, progressPct, showTracker, isApp, inView }
   },
   data() {
     return { readOnly: false }

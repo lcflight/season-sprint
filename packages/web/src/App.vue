@@ -1,48 +1,59 @@
 <template>
-  <HeaderBar />
-  <!--
-    Gate the app body behind Clerk's auth state so signed-out visitors never
-    see app content flash before the sign-in redirect. While Clerk loads we
-    show a placeholder; once loaded we render content only when SignedIn, and
-    the SignedOut branch redirects to sign-in. In dev-auth mode (no Clerk
-    plugin) the gate is bypassed.
-  -->
-  <!-- Public routes (e.g. /privacy) must render regardless of auth state —
-       needed for store review and for visitors deciding whether to sign up. -->
-  <main v-if="isPublicRoute" class="container">
-    <router-view />
-  </main>
-  <template v-else-if="clerkEnabled">
-    <ClerkLoading>
-      <div class="auth-loading" role="status" aria-live="polite">
-        <span class="auth-spinner" aria-hidden="true"></span>
-        <span class="auth-loading-sr">Loading…</span>
-      </div>
-    </ClerkLoading>
-    <ClerkLoaded>
-      <SignedIn>
-        <main class="container">
-          <AppBody />
-        </main>
-      </SignedIn>
-      <SignedOut>
-        <SignInView />
-      </SignedOut>
-    </ClerkLoaded>
+  <AppTopBar v-if="isApp" />
+  <HeaderBar v-else />
+  <!-- In the app layout this is the scrolling pane between the two bars. -->
+  <div ref="scroller" class="app-scroll" :class="{ 'no-bar': !showBar }">
+    <!--
+      Gate the app body behind Clerk's auth state so signed-out visitors never
+      see app content flash before the sign-in redirect. While Clerk loads we
+      show a placeholder; once loaded we render content only when SignedIn, and
+      the SignedOut branch redirects to sign-in. In dev-auth mode (no Clerk
+      plugin) the gate is bypassed.
+    -->
+    <!-- Public routes (e.g. /privacy) must render regardless of auth state —
+         needed for store review and for visitors deciding whether to sign up. -->
+    <main v-if="isPublicRoute" class="container">
+      <router-view />
+    </main>
+    <template v-else-if="clerkEnabled">
+      <ClerkLoading>
+        <div class="auth-loading" role="status" aria-live="polite">
+          <span class="auth-spinner" aria-hidden="true"></span>
+          <span class="auth-loading-sr">Loading…</span>
+        </div>
+      </ClerkLoading>
+      <ClerkLoaded>
+        <SignedIn>
+          <main class="container">
+            <AppBody />
+          </main>
+        </SignedIn>
+        <SignedOut>
+          <SignInView />
+        </SignedOut>
+      </ClerkLoaded>
+    </template>
+    <main v-else class="container">
+      <AppBody />
+    </main>
+    <footer v-if="!isApp" class="site-footer" role="contentinfo">
+      <div>Created by Luke Arthur (Aireal) 2025</div>
+      <div class="footer-note"><router-link to="/privacy">Privacy Policy</router-link></div>
+    </footer>
+  </div>
+  <template v-if="showBar">
+    <SignedIn v-if="clerkEnabled"><AppActionBar /></SignedIn>
+    <AppActionBar v-else />
   </template>
-  <main v-else class="container">
-    <AppBody />
-  </main>
-  <footer class="site-footer" role="contentinfo">
-    <div>Created by Luke Arthur (Aireal) 2025</div>
-    <div class="footer-note"><router-link to="/privacy">Privacy Policy</router-link></div>
-  </footer>
 </template>
 
 <script>
-import { watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useAuth } from "@clerk/vue";
 import HeaderBar from "./components/HeaderBar.vue";
+import AppTopBar from "./components/AppTopBar.vue";
+import AppActionBar from "./components/AppActionBar.vue";
 import SignInView from "./components/SignInView.vue";
 import AppBody from "./components/AppBody.vue";
 import {
@@ -54,11 +65,15 @@ import {
 import { loadSeasonJson } from "@/utils/season";
 import { isClerkEnabled } from "@/services/clerk";
 import { useFlags } from "@/composables/useFlags";
+import { useAppMode } from "@/composables/useAppMode";
+import { useOnboarding } from "@/composables/useOnboarding";
 
 export default {
   name: "App",
   components: {
     HeaderBar,
+    AppTopBar,
+    AppActionBar,
     SignInView,
     AppBody,
     ClerkLoading,
@@ -76,6 +91,33 @@ export default {
     } catch (e) {
       // Clerk not available (e.g. dev mode) — initial load above is enough.
     }
+
+    const route = useRoute();
+    const { isApp, setView } = useAppMode();
+    const { isDashboardVisible } = useOnboarding();
+    // Same condition as the mode switcher: only on a dashboard that is up.
+    const showBar = computed(
+      () => isApp.value && !!route.meta.modeSwitcher && isDashboardVisible.value
+    );
+
+    watch(() => route.query.view, setView, { immediate: true });
+
+    // The app layout scrolls a pane instead of the window, so the router's
+    // scrollBehavior doesn't reach it: start each screen at the top, or at the
+    // URL's #anchor.
+    const scroller = ref(null);
+    watch(
+      () => route.fullPath,
+      async () => {
+        await nextTick();
+        if (!isApp.value || !scroller.value) return;
+        const anchor = route.hash && document.getElementById(route.hash.slice(1));
+        if (anchor) anchor.scrollIntoView();
+        else scroller.value.scrollTop = 0;
+      }
+    );
+
+    return { isApp, showBar, scroller };
   },
   data() {
     return { seasonInfo: null, clerkEnabled: isClerkEnabled() };

@@ -1,6 +1,10 @@
 <script setup>
 import { computed, onMounted } from "vue";
 import { useGraphSettings } from "@/composables/useGraphSettings";
+import { useAppMode } from "@/composables/useAppMode";
+
+// The app layout's graph leaves out the pace graph, so its switches go too.
+const { isApp } = useAppMode();
 
 // One mode's graph display settings. Binds directly to the per-mode
 // useGraphSettings refs, which auto-persist to localStorage on change, so the
@@ -123,7 +127,7 @@ onMounted(loadSettings);
         </div>
       </Transition>
 
-      <div class="setting-group">
+      <div v-if="!isApp" class="setting-group">
         <div class="setting-info">
           <div class="setting-title">Pace graph</div>
           <div class="setting-desc">
@@ -139,7 +143,7 @@ onMounted(loadSettings);
       </div>
 
       <Transition name="setting-slide">
-        <div v-if="showPaceGraph" class="setting-group setting-child">
+        <div v-if="showPaceGraph && !isApp" class="setting-group setting-child">
           <div class="setting-info">
             <div class="setting-title">Points earned as bars</div>
             <div class="setting-desc">

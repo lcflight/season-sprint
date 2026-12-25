@@ -20,12 +20,13 @@ const routes = [
     path: '/settings',
     name: 'Settings',
     component: () => import('@/views/Settings.vue'),
+    meta: { title: 'Settings' },
   },
   {
     path: '/admin',
     name: 'Admin',
     component: () => import('@/views/Admin.vue'),
-    meta: { admin: true },
+    meta: { admin: true, title: 'Admin' },
   },
   // Public — must be reachable without signing in (Play/App Store review,
   // and visitors deciding whether to sign up in the first place).
@@ -33,13 +34,13 @@ const routes = [
     path: '/privacy',
     name: 'Privacy',
     component: () => import('@/views/Privacy.vue'),
-    meta: { public: true },
+    meta: { public: true, title: 'Privacy Policy' },
   },
   {
     path: '/delete-account',
     name: 'DeleteAccount',
     component: () => import('@/views/DeleteAccount.vue'),
-    meta: { public: true },
+    meta: { public: true, title: 'Delete account' },
   },
 ]
 

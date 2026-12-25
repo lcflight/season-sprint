@@ -1,6 +1,6 @@
 <template>
   <div class="line-graph">
-    <header class="lg-header">
+    <header v-if="!isApp" class="lg-header">
       <h2 v-if="gamemode" class="lg-gamemode">{{ gamemode }}</h2>
       <h2 class="lg-season-title">
         {{ displayTitle }}
@@ -57,7 +57,7 @@
 
     <!-- Unified status: goal/progress + required pace. Today's gain and live DB
          status are overlaid in the graph corners (see chart-wrapper below). -->
-    <section class="lg-status">
+    <section v-if="!isApp" class="lg-status">
       <div class="controls" v-if="showGoalControl">
         <GoalControls
           :goal-options="activeGoalOptions"
@@ -81,6 +81,32 @@
         :is-from-last-defined="isFromLastDefined"
       />
     </section>
+
+    <AppHome
+      v-if="isApp && !showPlaceholder"
+      v-show="inView('home')"
+      :plan="plan"
+      :thresholds="activeGoalOptions"
+      :goal-index="selectedGoalIndex"
+      :rank-info="viewedRank.rankInfo.value"
+      :progress-pct="viewedRank.progressPct.value"
+      :unit="activeUnit"
+      :season-name="displayTitle"
+      :read-only="isViewingPastSeason"
+      :fans="!!seasonGoals.fans"
+      @select-goal="onSelectGoal"
+    />
+    <AppAddSheet
+      v-if="isApp && adding"
+      :fans="!!seasonGoals.fans"
+      :unit="activeUnit"
+      :total="plan.total"
+      :start-of-today="plan.startOfToday"
+      :today="todayKey"
+      :min-date="viewedStart"
+      @save="onAddFromSheet"
+      @close="adding = false"
+    />
 
     <!-- Custom content below stats -->
     <slot name="below-stats"></slot>
@@ -113,7 +139,7 @@
          season the server knows about and the new one hasn't been picked up
          yet (plotting new-season points against last season's window would
          show wrong numbers). -->
-    <div v-if="showPlaceholder" class="chart-wrapper awaiting-season">
+    <div v-if="showPlaceholder" v-show="inView('home')" class="chart-wrapper awaiting-season">
       <svg
         :viewBox="`0 0 ${width} ${height}`"
         :width="width"
@@ -134,9 +160,14 @@
 
     <p v-if="!isSeasonValid && !showPlaceholder" class="error">Season start must be before end.</p>
 
-    <div class="chart-wrapper" v-if="isSeasonValid && !showPlaceholder">
+    <div
+      v-if="isSeasonValid && !showPlaceholder"
+      v-show="inView('home')"
+      ref="chartFrame"
+      class="chart-wrapper"
+    >
       <!-- In-graph overlays: today's gain (top-left), live DB status (top-right) -->
-      <div class="graph-overlay">
+      <div v-if="!isApp" class="graph-overlay">
         <div class="today-progress">
           <template v-if="todayPoint">
             <span class="today-label">Today</span>
@@ -212,7 +243,7 @@
         </defs>
 
         <!-- Axes -->
-        <g class="axes">
+        <g v-if="!isApp" class="axes">
           <!-- X axis -->
           <line
             :x1="padding"
@@ -261,7 +292,7 @@
               :y="scaleY(band.ceil) + 12"
               class="rank-label"
               text-anchor="end"
-              :fill="band.stroke"
+              :fill="isApp ? getRankSolidColor(band.tier) : band.stroke"
             >{{ band.tier }}</text>
           </g>
 
@@ -287,14 +318,20 @@
             </template>
           </g>
 
+          <!-- App layout: name the goal on the graph -->
+          <g v-if="isApp && activeGoalOptions[selectedGoalIndex]" class="app-goal">
+            <line :x1="padding" :x2="width - padding" :y1="scaleY(goalWinPoints)" :y2="scaleY(goalWinPoints)" />
+            <text :x="padding" :y="scaleY(goalWinPoints) + 16">Goal: {{ activeGoalOptions[selectedGoalIndex].badge }}</text>
+          </g>
+
           <!-- Projection Lines -->
           <path
-            v-if="pathGoalFromZero"
+            v-if="showGoalLines && pathGoalFromZero"
             :d="pathGoalFromZero"
             class="proj proj-total"
           />
           <path
-            v-if="pathGoalFromLast"
+            v-if="showGoalLines && pathGoalFromLast"
             :d="pathGoalFromLast"
             class="proj proj-from-last"
           />
@@ -338,7 +375,7 @@
         </g>
 
         <!-- Pace graph area -->
-        <g v-if="showPaceGraph" class="pace-area">
+        <g v-if="showPaceGraph && !isApp" class="pace-area">
           <!-- Pace axes -->
           <line class="pace-axis"
             :x1="padding" :y1="paceBottom"
@@ -394,10 +431,10 @@
           <!-- Pace Y axis label -->
           <text
             class="axis-label"
-            :x="22"
+            :x="axisLabelX"
             :y="paceTop + paceHeight / 2"
             text-anchor="middle"
-            :transform="`rotate(-90 22 ${paceTop + paceHeight / 2})`"
+            :transform="`rotate(-90 ${axisLabelX} ${paceTop + paceHeight / 2})`"
           >{{ seasonGoals.fans ? "Fans" : "Pts" }} / Day</text>
           <!-- Pace legend -->
           <text class="pace-legend" :x="width - padding - 4" :y="paceTop + 10" text-anchor="end">
@@ -409,19 +446,24 @@
         </g>
 
         <!-- Axis labels -->
-        <text
-          class="axis-label"
-          :x="22"
-          :y="height / 2"
-          text-anchor="middle"
-          :transform="`rotate(-90 22 ${height / 2})`"
-        >{{ activeYAxisLabel }}</text>
-        <text
-          class="axis-label"
-          :x="width / 2"
-          :y="svgHeight - 4"
-          text-anchor="middle"
-        >Season Timeline</text>
+        <template v-if="!isApp">
+          <text
+            class="axis-label"
+            :x="axisLabelX"
+            :y="height / 2"
+            text-anchor="middle"
+            :transform="`rotate(-90 ${axisLabelX} ${height / 2})`"
+          >{{ activeYAxisLabel }}</text>
+          <text
+            class="axis-label"
+            :x="width / 2"
+            :y="svgHeight - 4"
+            text-anchor="middle"
+          >Season Timeline</text>
+        </template>
+        <template v-else>
+          <text v-for="t in appDates" :key="t.key" class="app-date" :x="t.x" :y="svgHeight - 6" :text-anchor="t.anchor">{{ t.label }}</text>
+        </template>
 
         <!-- Transparent overlay for better hit area -->
         <rect
@@ -438,9 +480,19 @@
       </div>
     </div>
 
-    <div class="chart-actions">
+    <AppPointsList
+      v-if="isApp"
+      v-show="inView('records')"
+      :points="points"
+      :sorted-points-reverse="sortedPointsReverse"
+      :read-only="isViewingPastSeason"
+      @save-edit="onSaveEdit"
+      @remove-point="removePoint"
+    />
+
+    <div v-show="inView('records')" class="chart-actions">
       <div class="action-group">
-        <button @click="openPointsModal" :disabled="points.length === 0">
+        <button v-if="!isApp" @click="openPointsModal" :disabled="points.length === 0">
           View points ({{ points.length }})
         </button>
         <button @click="exportCSV" :disabled="points.length === 0">
@@ -454,10 +506,10 @@
         </button>
         <button
           class="btn-danger"
-          @click="clearPoints"
+          @click="onClear"
           :disabled="points.length === 0 || !isAuthenticated || isViewingPastSeason"
         >
-          Clear
+          {{ clearLabel }}
         </button>
       </div>
     </div>
@@ -465,7 +517,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted, nextTick } from "vue";
+import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from "vue";
 import { useAuth } from "@clerk/vue";
 import {
   dateToMs,
@@ -479,9 +531,16 @@ import { usePanZoom } from "@/composables/usePanZoom";
 import { useGraphSettings } from "@/composables/useGraphSettings";
 import { useSeasons } from "@/composables/useSeasons";
 import { useFlags } from "@/composables/useFlags";
+import { dailyPlan } from "@/utils/dailyPlan";
+import { getRankSolidColor } from "@/utils/rankColors";
+import { useAppMode } from "@/composables/useAppMode";
+import { useElementSize } from "@/composables/useElementSize";
 import { usePointsData } from "@/composables/usePointsData";
 import { useChartGeometry } from "@/composables/useChartGeometry";
 import GoalControls from "@/components/GoalControls.vue";
+import AppHome from "@/components/AppHome.vue";
+import AppAddSheet from "@/components/AppAddSheet.vue";
+import AppPointsList from "@/components/AppPointsList.vue";
 import StatsPanel from "@/components/StatsPanel.vue";
 import SeasonControls from "@/components/SeasonControls.vue";
 import ImportModal from "@/components/modals/ImportModal.vue";
@@ -516,18 +575,27 @@ const props = defineProps({
 });
 
 // Config
-const width = 600;
-const height = 400;
-const padding = 40;
-const plotHeight = height - padding * 2;
-
-// Pace graph area (below main plot, above x-tick labels)
+const { isApp, inView, adding, addLabel } = useAppMode();
 const paceGap = 12;
-const paceTop = height - padding + paceGap; // 412
 const paceHeight = 70;
-const paceBottom = paceTop + paceHeight; // 482
 const pacePadY = 6;
-const svgHeightPace = paceBottom + 22; // room for "Season Timeline" label
+
+// Browser layout: a fixed 600×400 drawing that the svg scales to fit. App
+// layout: drawn at the frame's real pixel size, so it fills the tab and text
+// and strokes keep their size on a phone.
+const chartFrame = ref(null);
+const frame = useElementSize(chartFrame);
+const isFitted = computed(() => isApp.value && frame.width > 0);
+const padding = computed(() => (isApp.value ? 24 : 40));
+const width = computed(() => (isFitted.value ? frame.width : 600));
+// How much the pace graph (below the main plot) adds to the svg's height; the
+// 22 leaves room for the "Season Timeline" label.
+const paceExtra = computed(() => paceGap + paceHeight + 22 - padding.value);
+const height = computed(() => (isFitted.value ? Math.max(180, frame.height) : 400));
+const plotHeight = computed(() => height.value - padding.value * 2);
+const axisLabelX = computed(() => padding.value - 18);
+const paceTop = computed(() => height.value - padding.value + paceGap);
+const paceBottom = computed(() => paceTop.value + paceHeight);
 
 const today = new Date();
 
@@ -551,7 +619,7 @@ const {
   loadSettings,
 } = useGraphSettings(props.storageKey);
 
-const svgHeight = computed(() => showPaceGraph.value ? svgHeightPace : height);
+const svgHeight = computed(() => height.value + (showPaceGraph.value && !isApp.value ? paceExtra.value : 0));
 
 // Season list (current + historical) for the picker and overlay.
 const { seasons, currentSeasonKey, load: loadSeasons } = useSeasons();
@@ -808,6 +876,67 @@ const {
 // Rank info based on the viewed season's thresholds
 const { rankInfo, toNext, progressPct } = useRankInfo(currentWinPoints, activeGoalOptions);
 
+// ── App layout: main screen ──
+// An installed app can stay open for days, so re-read the date when it returns
+// to the foreground.
+const todayKey = ref(formatDate(new Date()));
+function refreshToday() {
+  if (!document.hidden) todayKey.value = formatDate(new Date());
+}
+onMounted(() => document.addEventListener("visibilitychange", refreshToday));
+onBeforeUnmount(() => document.removeEventListener("visibilitychange", refreshToday));
+
+const plan = computed(() =>
+  dailyPlan({
+    points,
+    goal: activeGoalOptions.value[selectedGoalIndex.value] ? Number(goalWinPoints.value) : null,
+    seasonStart: viewedStart.value,
+    seasonEnd: viewedEnd.value,
+    today: todayKey.value,
+    ranked: props.mode === "ranked",
+  })
+);
+// Without a goal these lines would head for zero, and a finished season has
+// nothing left to aim for.
+const showGoalLines = computed(
+  () => !isApp.value || (!!activeGoalOptions.value[selectedGoalIndex.value] && !isViewingPastSeason.value)
+);
+// Rank at the total of the season on screen (rankInfo uses the latest record).
+const viewedRank = useRankInfo(computed(() => plan.value.total), activeGoalOptions);
+
+const shortDate = (dateStr) =>
+  new Date(dateToMs(dateStr)).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const appDates = computed(() => {
+  const left = padding.value;
+  const right = width.value - padding.value;
+  const span = dateToMs(viewedEnd.value) - dateToMs(viewedStart.value);
+  const x = left + ((dateToMs(todayKey.value) - dateToMs(viewedStart.value)) / span) * (right - left);
+  const out = [
+    { key: "start", x: left, anchor: "start", label: shortDate(viewedStart.value) },
+    { key: "end", x: right, anchor: "end", label: shortDate(viewedEnd.value) },
+  ];
+  // Leave "Today" out where it would run into either end.
+  if (x > left + 64 && x < right - 64) out.push({ key: "today", x, anchor: "middle", label: "Today" });
+  return out;
+});
+
+watch(
+  () =>
+    isAuthenticated.value && !isViewingPastSeason.value
+      ? `Add today's ${seasonGoals.value.fans ? "fans" : "points"}`
+      : "",
+  (label) => (addLabel.value = label),
+  { immediate: true }
+);
+onBeforeUnmount(() => {
+  addLabel.value = "";
+  adding.value = false;
+});
+function onAddFromSheet({ date, y }) {
+  adding.value = false;
+  addPointAtDate(date, y);
+}
+
 // Pan/Zoom
 const {
   svgRef,
@@ -879,6 +1008,28 @@ function openPointsModal() {
 function closePointsModal() {
   showPointsModal.value = false;
 }
+
+// Clearing deletes every record in this mode, on the server too. On a phone the
+// button is easy to hit by accident, so the app layout asks for a second tap.
+const confirmingClear = ref(false);
+let confirmTimer = null;
+const clearLabel = computed(() => {
+  if (!isApp.value) return "Clear";
+  return confirmingClear.value
+    ? `Tap again to delete all ${points.length} records`
+    : "Delete all records";
+});
+function onClear() {
+  clearTimeout(confirmTimer);
+  if (isApp.value && !confirmingClear.value) {
+    confirmingClear.value = true;
+    confirmTimer = setTimeout(() => (confirmingClear.value = false), 4000);
+    return;
+  }
+  confirmingClear.value = false;
+  clearPoints();
+}
+onBeforeUnmount(() => clearTimeout(confirmTimer));
 
 // (Removed per design) newDate is managed by parent when adding custom points.
 

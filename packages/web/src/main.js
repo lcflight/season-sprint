@@ -7,10 +7,12 @@ import "./assets/theme.css";
 import "./assets/modal.css";
 import "./assets/toggle.css";
 import "./assets/rank-indicator.css";
+import "./assets/app-mode.css";
 import router from "./router";
 import { clerkPlugin } from "@clerk/vue";
 import { dark } from "@clerk/themes";
 import { registerServiceWorker } from "./registerServiceWorker";
+import { initAppMode } from "./composables/useAppMode";
 
 
 const PUBLISHABLE_KEY = process.env.VUE_APP_CLERK_PUBLISHABLE_KEY;
@@ -37,5 +39,6 @@ if (PUBLISHABLE_KEY && !(isLocalDevHost && isLiveClerkKey)) {
   );
 }
 
+initAppMode();
 app.mount("#app");
 registerServiceWorker();

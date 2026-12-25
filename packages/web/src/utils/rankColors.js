@@ -15,6 +15,11 @@ export function getRankColor(badge) {
   return RANK_COLORS[tier] || FALLBACK
 }
 
+/** Opaque version of a badge's tier colour, for text and progress bars. */
+export function getRankSolidColor(badge) {
+  return getRankColor(String(badge || '')).stroke.replace(/[\d.]+\)$/, '1)')
+}
+
 /**
  * Groups an array of { badge, points } thresholds into merged rank bands.
  * E.g. Bronze 4/3/2/1 become one band { tier: 'Bronze', floor: 0, ceil: 100, fill, stroke }.
