@@ -1,4 +1,4 @@
-import { computed } from "vue";
+import { computed, unref } from "vue";
 import { dateToMs } from "@/utils/date";
 import {
   MS_PER_DAY,
@@ -24,7 +24,7 @@ import { buildRankBands } from "@/utils/rankColors";
  * the component so LineGraph.vue is just orchestration + template.
  *
  * Inputs are the reactive sources the geometry depends on:
- * - dimensions: fixed pixel constants for the main plot + pace area
+ * - dimensions: pixel sizes for the main plot + pace area, as numbers or refs
  * - today: the single Date the x-domain is clamped against
  * - mode: "world-tour" | "ranked" (fixed per mount)
  * - goalOptions: getter for the rank-threshold list (rank overlay bands)
@@ -93,8 +93,8 @@ export function useChartGeometry({
 
   // Scales
   const scaleX = (dateStr) =>
-    scaleXFactory(xDomain.value, width, padding)(dateStr);
-  const scaleY = (y) => scaleYFactory(yDomain.value, height, padding)(y);
+    scaleXFactory(xDomain.value, unref(width), unref(padding))(dateStr);
+  const scaleY = (y) => scaleYFactory(yDomain.value, unref(height), unref(padding))(y);
 
   // Rank overlay bands
   const rankBands = computed(() => buildRankBands(goalOptions()));
@@ -245,7 +245,7 @@ export function useChartGeometry({
     );
   });
 
-  const xTicks = computed(() => buildXTicks(xDomain.value, width, padding, 4));
+  const xTicks = computed(() => buildXTicks(xDomain.value, unref(width), unref(padding), 4));
 
   // Pace graph data
   const paceRequiredData = computed(() => {
@@ -266,7 +266,7 @@ export function useChartGeometry({
 
   const paceScaleY = (y) => {
     const [min, max] = paceYDomain.value;
-    return (paceTop + pacePadY) + (1 - (y - min) / (max - min)) * (paceHeight - pacePadY * 2);
+    return (unref(paceTop) + pacePadY) + (1 - (y - min) / (max - min)) * (paceHeight - pacePadY * 2);
   };
 
   const scaledPaceRequired = computed(() =>
@@ -291,7 +291,7 @@ export function useChartGeometry({
   const paceBarWidth = computed(() => {
     const [minMs, maxMs] = xDomain.value;
     const seasonDays = Math.max(1, (maxMs - minMs) / MS_PER_DAY);
-    const dayWidth = (width - padding * 2) / seasonDays;
+    const dayWidth = (unref(width) - unref(padding) * 2) / seasonDays;
     return Math.max(
       PACE_BAR_MIN_WIDTH,
       Math.min(PACE_BAR_MAX_WIDTH, dayWidth * PACE_BAR_FILL)

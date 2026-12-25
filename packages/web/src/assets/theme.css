@@ -25,6 +25,8 @@ html, body, #app {
 /* Global base */
 body {
   margin: 0;
+  /* viewport-fit=cover: keep the page clear of the notch in landscape. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background:
     radial-gradient(1200px 600px at 10% -10%, rgba(255, 212, 0, 0.07), transparent 60%),
     radial-gradient(900px 500px at 100% 0%, rgba(79, 209, 255, 0.06), transparent 60%),

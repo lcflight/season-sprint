@@ -138,6 +138,8 @@ onBeforeUnmount(() => {
       <span v-else class="avatar-fallback">{{ initials }}</span>
     </button>
 
+    <!-- Only visible in the app layout, where the menu is a bottom sheet. -->
+    <div v-if="open" class="menu-scrim" @click="close"></div>
     <Transition name="menu-fade">
       <div v-if="open" id="user-menu-panel" class="menu-panel" role="menu">
         <div class="menu-header">
@@ -229,6 +231,10 @@ onBeforeUnmount(() => {
   font-weight: 800;
   color: var(--text-strong);
   letter-spacing: 0.02em;
+}
+
+.menu-scrim {
+  display: none;
 }
 
 .menu-panel {

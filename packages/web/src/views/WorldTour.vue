@@ -17,12 +17,17 @@
       </template>
       <template #aside>
         <!-- Season picker + overlay teleport here from LineGraph -->
-        <div class="season-card">
+        <div v-show="inView('records')" class="season-card">
           <div class="season-card-header">Seasons</div>
           <div id="season-controls-world-tour"></div>
         </div>
-        <ScreenTrackerCard v-if="flags.screenTracker" mode="world-tour" />
-        <template v-if="!readOnly">
+        <ScreenTrackerCard
+          v-if="showTracker"
+          v-show="inView('records')"
+          mode="world-tour" />
+        <!-- The app layout has its own add sheet, in LineGraph. -->
+        <template v-if="isApp"></template>
+        <template v-else-if="!readOnly">
           <SetPointsCard
             :fans="fans"
             :title="fans ? 'Set fans' : 'Set points'"
@@ -44,6 +49,8 @@ import LineGraph from "@/components/LineGraph.vue";
 import SetPointsCard from "@/components/SetPointsCard.vue";
 import ScreenTrackerCard from "@/components/ScreenTrackerCard.vue";
 import { useFlags } from "@/composables/useFlags";
+import { useAppMode } from "@/composables/useAppMode";
+import { useScreenTracker } from "@/composables/useScreenTracker";
 import ModeLayout from "@/components/ModeLayout.vue";
 import { useRankInfo } from "@/composables/useRankInfo";
 // worldTourRanks.json is the table for Season 11 and earlier; seasons whose
@@ -61,7 +68,13 @@ export default {
     const { rankInfo, toNext, progressPct } = useRankInfo(winPoints, thresholds);
     // Screen tracker test build: shown only to users with the flag on.
     const { flags } = useFlags();
-    return { winPoints, thresholds, seasonThresholds, rankInfo, toNext, progressPct, flags };
+    // Phones can't share their screen, so the app layout leaves the card out.
+    const { isApp, inView } = useAppMode();
+    const { isSupported } = useScreenTracker();
+    const showTracker = computed(
+      () => !!flags.screenTracker && (!isApp.value || isSupported())
+    );
+    return { winPoints, thresholds, seasonThresholds, rankInfo, toNext, progressPct, showTracker, isApp, inView };
   },
   data() {
     return {

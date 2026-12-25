@@ -7,6 +7,9 @@ import { computed } from "vue";
 import GraphSettingsSection from "@/components/GraphSettingsSection.vue";
 import ApiKeysPanel from "@/components/ApiKeysPanel.vue";
 import { useFlags } from "@/composables/useFlags";
+import { useAppMode } from "@/composables/useAppMode";
+
+const { isApp } = useAppMode();
 
 // Ranked graph settings are only relevant when the ranked feature is enabled.
 const { flags, loaded, loadFlags } = useFlags();
@@ -42,6 +45,13 @@ const rankedEnabled = computed(() => !!flags.ranked);
     <section class="settings-card">
       <h2 class="card-title">API Keys</h2>
       <ApiKeysPanel />
+    </section>
+
+    <!-- The app layout has no page footer, so its contents live here. -->
+    <section v-if="isApp" class="settings-card">
+      <h2 class="card-title">About</h2>
+      <p class="card-desc">Created by Luke Arthur (Aireal) 2025</p>
+      <router-link class="about-link" to="/privacy">Privacy Policy</router-link>
     </section>
   </div>
 </template>
@@ -90,6 +100,14 @@ const rankedEnabled = computed(() => !!flags.ranked);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-strong);
+}
+
+.about-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  text-decoration: none;
 }
 
 .card-desc {
