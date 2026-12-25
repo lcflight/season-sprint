@@ -143,6 +143,7 @@ describe("AppAddSheet", () => {
     expect(fans).toContain("Silver 1");
     expect(fans).toContain("18,000");
     expect(await render({ fans: true, total: 500 })).toContain("Unranked");
+    expect(await render({ fans: true, total: 444000 })).toMatch(/Emerald 1.*\/ 444,000/s);
     expect(await render({ unit: "RS" })).not.toContain("Silver 1");
   });
 });

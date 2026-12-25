@@ -22,7 +22,8 @@ describe('fans math', () => {
     expect(fansRequired(11)).toBe(24000) // Gold 2
     expect(fansRequired(12)).toBe(24000) // Gold 1, as in game
     expect(fansRequired(13)).toBe(24000) // Platinum 4, as in game
-    expect(fansRequired(24)).toBe(24000) // Emerald 1
+    expect(fansRequired(23)).toBe(24000) // Emerald 2
+    expect(fansRequired(24)).toBe(444000) // Emerald 1: finished, as in game
     expect(FANS_BADGE_NAMES[FANS_CAP_BADGE - 1]).toBe('Gold 2')
   })
 
@@ -52,7 +53,8 @@ describe('fans math', () => {
     expect(fansBadgesFor(2000)).toEqual([0]) // unranked
     expect(fansBadgesFor(8000)).toEqual([3])
     expect(fansBadgesFor(22000)).toEqual([10])
-    expect(fansBadgesFor(24000)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])
+    expect(fansBadgesFor(24000)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23])
+    expect(fansBadgesFor(444000)).toEqual([24])
     expect(fansBadgesFor(26000)).toEqual([])
     expect(fansBadgesFor(3000)).toEqual([])
   })
@@ -63,7 +65,10 @@ describe('fans math', () => {
     expect(fansTotalFromReadout(2726, 8000)).toBe(14726) // Bronze 2: 12,000 + 2,726
     expect(fansTotalFromReadout(3053, 18000)).toBe(75053) // Silver 1: 72,000 + 3,053
     expect(fansTotalFromReadout(6450, 24000, 13)).toBe(186450) // Platinum 4: 180,000 + 6,450
-    expect(fansTotalFromReadout(24000, 24000, 24)).toBe(468000)
+    expect(fansTotalFromReadout(24000, 24000, 23)).toBe(444000) // Emerald 2 filled
+    expect(fansTotalFromReadout(444000, 444000)).toBe(444000) // Emerald 1, finished
+    expect(fansTotalFromReadout(443999, 444000)).toBe(null)
+    expect(fansTotalFromReadout(100, 24000, 24)).toBe(null) // nothing past Emerald 1
   })
 
   it('needs the badge at "/ 24,000"', () => {
@@ -85,10 +90,11 @@ describe('fans math', () => {
   })
 
   it('round-trips through the readout', () => {
-    for (const total of [0, 1999, 2000, 5999, 6000, 14726, 75053, 131999, 132000, 155999, 156000, 186450, 443999, 444000, 468000]) {
+    for (const total of [0, 1999, 2000, 5999, 6000, 14726, 75053, 131999, 132000, 155999, 156000, 186450, 443999, 444000]) {
       const { inRank, required, badge } = fansReadoutFromTotal(total)
       expect(fansTotalFromReadout(inRank, required, badge)).toBe(total)
     }
+    expect(fansReadoutFromTotal(444000)).toEqual({ inRank: 444000, required: 444000, badge: 24 })
     expect(fansReadoutFromTotal(500)).toEqual({ inRank: 500, required: 2000, badge: 0 })
     expect(fansReadoutFromTotal(75053)).toEqual({ inRank: 3053, required: 18000, badge: 8 })
     expect(fansReadoutFromTotal(186450)).toEqual({ inRank: 6450, required: 24000, badge: 13 })

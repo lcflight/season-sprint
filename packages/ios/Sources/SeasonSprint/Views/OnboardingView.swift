@@ -88,7 +88,7 @@ struct OnboardingView: View {
                                     FansBadgePicker(requiredText: worldTourRequired, badge: $worldTourBadge)
                                 }
                                 if mode == .worldTour && worldTourInvalid {
-                                    Text("Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.")
+                                    Text("Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge. At Emerald 1, enter 444,000 / 444,000.")
                                         .font(.caption)
                                         .foregroundStyle(.red)
                                 }

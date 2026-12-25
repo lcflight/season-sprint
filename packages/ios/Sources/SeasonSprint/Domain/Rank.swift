@@ -20,8 +20,8 @@ func thresholds(for mode: GameMode, seasonKey: String? = nil) -> [Threshold] {
 //
 // The game shows "X / Y": fans since entering the current badge / fans that badge needs.
 // Badge n (Bronze 4 = 1 … Emerald 1 = 24) needs 2,000·(n+1) (Bronze 2 = 8,000, Silver 1 =
-// 18,000 in game) until that reaches 24,000 at Gold 2; every badge from Gold 2 up needs
-// 24,000. Below Gold 2, Y identifies the badge; at "/ 24,000" the badge must be picked.
+// 18,000 in game) until that reaches 24,000 at Gold 2; every badge from Gold 2 to
+// Emerald 2 needs 24,000. Emerald 1 is the end: it shows the total, 444,000 / 444,000. Below Gold 2, Y identifies the badge; at "/ 24,000" the badge must be picked.
 // Bronze 4 itself takes 2,000, so a season starts unranked: badge 0 here, "X / 2,000".
 // Records store the season total: fansToEnter(n) + X.
 
@@ -45,7 +45,9 @@ func usesFans(seasonKey: String?) -> Bool {
 }
 
 /// Fans badge n (1-based; 0 = unranked) needs to progress.
-func fansRequired(_ n: Int) -> Int { min(fansStep * (n + 1), fansCap) }
+func fansRequired(_ n: Int) -> Int {
+    n == fansBadges ? fansToEnter(n) : min(fansStep * (n + 1), fansCap)
+}
 
 /// Season-total fans at the moment you enter badge n (1-based; 0 = unranked).
 func fansToEnter(_ n: Int) -> Int {
@@ -65,10 +67,11 @@ func uncappedFansToEnter(_ n: Int) -> Int { fansStep / 2 * (n - 1) * (n + 2) }
 /// requirement too low. Only used to move goals saved on it.
 func legacyFansToEnter(_ n: Int) -> Int { fansStep / 2 * n * (n - 1) }
 
-/// The badges (1-based; 0 = unranked) whose requirement is `required`: one below the cap, 14 at it.
+/// The badges (1-based; 0 = unranked) whose requirement is `required`: one below the cap, 13 at it.
 func fansBadges(forRequired required: Int) -> [Int] {
     guard required > 0, required % fansStep == 0 else { return [] }
-    if required == fansCap { return Array(fansCapBadge...fansBadges) }
+    if required == fansCap { return Array(fansCapBadge..<fansBadges) }
+    if required == fansToEnter(fansBadges) { return [fansBadges] }
     let n = required / fansStep - 1
     return n >= 0 && n < fansCapBadge ? [n] : []
 }
@@ -86,6 +89,8 @@ func fansTotal(inRank: Int, required: Int, badge: Int? = nil) -> Int? {
         guard options.count == 1 else { return nil }
         n = options[0]
     }
+    // Finished: "444,000 / 444,000" is already the season total.
+    if n == fansBadges { return inRank == required ? inRank : nil }
     return fansToEnter(n) + inRank
 }
 

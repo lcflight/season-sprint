@@ -332,7 +332,7 @@ const answersFor = (mode) => answers.filter((a) => a.mode === mode)
 
 const RANKED_MAX = 2499 // ranked "X / 2,499": RS within the tier, so the badge is needed
 const RANKED_CHOICES = RANKED_METALS.flatMap((m) => [4, 3, 2, 1].map((t) => `${m} ${t}`))
-const CAP_CHOICES = Array.from({ length: 24 - FANS_CAP_BADGE + 1 }, (_, i) => badgeLabel(FANS_CAP_BADGE + i))
+const CAP_CHOICES = Array.from({ length: 24 - FANS_CAP_BADGE }, (_, i) => badgeLabel(FANS_CAP_BADGE + i))
 
 /**
  * Ranked: the readout or the saved score gives most totals (rankedTotal).

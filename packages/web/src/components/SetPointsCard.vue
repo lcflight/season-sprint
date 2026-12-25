@@ -50,9 +50,9 @@
     <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInvalid }">
       <template v-if="fansInvalid">
         The second number must be the badge's requirement (2,000, 4,000 … 24,000)
-        and the first can't be bigger.
+        and the first can't be bigger. At Emerald 1, enter 444,000 / 444,000.
       </template>
-      <template v-else-if="needsBadge">Pick your badge: from Gold 2 up, every badge needs 24,000.</template>
+      <template v-else-if="needsBadge">Pick your badge: from Gold 2 to Emerald 2, every badge needs 24,000.</template>
       <template v-else-if="fansTotal !== null">
         = {{ fansTotal.toLocaleString() }} fans this season
       </template>
