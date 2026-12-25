@@ -25,12 +25,11 @@
         at {{ timeOf(state.lastSaved.at) }}
       </p>
       <p v-if="mode === 'ranked' && state.rankedAnchor === null" class="tc-text">
-        No ranked score saved this season yet. The tracker will ask which
-        badge you're on until it learns your league's badge, or you can enter
-        your current score below.
+        No ranked score saved this season yet. Open the MODES tab with
+        Ranked selected and the tracker will save it.
       </p>
       <p v-else-if="mode === 'ranked'" class="tc-text">
-        Placing ranked reads from your saved
+        Your saved ranked score:
         {{ state.rankedAnchor.toLocaleString() }} RS.
       </p>
       <p v-if="state.path === 'fallback'" class="tc-warn">
@@ -53,11 +52,6 @@
       <p v-else class="tc-text">
         Reads your World Tour score from the lobby and post-match screens while
         you play, so you don't have to enter it. No app to install.
-      </p>
-      <p v-if="mode === 'ranked'" class="tc-text">
-        The game only shows your score within your tier, so the tracker works
-        out the total from your saved score or, once it has learned them, from
-        your badge. Until then it may ask which badge you're on.
       </p>
       <p v-if="state.status === 'error'" class="tc-warn">{{ state.error }}</p>
       <div class="tc-row">
