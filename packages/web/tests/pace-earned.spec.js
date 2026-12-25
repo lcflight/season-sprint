@@ -45,7 +45,7 @@ describe('goal scale setting', () => {
   beforeEach(() => localStorage.clear())
 
   // The scale marker stops a fans goal being migrated again on every load.
-  for (const scale of ['fans', 'fans2', 'fans3']) {
+  for (const scale of ['fans', 'fans2', 'fans3', 'fans4']) {
     it(`reloads a saved "${scale}" scale`, () => {
       const a = useGraphSettings('scale-test')
       a.goalScale.value = scale

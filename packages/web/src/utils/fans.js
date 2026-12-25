@@ -7,9 +7,13 @@
 // reaches 24,000 at Gold 2; every badge from Gold 2 up to Emerald 1 needs
 // 24,000. So:
 //
-//   fans to enter badge n  =  1,000 · (n-1) · (n+2)            n ≤ 11 (Gold 2)
-//                          =  130,000 + 24,000 · (n-11)        n > 11
+//   fans to enter badge n  =  1,000 · n · (n+1)                n ≤ 11 (Gold 2)
+//                          =  132,000 + 24,000 · (n-11)        n > 11
 //   season total           =  that + X
+//
+// These are the wiki's "Total Fans" (https://www.thefinals.wiki/wiki/World_Tour):
+// Bronze 4 itself takes 2,000, so a season starts unranked. Unranked is badge 0
+// here, "X / 2,000".
 //
 // Below Gold 2, Y alone identifies the badge. "/ 24,000" is any of the 14
 // capped badges, so the caller must also say which (the badge picker in the
@@ -27,19 +31,30 @@ export const FANS_BADGE_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamon
   (metal) => [4, 3, 2, 1].map((tier) => `${metal} ${tier}`)
 )
 
-// The smallest and largest "Y" the game shows (Bronze 4, Gold 2 onward).
-export const FANS_MIN_REQUIRED = 2 * FANS_STEP
+/** "Gold 2" for badge n; "Unranked" for 0. */
+export const fansBadgeName = (n) => (n === 0 ? 'Unranked' : FANS_BADGE_NAMES[n - 1])
+
+// The smallest and largest "Y" (unranked, Gold 2 onward).
+export const FANS_MIN_REQUIRED = FANS_STEP
 export const FANS_MAX_REQUIRED = FANS_CAP
 
-/** Fans badge n needs to progress (n is 1-based). */
+/** Fans badge n needs to progress (n is 1-based; 0 = unranked). */
 export function fansRequired(n) {
   return Math.min(FANS_STEP * (n + 1), FANS_CAP)
 }
 
-/** Season-total fans at the moment you enter badge n (n is 1-based). */
+/** Season-total fans at the moment you enter badge n (n is 1-based; 0 = unranked). */
 export function fansToEnter(n) {
-  if (n <= FANS_CAP_BADGE) return (FANS_STEP / 2) * (n - 1) * (n + 2)
+  if (n <= FANS_CAP_BADGE) return (FANS_STEP / 2) * n * (n + 1)
   return fansToEnter(FANS_CAP_BADGE) + FANS_CAP * (n - FANS_CAP_BADGE)
+}
+
+/**
+ * Where the third fans table (Dec 2026) put badge n: it left out the 2,000 fans
+ * Bronze 4 takes. Only used to move goals saved on it.
+ */
+export function zeroBasedFansToEnter(n) {
+  return fansToEnter(n) - FANS_STEP
 }
 
 /**
@@ -58,7 +73,7 @@ export function legacyFansToEnter(n) {
   return (FANS_STEP / 2) * n * (n - 1)
 }
 
-/** The badges (1-based) whose requirement is Y: one below the cap, 14 at it. */
+/** The badges (1-based; 0 = unranked) whose requirement is Y: one below the cap, 14 at it. */
 export function fansBadgesFor(required) {
   const y = Number(required)
   if (!Number.isInteger(y) || y <= 0 || y % FANS_STEP !== 0) return []
@@ -66,7 +81,7 @@ export function fansBadgesFor(required) {
     return Array.from({ length: FANS_BADGES - FANS_CAP_BADGE + 1 }, (_, i) => FANS_CAP_BADGE + i)
   }
   const n = y / FANS_STEP - 1
-  return n >= 1 && n < FANS_CAP_BADGE ? [n] : []
+  return n >= 0 && n < FANS_CAP_BADGE ? [n] : []
 }
 
 /**
@@ -94,7 +109,7 @@ export function fansTotalFromReadout(inRank, required, badge = null) {
 /** The in-game "X / Y" readout for a season total: { inRank, required, badge }. */
 export function fansReadoutFromTotal(total) {
   const t = Math.max(0, Math.floor(Number(total) || 0))
-  let n = 1
+  let n = 0
   while (n < FANS_BADGES && t >= fansToEnter(n + 1)) n++
   return { inRank: t - fansToEnter(n), required: fansRequired(n), badge: n }
 }

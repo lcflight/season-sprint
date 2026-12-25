@@ -21,6 +21,7 @@ fun thresholdsFor(mode: GameMode, seasonKey: String? = null): List<Threshold> = 
 // Badge n (Bronze 4 = 1 … Emerald 1 = 24) needs 2,000·(n+1) (Bronze 2 = 8,000, Silver 1 =
 // 18,000 in game) until that reaches 24,000 at Gold 2; every badge from Gold 2 up needs
 // 24,000. Below Gold 2, Y identifies the badge; at "/ 24,000" the badge must be picked.
+// Bronze 4 itself takes 2,000, so a season starts unranked: badge 0 here, "X / 2,000".
 // Records store the season total: fansToEnter(n) + X.
 
 const val FIRST_FANS_SEASON = 12
@@ -37,13 +38,19 @@ fun seasonNumber(name: String?): Int? =
 /** Whether World Tour counts fans in this season. null/unknown = the live season = fans. */
 fun usesFans(seasonKey: String?): Boolean = seasonNumber(seasonKey)?.let { it >= FIRST_FANS_SEASON } ?: true
 
-/** Fans badge [n] (1-based) needs to progress. */
+/** Fans badge [n] (1-based; 0 = unranked) needs to progress. */
 fun fansRequired(n: Int): Int = minOf(FANS_STEP * (n + 1), FANS_CAP)
 
-/** Season-total fans at the moment you enter badge [n] (1-based). */
+/** Season-total fans at the moment you enter badge [n] (1-based; 0 = unranked). */
 fun fansToEnter(n: Int): Int =
-    if (n <= FANS_CAP_BADGE) uncappedFansToEnter(n)
-    else uncappedFansToEnter(FANS_CAP_BADGE) + FANS_CAP * (n - FANS_CAP_BADGE)
+    if (n <= FANS_CAP_BADGE) FANS_STEP / 2 * n * (n + 1)
+    else fansToEnter(FANS_CAP_BADGE) + FANS_CAP * (n - FANS_CAP_BADGE)
+
+/**
+ * Where the third fans table (Dec 2026) put badge [n]: it left out the 2,000 fans Bronze 4
+ * takes. Only used to move goals saved on it.
+ */
+fun zeroBasedFansToEnter(n: Int): Int = fansToEnter(n) - FANS_STEP
 
 /**
  * Where the second fans table (Oct–Dec 2026) put badge [n]: it kept adding 2,000 per badge
@@ -57,12 +64,12 @@ fun uncappedFansToEnter(n: Int): Int = FANS_STEP / 2 * (n - 1) * (n + 2)
  */
 fun legacyFansToEnter(n: Int): Int = FANS_STEP / 2 * n * (n - 1)
 
-/** The badges (1-based) whose requirement is [required]: one below the cap, 14 at it. */
+/** The badges (1-based; 0 = unranked) whose requirement is [required]: one below the cap, 14 at it. */
 fun fansBadgesFor(required: Int): List<Int> {
     if (required <= 0 || required % FANS_STEP != 0) return emptyList()
     if (required == FANS_CAP) return (FANS_CAP_BADGE..FANS_BADGES).toList()
     val n = required / FANS_STEP - 1
-    return if (n in 1 until FANS_CAP_BADGE) listOf(n) else emptyList()
+    return if (n in 0 until FANS_CAP_BADGE) listOf(n) else emptyList()
 }
 
 /**
@@ -147,6 +154,15 @@ fun fansGoalFromUncappedFansTable(goal: Int): Int? {
 }
 
 /**
+ * A World Tour goal saved on the third fans table (Bronze 4 at 0), moved to the same badge
+ * on the current one; null if [goal] isn't one of its badge thresholds (a custom goal).
+ */
+fun fansGoalFromZeroBasedFansTable(goal: Int): Int? {
+    val n = (1..FANS_BADGES).firstOrNull { zeroBasedFansToEnter(it) == goal } ?: return null
+    return worldTourFansThresholds[n - 1].points
+}
+
+/**
  * World Tour rank thresholds for Season 11 and earlier (win points), verbatim from
  * packages/web/src/data/worldTourRanks.json.
  */
@@ -182,30 +198,30 @@ val worldTourThresholds: List<Threshold> = listOf(
  * from packages/web/src/data/worldTourRanksBySeason.json ("Season 12").
  */
 val worldTourFansThresholds: List<Threshold> = listOf(
-    Threshold("Bronze 4", 0),
-    Threshold("Bronze 3", 4000),
-    Threshold("Bronze 2", 10000),
-    Threshold("Bronze 1", 18000),
-    Threshold("Silver 4", 28000),
-    Threshold("Silver 3", 40000),
-    Threshold("Silver 2", 54000),
-    Threshold("Silver 1", 70000),
-    Threshold("Gold 4", 88000),
-    Threshold("Gold 3", 108000),
-    Threshold("Gold 2", 130000),
-    Threshold("Gold 1", 154000),
-    Threshold("Platinum 4", 178000),
-    Threshold("Platinum 3", 202000),
-    Threshold("Platinum 2", 226000),
-    Threshold("Platinum 1", 250000),
-    Threshold("Diamond 4", 274000),
-    Threshold("Diamond 3", 298000),
-    Threshold("Diamond 2", 322000),
-    Threshold("Diamond 1", 346000),
-    Threshold("Emerald 4", 370000),
-    Threshold("Emerald 3", 394000),
-    Threshold("Emerald 2", 418000),
-    Threshold("Emerald 1", 442000),
+    Threshold("Bronze 4", 2000),
+    Threshold("Bronze 3", 6000),
+    Threshold("Bronze 2", 12000),
+    Threshold("Bronze 1", 20000),
+    Threshold("Silver 4", 30000),
+    Threshold("Silver 3", 42000),
+    Threshold("Silver 2", 56000),
+    Threshold("Silver 1", 72000),
+    Threshold("Gold 4", 90000),
+    Threshold("Gold 3", 110000),
+    Threshold("Gold 2", 132000),
+    Threshold("Gold 1", 156000),
+    Threshold("Platinum 4", 180000),
+    Threshold("Platinum 3", 204000),
+    Threshold("Platinum 2", 228000),
+    Threshold("Platinum 1", 252000),
+    Threshold("Diamond 4", 276000),
+    Threshold("Diamond 3", 300000),
+    Threshold("Diamond 2", 324000),
+    Threshold("Diamond 1", 348000),
+    Threshold("Emerald 4", 372000),
+    Threshold("Emerald 3", 396000),
+    Threshold("Emerald 2", 420000),
+    Threshold("Emerald 1", 444000),
 )
 
 /**

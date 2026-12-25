@@ -545,7 +545,7 @@ import StatsPanel from "@/components/StatsPanel.vue";
 import SeasonControls from "@/components/SeasonControls.vue";
 import ImportModal from "@/components/modals/ImportModal.vue";
 import PointsModal from "@/components/modals/PointsModal.vue";
-import { legacyFansToEnter, uncappedFansToEnter } from "@/utils/fans";
+import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from "@/utils/fans";
 
 // eslint-disable-next-line no-undef
 const emit = defineEmits(["win-points", "read-only", "season-goals"]);
@@ -1051,16 +1051,17 @@ watch(
     // scale moves to the same badge. "" = World Tour win points (e.g.
     // "Emerald 1" = 2,400 WP); "fans" = the first fans table, which had every
     // badge one requirement too low; "fans2" = the second, which kept growing
-    // past Gold 2 instead of capping at 24,000. Done once, keyed on the saved
+    // past Gold 2 instead of capping at 24,000; "fans3" = the third, which
+    // left out the 2,000 fans Bronze 4 takes. Done once, keyed on the saved
     // scale, since a number alone is ambiguous (2,000 is Emerald 3 in points
     // but Bronze 3 on the first fans table).
-    if (seasonGoals.value.fans && !isViewingPastSeason.value && goalScale.value !== "fans3") {
+    if (seasonGoals.value.fans && !isViewingPastSeason.value && goalScale.value !== "fans4") {
       const from = goalScale.value;
-      goalScale.value = "fans3";
+      goalScale.value = "fans4";
       const goal = Number(goalWinPoints.value);
       let old = null;
-      if (from === "fans" || from === "fans2") {
-        const enter = from === "fans" ? legacyFansToEnter : uncappedFansToEnter;
+      const enter = { fans: legacyFansToEnter, fans2: uncappedFansToEnter, fans3: zeroBasedFansToEnter }[from];
+      if (enter) {
         const n = activeGoalOptions.value.findIndex((_, i) => enter(i + 1) === goal);
         old = n >= 0 ? activeGoalOptions.value[n] : null;
       } else {

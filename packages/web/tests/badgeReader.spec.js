@@ -107,7 +107,7 @@ describe('learning and naming badges', () => {
     expect(mem.metals.Platinum.source).toBe('learned')
     // Now named without asking, with the tier from the digit.
     const res = resolveCapRead({ mem, badge: plat(), value: 6450 })
-    expect(res).toMatchObject({ total: 184450, label: 'Platinum 4', source: 'template' })
+    expect(res).toMatchObject({ total: 186450, label: 'Platinum 4', source: 'template' })
   })
 
   it('throws a candidate away when answers disagree', () => {
@@ -141,7 +141,7 @@ describe('learning and naming badges', () => {
   it('reuses an answer for the rest of the run', () => {
     const answers = [{ desc: plat().desc, label: 'Platinum 4', inRank: 6000 }]
     const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450, answers })
-    expect(res).toMatchObject({ total: 184450, label: 'Platinum 4', source: 'answer' })
+    expect(res).toMatchObject({ total: 186450, label: 'Platinum 4', source: 'answer' })
     // Tier unreadable and the fans wrapped round: it's a promotion, so ask.
     const wrapped = resolveCapRead({ mem: emptyMemory(), badge: { ...plat(), tier: null }, value: 100, answers })
     expect(wrapped.total).toBe(null)
@@ -164,13 +164,13 @@ describe('learning and naming badges', () => {
 
 describe('post-match "/ 24,000" reads, placed from the saved total', () => {
   it('stays in the saved badge while the fans go up', () => {
-    expect(resolvePostCapRead(7000, 184450)).toMatchObject({ total: 185000, label: 'Platinum 4' })
+    expect(resolvePostCapRead(7000, 186450)).toMatchObject({ total: 187000, label: 'Platinum 4' })
   })
   it('moves up a badge when the fans wrap round', () => {
-    expect(resolvePostCapRead(1000, 184450)).toMatchObject({ total: 203000, label: 'Platinum 3' })
+    expect(resolvePostCapRead(1000, 186450)).toMatchObject({ total: 205000, label: 'Platinum 3' })
   })
   it('goes from Gold 3 into Gold 2', () => {
-    expect(resolvePostCapRead(500, 120000)).toMatchObject({ total: 130500, label: 'Gold 2' })
+    expect(resolvePostCapRead(500, 122000)).toMatchObject({ total: 132500, label: 'Gold 2' })
   })
   it("won't guess from far below, or without a saved total", () => {
     expect(resolvePostCapRead(500, 50000).total).toBe(null)

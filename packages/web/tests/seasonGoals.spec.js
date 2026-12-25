@@ -20,11 +20,11 @@ describe('resolveSeasonGoals', () => {
     const r = resolveSeasonGoals({ ...base, seasonKey: 'Season 12' })
     const byBadge = Object.fromEntries(r.thresholds.map((t) => [t.badge, t.points]))
     expect(r.thresholds).toHaveLength(24)
-    expect(byBadge['Bronze 4']).toBe(0)
-    expect(byBadge['Bronze 3']).toBe(4000)
-    expect(byBadge['Silver 4']).toBe(28000)
-    expect(byBadge['Platinum 4']).toBe(178000)
-    expect(byBadge['Emerald 1']).toBe(442000)
+    expect(byBadge['Bronze 4']).toBe(2000)
+    expect(byBadge['Bronze 3']).toBe(6000)
+    expect(byBadge['Silver 4']).toBe(30000)
+    expect(byBadge['Platinum 4']).toBe(180000)
+    expect(byBadge['Emerald 1']).toBe(444000)
     expect(r.fans).toBe(true)
     expect(r.unit).toBe('fans')
     expect(r.yAxisLabel).toBe('Total Fans')
@@ -85,8 +85,8 @@ describe('worldTourRanksBySeason.json', () => {
       expect(row.points).toBe(fansToEnter(i + 1))
       if (i + 1 < t.length) expect(t[i + 1].points - row.points).toBe(fansRequired(i + 1))
     })
-    // Completing Emerald 1 is 466,000 fans in total.
-    expect(t[t.length - 1].points + fansRequired(FANS_BADGES)).toBe(466000)
+    // Completing Emerald 1 is 468,000 fans in total.
+    expect(t[t.length - 1].points + fansRequired(FANS_BADGES)).toBe(468000)
   })
 
   it('names badges as utils/fans does', () => {
