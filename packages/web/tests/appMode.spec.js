@@ -115,14 +115,14 @@ describe("dailyPlan", () => {
 describe("AppHome", () => {
   const thresholds = [{ badge: "Silver 1", points: 70000 }, { badge: "Platinum 2", points: 226000 }, { badge: "Platinum 1", points: 250000 }];
   const plan = { total: 76050, startOfToday: 73450, gained: 2600, perDay: 3839, toGo: 1239, reached: false, projected: 247163 };
-  const rankInfo = { badge: "Silver 1", currentFloor: 70000, nextTarget: 88000, nextBadge: "Gold 4" };
+  const rankInfo = { badge: "Silver 1", currentFloor: 72000, nextTarget: 90000, nextBadge: "Gold 4" };
   const render = (props) =>
     renderToString(createSSRApp(AppHome, { plan, thresholds, goalIndex: 2, rankInfo, unit: "fans", fans: true, ...props }));
   it("leads with the required fans per day", async () => {
     const html = await render();
     expect(html).toMatch(/<h1[^>]*>3,839 <small[^>]*>a day/);
     expect(html).toContain("1,239 to go");
-    expect(html).toContain("6,050 / 18,000");
+    expect(html).toContain("4,050 / 18,000");
     expect(html).toContain("On pace for Platinum 2, 2,837 short");
   });
   it("asks for a goal when there is none", async () => {
@@ -142,6 +142,7 @@ describe("AppAddSheet", () => {
     const fans = await render({ fans: true });
     expect(fans).toContain("Silver 1");
     expect(fans).toContain("18,000");
+    expect(await render({ fans: true, total: 500 })).toContain("Unranked");
     expect(await render({ unit: "RS" })).not.toContain("Silver 1");
   });
 });

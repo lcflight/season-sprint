@@ -33,7 +33,8 @@ final class DashboardStore {
     private let defaults = UserDefaults.standard
     private var goalKey: String { "goal.\(mode.prefsSuffix)" }
     /// Scale of the saved World Tour goal: unset = old win points, "fans" = the first fans
-    /// table, "fans2" = the second (no 24,000 cap past Gold 2), "fans3" = the current one.
+    /// table, "fans2" = the second (no 24,000 cap past Gold 2), "fans3" = the third
+    /// (Bronze 4 at 0), "fans4" = the current one.
     private var goalScaleKey: String { "\(goalKey).scale" }
 
     private let sse = SSEClient()
@@ -43,6 +44,7 @@ final class DashboardStore {
         switch scale {
         case "fans": return fansGoal(fromFirstFansTable: goal)
         case "fans2": return fansGoal(fromUncappedFansTable: goal)
+        case "fans3": return fansGoal(fromZeroBasedFansTable: goal)
         default: return fansGoal(fromLegacy: goal)
         }
     }
@@ -54,12 +56,12 @@ final class DashboardStore {
         }
         // A goal saved on an older scale moves to the same badge on the fans table, once.
         let scale = defaults.string(forKey: goalScaleKey)
-        if mode == .worldTour, scale != "fans3" {
+        if mode == .worldTour, scale != "fans4" {
             if let old = goalOverride, let moved = movedGoal(old, fromScale: scale) {
                 goalOverride = moved
                 defaults.set(moved, forKey: goalKey)
             }
-            defaults.set("fans3", forKey: goalScaleKey)
+            defaults.set("fans4", forKey: goalScaleKey)
         }
 
         sse.onEvent = { [weak self] event in

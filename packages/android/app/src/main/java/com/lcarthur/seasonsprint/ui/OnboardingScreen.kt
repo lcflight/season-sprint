@@ -92,7 +92,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, modifier: Modifier = Modifi
                 FansBadgeField(required = worldTourRequired, badge = worldTourBadge, onBadgeChange = { worldTourBadge = it })
                 if (worldTourInvalid) {
                     Text(
-                        "Enter both numbers. The second must be 4,000, 6,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.",
+                        "Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

@@ -18,8 +18,8 @@ export function useGraphSettings(storageKey) {
   // Scale the saved goal is on: '' = old World Tour win points (or never
   // checked), 'fans' = the first Season 12 fans table (every badge one
   // requirement too low), 'fans2' = the second (no 24,000 cap past Gold 2),
-  // 'fans3' = the current fans table. Lets LineGraph
-  // migrate an old goal once, without guessing from the number.
+  // 'fans3' = the third (Bronze 4 at 0 instead of 2,000), 'fans4' = the
+  // current fans table. Lets LineGraph migrate an old goal once, without guessing from the number.
   const goalScale = ref('')
 
   const autoSetSeasonFromImport = ref(true)
@@ -69,7 +69,7 @@ export function useGraphSettings(storageKey) {
       seasonEnd.value = parsed.seasonEnd
     if (typeof parsed.goalWinPoints === 'number' && isFinite(parsed.goalWinPoints))
       goalWinPoints.value = parsed.goalWinPoints
-    if (['fans', 'fans2', 'fans3'].includes(parsed.goalScale)) goalScale.value = parsed.goalScale
+    if (['fans', 'fans2', 'fans3', 'fans4'].includes(parsed.goalScale)) goalScale.value = parsed.goalScale
     if (typeof parsed.autoSetSeasonFromImport === 'boolean')
       autoSetSeasonFromImport.value = parsed.autoSetSeasonFromImport
     if (typeof parsed.simplifyImport === 'boolean')

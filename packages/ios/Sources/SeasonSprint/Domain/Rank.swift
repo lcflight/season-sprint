@@ -22,6 +22,7 @@ func thresholds(for mode: GameMode, seasonKey: String? = nil) -> [Threshold] {
 // Badge n (Bronze 4 = 1 … Emerald 1 = 24) needs 2,000·(n+1) (Bronze 2 = 8,000, Silver 1 =
 // 18,000 in game) until that reaches 24,000 at Gold 2; every badge from Gold 2 up needs
 // 24,000. Below Gold 2, Y identifies the badge; at "/ 24,000" the badge must be picked.
+// Bronze 4 itself takes 2,000, so a season starts unranked: badge 0 here, "X / 2,000".
 // Records store the season total: fansToEnter(n) + X.
 
 let firstFansSeason = 12
@@ -43,14 +44,18 @@ func usesFans(seasonKey: String?) -> Bool {
     return n >= firstFansSeason
 }
 
-/// Fans badge n (1-based) needs to progress.
+/// Fans badge n (1-based; 0 = unranked) needs to progress.
 func fansRequired(_ n: Int) -> Int { min(fansStep * (n + 1), fansCap) }
 
-/// Season-total fans at the moment you enter badge n (1-based).
+/// Season-total fans at the moment you enter badge n (1-based; 0 = unranked).
 func fansToEnter(_ n: Int) -> Int {
-    if n <= fansCapBadge { return uncappedFansToEnter(n) }
-    return uncappedFansToEnter(fansCapBadge) + fansCap * (n - fansCapBadge)
+    if n <= fansCapBadge { return fansStep / 2 * n * (n + 1) }
+    return fansToEnter(fansCapBadge) + fansCap * (n - fansCapBadge)
 }
+
+/// Where the third fans table (Dec 2026) put badge n: it left out the 2,000 fans Bronze 4
+/// takes. Only used to move goals saved on it.
+func zeroBasedFansToEnter(_ n: Int) -> Int { fansToEnter(n) - fansStep }
 
 /// Where the second fans table (Oct–Dec 2026) put badge n: it kept adding 2,000 per badge
 /// past Gold 2. Only used to move goals saved on it.
@@ -60,12 +65,12 @@ func uncappedFansToEnter(_ n: Int) -> Int { fansStep / 2 * (n - 1) * (n + 2) }
 /// requirement too low. Only used to move goals saved on it.
 func legacyFansToEnter(_ n: Int) -> Int { fansStep / 2 * n * (n - 1) }
 
-/// The badges (1-based) whose requirement is `required`: one below the cap, 14 at it.
+/// The badges (1-based; 0 = unranked) whose requirement is `required`: one below the cap, 14 at it.
 func fansBadges(forRequired required: Int) -> [Int] {
     guard required > 0, required % fansStep == 0 else { return [] }
     if required == fansCap { return Array(fansCapBadge...fansBadges) }
     let n = required / fansStep - 1
-    return n >= 1 && n < fansCapBadge ? [n] : []
+    return n >= 0 && n < fansCapBadge ? [n] : []
 }
 
 /// Season-total fans from the in-game "X / Y" readout, or nil if it isn't a real badge.
@@ -160,6 +165,13 @@ func fansGoal(fromUncappedFansTable goal: Int) -> Int? {
     return worldTourFansThresholds[i - 1].points
 }
 
+/// A World Tour goal saved on the third fans table (Bronze 4 at 0), moved to the same badge
+/// on the current one; nil if `goal` isn't one of its badge thresholds (a custom goal).
+func fansGoal(fromZeroBasedFansTable goal: Int) -> Int? {
+    guard let i = (1...fansBadges).first(where: { zeroBasedFansToEnter($0) == goal }) else { return nil }
+    return worldTourFansThresholds[i - 1].points
+}
+
 /// World Tour rank thresholds for Season 11 and earlier (win points), verbatim from
 /// packages/web/src/data/worldTourRanks.json.
 let worldTourThresholds: [Threshold] = [
@@ -192,30 +204,30 @@ let worldTourThresholds: [Threshold] = [
 /// World Tour fans thresholds for Season 12 onward (season total to enter each badge),
 /// verbatim from packages/web/src/data/worldTourRanksBySeason.json ("Season 12").
 let worldTourFansThresholds: [Threshold] = [
-    Threshold(badge: "Bronze 4", points: 0),
-    Threshold(badge: "Bronze 3", points: 4000),
-    Threshold(badge: "Bronze 2", points: 10000),
-    Threshold(badge: "Bronze 1", points: 18000),
-    Threshold(badge: "Silver 4", points: 28000),
-    Threshold(badge: "Silver 3", points: 40000),
-    Threshold(badge: "Silver 2", points: 54000),
-    Threshold(badge: "Silver 1", points: 70000),
-    Threshold(badge: "Gold 4", points: 88000),
-    Threshold(badge: "Gold 3", points: 108000),
-    Threshold(badge: "Gold 2", points: 130000),
-    Threshold(badge: "Gold 1", points: 154000),
-    Threshold(badge: "Platinum 4", points: 178000),
-    Threshold(badge: "Platinum 3", points: 202000),
-    Threshold(badge: "Platinum 2", points: 226000),
-    Threshold(badge: "Platinum 1", points: 250000),
-    Threshold(badge: "Diamond 4", points: 274000),
-    Threshold(badge: "Diamond 3", points: 298000),
-    Threshold(badge: "Diamond 2", points: 322000),
-    Threshold(badge: "Diamond 1", points: 346000),
-    Threshold(badge: "Emerald 4", points: 370000),
-    Threshold(badge: "Emerald 3", points: 394000),
-    Threshold(badge: "Emerald 2", points: 418000),
-    Threshold(badge: "Emerald 1", points: 442000),
+    Threshold(badge: "Bronze 4", points: 2000),
+    Threshold(badge: "Bronze 3", points: 6000),
+    Threshold(badge: "Bronze 2", points: 12000),
+    Threshold(badge: "Bronze 1", points: 20000),
+    Threshold(badge: "Silver 4", points: 30000),
+    Threshold(badge: "Silver 3", points: 42000),
+    Threshold(badge: "Silver 2", points: 56000),
+    Threshold(badge: "Silver 1", points: 72000),
+    Threshold(badge: "Gold 4", points: 90000),
+    Threshold(badge: "Gold 3", points: 110000),
+    Threshold(badge: "Gold 2", points: 132000),
+    Threshold(badge: "Gold 1", points: 156000),
+    Threshold(badge: "Platinum 4", points: 180000),
+    Threshold(badge: "Platinum 3", points: 204000),
+    Threshold(badge: "Platinum 2", points: 228000),
+    Threshold(badge: "Platinum 1", points: 252000),
+    Threshold(badge: "Diamond 4", points: 276000),
+    Threshold(badge: "Diamond 3", points: 300000),
+    Threshold(badge: "Diamond 2", points: 324000),
+    Threshold(badge: "Diamond 1", points: 348000),
+    Threshold(badge: "Emerald 4", points: 372000),
+    Threshold(badge: "Emerald 3", points: 396000),
+    Threshold(badge: "Emerald 2", points: 420000),
+    Threshold(badge: "Emerald 1", points: 444000),
 ]
 
 /// Ranked RS thresholds, verbatim from packages/web/src/views/Ranked.vue (RANKED_THRESHOLDS).

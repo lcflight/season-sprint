@@ -7,7 +7,7 @@
       </label>
 
       <div v-if="fans" class="as-badge">
-        <button type="button" aria-label="Lower badge" :disabled="badge <= 1" @click="badge--">‹</button>
+        <button type="button" aria-label="Lower badge" :disabled="badge <= 0" @click="badge--">‹</button>
         <strong :style="{ color: getRankSolidColor(badgeName) }">{{ badgeName }}</strong>
         <button type="button" aria-label="Higher badge" :disabled="badge >= FANS_BADGES" @click="badge++">›</button>
       </div>
@@ -38,7 +38,7 @@
 // Number pad for logging a score. On fans seasons the current badge is already
 // known, so only the first number of the game's "X / Y" has to be typed.
 import { computed, onMounted, ref } from "vue";
-import { FANS_BADGES, FANS_BADGE_NAMES, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from "@/utils/fans";
+import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from "@/utils/fans";
 import { getRankSolidColor } from "@/utils/rankColors";
 
 // eslint-disable-next-line no-undef
@@ -60,7 +60,7 @@ const badge = ref(saved.badge);
 const entry = ref("");
 const dialog = ref(null);
 
-const badgeName = computed(() => FANS_BADGE_NAMES[badge.value - 1]);
+const badgeName = computed(() => fansBadgeName(badge.value));
 const needed = computed(() => fansRequired(badge.value));
 const hint = computed(() => (props.fans ? fmt(badge.value === saved.badge ? saved.inRank : 0) : fmt(props.total)));
 

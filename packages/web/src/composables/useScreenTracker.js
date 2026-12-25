@@ -299,7 +299,7 @@ function worldTourBadge(r, width, height) {
   if (!r.needsBadge && r.total !== null) {
     // Below 24,000 the readout names the badge: learn its metal.
     const n = fansReadoutFromTotal(r.total).badge
-    if (n >= FANS_CAP_BADGE) return
+    if (n < 1 || n >= FANS_CAP_BADGE) return // unranked has no metal
     if (!learnNow('world-tour')) return
     const metal = METALS[Math.floor((n - 1) / 4)]
     const match = identify(memory, badge.desc) // before learning: an honest test of the matcher
