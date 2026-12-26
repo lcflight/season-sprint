@@ -13,6 +13,7 @@
           @win-points="onWinPoints"
           @read-only="onReadOnly"
           @season-goals="onSeasonGoals"
+          @season-total="(v) => (seasonTotal = v)"
         />
       </template>
       <template #aside>
@@ -30,6 +31,7 @@
         <template v-else-if="!readOnly">
           <SetPointsCard
             :fans="fans"
+            :total="seasonTotal"
             :title="fans ? 'Set fans' : 'Set points'"
             @add-at-date="addCustom"
             @add-today="addToday"
@@ -79,6 +81,7 @@ export default {
   data() {
     return {
       readOnly: false,
+      seasonTotal: 0, // this season's only, unlike winPoints
       // Season 12+ counts fans (see utils/fans.js); set from the viewed season.
       fans: true,
     };

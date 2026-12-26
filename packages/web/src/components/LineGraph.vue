@@ -560,7 +560,7 @@ import PointsModal from "@/components/modals/PointsModal.vue";
 import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from "@/utils/fans";
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(["win-points", "read-only", "season-goals"]);
+const emit = defineEmits(["win-points", "read-only", "season-goals", "season-total"]);
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -911,6 +911,8 @@ const plan = computed(() =>
     ranked: props.mode === "ranked",
   })
 );
+watch(() => plan.value.total, (v) => emit("season-total", v), { immediate: true });
+
 // ── Goal reached: the badge slam covers the graph until the user returns to it ──
 const selectedGoal = computed(() => activeGoalOptions.value[selectedGoalIndex.value] || null);
 const seasonLabel = computed(() => {
