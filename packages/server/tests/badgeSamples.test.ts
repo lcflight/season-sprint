@@ -8,6 +8,16 @@ import path from "path";
 const DEV_AUTH_TOKEN = "test-dev-token";
 const DEV_USER_ID = "test-user-id";
 
+/** A sample as the admin list returns it; image and userId must stay out of it. */
+interface Sample {
+  id: string;
+  mode: string;
+  user: string;
+  image?: unknown;
+  userId?: unknown;
+}
+type Metrics = ReturnType<typeof badgeMetrics> & { mode: string };
+
 async function createTestD1(): Promise<D1Database> {
   const mf = new Miniflare({
     modules: true,
@@ -123,11 +133,11 @@ describe("badge samples", () => {
       method: "POST",
       body: JSON.stringify(sample({ mode: "ranked", required: 2499, inRank: 189, userLabel: "Gold 2", decidedLabel: "Gold 2" })),
     });
-    const all = (await (await call(d1, "/admin/badge-samples", {}, true)).json());
+    const all = await (await call(d1, "/admin/badge-samples", {}, true)).json<Sample[]>();
     expect(all.map((r) => r.mode).sort()).toEqual(["ranked", "world-tour"]);
-    const ranked = (await (await call(d1, "/admin/badge-samples?mode=ranked", {}, true)).json());
+    const ranked = await (await call(d1, "/admin/badge-samples?mode=ranked", {}, true)).json<Sample[]>();
     expect(ranked.map((r) => r.mode)).toEqual(["ranked"]);
-    const m = (await (await call(d1, "/admin/badge-metrics?mode=ranked", {}, true)).json());
+    const m = await (await call(d1, "/admin/badge-metrics?mode=ranked", {}, true)).json<Metrics>();
     expect(m.mode).toBe("ranked");
     expect(m.totals.samples).toBe(1);
     const bad = await call(d1, "/me/badge-samples", { method: "POST", body: JSON.stringify(sample({ mode: "cashout" })) });
@@ -142,12 +152,12 @@ describe("badge samples", () => {
   it("lists, serves, reviews and measures samples for an admin", async () => {
     await call(d1, "/me/records", { method: "POST", body: JSON.stringify({ date: "2026-12-01", winPoints: 1 }) });
     await call(d1, "/me/badge-samples", { method: "POST", body: JSON.stringify(sample()) });
-    const list = (await (await call(d1, "/admin/badge-samples", {}, true)).json());
+    const list = await (await call(d1, "/admin/badge-samples", {}, true)).json<Sample[]>();
     expect(list).toHaveLength(1);
     expect(list[0].image).toBeUndefined();
     expect(list[0].userId).toBeUndefined();
     expect(typeof list[0].user).toBe("string");
-    const id = list[0].id as string;
+    const id = list[0].id;
 
     const img = await call(d1, `/admin/badge-samples/${id}/image`, {}, true);
     expect(img.headers.get("Content-Type")).toBe("image/png");
@@ -158,10 +168,10 @@ describe("badge samples", () => {
       body: JSON.stringify({ reviewLabel: "Platinum 4" }),
     }, true);
     expect(rev.status).toBe(200);
-    const unreviewed = (await (await call(d1, "/admin/badge-samples?reviewed=no", {}, true)).json());
+    const unreviewed = await (await call(d1, "/admin/badge-samples?reviewed=no", {}, true)).json<Sample[]>();
     expect(unreviewed).toHaveLength(0);
 
-    const m = (await (await call(d1, "/admin/badge-metrics", {}, true)).json());
+    const m = await (await call(d1, "/admin/badge-metrics", {}, true)).json<Metrics>();
     expect(m.totals.samples).toBe(1);
     expect(m.userAnswers).toEqual({ hit: 1, total: 1, rate: 1 });
     expect(m.matcher.accuracy).toEqual({ hit: 0, total: 1, rate: 0 }); // predicted Diamond, really Platinum

@@ -7,11 +7,11 @@ name: Refresh landing downloads
 # The `release` trigger below is mostly aspirational: GitHub does not dispatch
 # `release` (or `push`) events for actions taken with a workflow's own
 # GITHUB_TOKEN, and every release here is created that way (softprops/action-gh-release
-# in build-android.yml / build-linux.yml / build-windows-installer.yml). So this
-# also listens for those three build-and-release workflows completing — that's
+# in build-linux.yml / build-windows-installer.yml). So this
+# also listens for those two build-and-release workflows completing — that's
 # what actually fires after every real release. The job only acts on a
 # successful run of a `v*` tag build (those workflows also run on PRs/pushes
-# unrelated to a release), so it may ping the hook up to 3 times per release;
+# unrelated to a release), so it may ping the hook up to 2 times per release;
 # that's harmless, just a few redundant rebuilds.
 #
 # Setup: in the Render dashboard for the landing static site, create a Deploy
@@ -24,7 +24,7 @@ on:
   release:
     types: [published, edited, released, deleted, unpublished]
   workflow_run:
-    workflows: ["Build Android APK", "Build Linux tarball", "Build Windows installer"]
+    workflows: ["Build Linux tarball", "Build Windows installer"]
     types: [completed]
   workflow_dispatch:
 

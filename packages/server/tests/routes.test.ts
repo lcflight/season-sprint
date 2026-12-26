@@ -8,6 +8,19 @@ import path from "path";
 const DEV_AUTH_TOKEN = "test-dev-token";
 const DEV_USER_ID = "test-user-id";
 
+interface ScoreRow {
+  id: string;
+  date: string;
+  winPoints: number;
+  mode: string;
+}
+interface NewKey {
+  id: string;
+  key: string;
+  name: string;
+  keyPrefix: string;
+  createdAt: string;
+}
 
 async function createTestD1(): Promise<D1Database> {
   const mf = new Miniflare({
@@ -85,7 +98,7 @@ describe("API Routes", () => {
 
       const res = await appFetch(d1, "/me/records");
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<ScoreRow[]>();
       expect(body).toHaveLength(1);
       expect(body[0].winPoints).toBe(100);
     });
@@ -130,7 +143,7 @@ describe("API Routes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<{ record: ScoreRow }>();
       expect(body.record.winPoints).toBe(150);
       expect(body.record.id).toBeDefined();
     });
@@ -149,7 +162,7 @@ describe("API Routes", () => {
       });
 
       const listRes = await appFetch(d1, "/me/records");
-      const records = await listRes.json();
+      const records = await listRes.json<ScoreRow[]>();
       expect(records).toHaveLength(1);
       expect(records[0].winPoints).toBe(200);
     });
@@ -172,7 +185,7 @@ describe("API Routes", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date: "2026-03-01", winPoints: 100 }),
       });
-      const body = await res.json();
+      const body = await res.json<{ record: ScoreRow }>();
       return body.record.id;
     }
 
@@ -186,7 +199,7 @@ describe("API Routes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<ScoreRow>();
       expect(body.winPoints).toBe(250);
     });
 
@@ -200,7 +213,7 @@ describe("API Routes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<ScoreRow>();
       expect(new Date(body.date).toISOString().slice(0, 10)).toBe("2026-04-15");
     });
 
@@ -219,7 +232,7 @@ describe("API Routes", () => {
       });
 
       expect(res.status).toBe(409);
-      const days = (await (await appFetch(d1, "/me/records")).json());
+      const days = await (await appFetch(d1, "/me/records")).json<ScoreRow[]>();
       expect(days.map((r) => r.winPoints)).toEqual([200, 100]);
     });
 
@@ -253,7 +266,7 @@ describe("API Routes", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date: "2026-03-01", winPoints: 100 }),
       });
-      const { record } = await createRes.json();
+      const { record } = await createRes.json<{ record: ScoreRow }>();
 
       const deleteRes = await appFetch(d1, `/me/records/${record.id}`, {
         method: "DELETE",
@@ -290,7 +303,7 @@ describe("API Routes", () => {
         method: "DELETE",
       });
       expect(deleteRes.status).toBe(200);
-      const body = await deleteRes.json();
+      const body = await deleteRes.json<{ deleted: number }>();
       expect(body.deleted).toBe(2);
 
       const listRes = await appFetch(d1, "/me/records");
@@ -303,7 +316,7 @@ describe("API Routes", () => {
         method: "DELETE",
       });
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<{ deleted: number }>();
       expect(body.deleted).toBe(0);
     });
   });
@@ -322,7 +335,7 @@ describe("API Routes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<{ records: ScoreRow[] }>();
       expect(body.records).toHaveLength(2);
 
       const listRes = await appFetch(d1, "/me/records");
@@ -351,7 +364,7 @@ describe("API Routes", () => {
       expect(res.status).toBe(200);
 
       const listRes = await appFetch(d1, "/me/records");
-      const all = await listRes.json();
+      const all = await listRes.json<ScoreRow[]>();
       expect(all).toHaveLength(2);
       const march1 = all.find(
         (r) => r.date.slice(0, 10) === "2026-03-01"
@@ -395,7 +408,7 @@ describe("API Routes", () => {
       const req = new Request("http://localhost/seasons");
       const res = await app.fetch(req, env);
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<{ seasons: { name: string }[] }>();
       expect(body.seasons).toHaveLength(1);
       expect(body.seasons[0].name).toBe("Season 10");
     });
@@ -441,7 +454,7 @@ describe("API Routes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body = await res.json<NewKey>();
       expect(body.key).toMatch(/^sk_[0-9a-f]{64}$/);
       expect(body.name).toBe("test-key");
       expect(body.keyPrefix).toBe(body.key.slice(0, 11));
@@ -472,7 +485,7 @@ describe("API Routes", () => {
 
       const res = await appFetch(d1, "/me/api-keys");
       expect(res.status).toBe(200);
-      const keys = await res.json();
+      const keys = await res.json<Record<string, string>[]>();
       expect(keys).toHaveLength(2);
       expect(keys[0].keyPrefix).toMatch(/^sk_[0-9a-f]{8}$/);
       // Should not expose the hash or full key
@@ -487,7 +500,7 @@ describe("API Routes", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: "tracker" }),
       });
-      const { key } = await createRes.json();
+      const { key } = await createRes.json<NewKey>();
 
       // Create a record using the API key
       const recordRes = await appFetch(d1, "/me/records", {
@@ -505,7 +518,7 @@ describe("API Routes", () => {
         headers: { Authorization: key },
       });
       expect(listRes.status).toBe(200);
-      const records = await listRes.json();
+      const records = await listRes.json<ScoreRow[]>();
       expect(records).toHaveLength(1);
       expect(records[0].winPoints).toBe(500);
     });
@@ -516,14 +529,14 @@ describe("API Routes", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: "temp-key" }),
       });
-      const { key, id } = await createRes.json();
+      const { key, id } = await createRes.json<NewKey>();
 
       // Revoke the key
       const revokeRes = await appFetch(d1, `/me/api-keys/${id}`, {
         method: "DELETE",
       });
       expect(revokeRes.status).toBe(200);
-      const revokeBody = await revokeRes.json();
+      const revokeBody = await revokeRes.json<{ revoked: boolean }>();
       expect(revokeBody.revoked).toBe(true);
 
       // Try to use revoked key
@@ -539,7 +552,7 @@ describe("API Routes", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: "to-revoke" }),
       });
-      const { id } = await createRes.json();
+      const { id } = await createRes.json<NewKey>();
 
       await appFetch(d1, `/me/api-keys/${id}`, { method: "DELETE" });
 
