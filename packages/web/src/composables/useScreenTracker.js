@@ -50,7 +50,8 @@ const MEMORY_KEY = 'season-sprint:screen-tracker:badges:v1'
 const CLIENT_VERSION = 'web'
 
 const MODE_LABELS = { 'world-tour': 'World Tour', ranked: 'Ranked' }
-const lastKey = (mode) => `season-sprint:screen-tracker:last:${mode}`
+// Reads wait for the saved scores to arrive, but not longer than this.
+const SAVED_WAIT_MS = 5000
 
 const state = reactive({
   status: 'idle', // idle | starting | running | error
@@ -100,6 +101,11 @@ const previewListeners = new Set()
 let snapshotWaiter = null
 let formatCheck = createFormatCheck()
 let anchorFetchedAt = 0
+// mode -> latest saved score. Fetched on every start, never kept between runs:
+// the user may have deleted or edited that point in the meantime.
+let savedScores = {}
+let savedKnown = false // the fetch has finished (or failed, or taken too long)
+let savedTimer = null
 const tracks = new Map() // "screen|mode" -> { reads, lastVal, restUntil }
 
 // Badges. memory persists (localStorage); the rest is per tracker run.
@@ -133,22 +139,8 @@ function log(text) {
   if (state.log.length > LOG_MAX) state.log.length = LOG_MAX
 }
 
-function readLast(mode) {
-  try {
-    const v = localStorage.getItem(lastKey(mode))
-    return v === null ? null : Number(v)
-  } catch {
-    return null
-  }
-}
-
-function writeLast(mode, value) {
-  try {
-    localStorage.setItem(lastKey(mode), String(value))
-  } catch {
-    // Only used to skip re-saving an unchanged value.
-  }
-}
+/** The latest score saved this season, or null: a read equal to it is not saved again. */
+const readLast = (mode) => savedScores[mode] ?? null
 
 function setRankedAnchor(value) {
   state.rankedAnchor = value
@@ -159,6 +151,7 @@ function setRankedAnchor(value) {
 async function refreshRankedAnchor() {
   const first = !anchorFetchedAt
   anchorFetchedAt = performance.now()
+  const run = sessionId
   try {
     const auth = await getAuthorizationHeader()
     if (!auth) return
@@ -167,9 +160,11 @@ async function refreshRankedAnchor() {
       getRecords(auth, 'world-tour').catch(() => null),
       loadSeasonJson().catch(() => null),
     ])
+    if (run !== sessionId) return // restarted since: this may be out of date
     const seasonStart = currentSeasonStart(seasonJson?.seasons, Date.now())
-    if (wtRecords) state.worldTourAnchor = rankedAnchorFrom(wtRecords, seasonStart)
+    if (wtRecords) savedScores['world-tour'] = state.worldTourAnchor = rankedAnchorFrom(wtRecords, seasonStart)
     const latest = rankedAnchorFrom(records, seasonStart)
+    savedScores.ranked = latest
     if (first || latest !== state.rankedAnchor) {
       setRankedAnchor(latest)
       log(latest === null
@@ -178,6 +173,8 @@ async function refreshRankedAnchor() {
     }
   } catch (e) {
     log(`Couldn't fetch your saved ranked score: ${e?.message || e}`)
+  } finally {
+    if (run === sessionId) savedKnown = true
   }
 }
 
@@ -186,7 +183,7 @@ async function save(mode, value, label) {
     const auth = await getAuthorizationHeader()
     if (!auth) throw new Error('signed out')
     await upsertRecord(formatDate(new Date()), value, auth, mode)
-    writeLast(mode, value)
+    savedScores[mode] = value
     if (mode === 'ranked') setRankedAnchor(value)
     else state.worldTourAnchor = value
     state.lastSaved = { mode, value, at: Date.now() }
@@ -242,6 +239,8 @@ function onReading({ reading: r, ms, width, height, at }) {
     return
   }
   lastVerdictKey = ''
+
+  if (!savedKnown) return // can't tell yet whether this score is already saved
 
   let tr = tracks.get(key)
   if (!tr) tracks.set(key, (tr = { reads: 0, lastVal: null, restUntil: 0 }))
@@ -514,6 +513,10 @@ function cleanup() {
   snapshotWaiter?.reject(new Error('stopped'))
   snapshotWaiter = null
   anchorFetchedAt = 0
+  clearTimeout(savedTimer)
+  savedScores = {}
+  savedKnown = false
+  sessionId = '' // a fetch still under way belongs to no run now
   closePrompt()
   answers = []
   skipped = []
@@ -639,6 +642,7 @@ export async function start(options = {}) {
   sessionId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
   memory = loadMemory(readStorage(MEMORY_KEY))
   refreshRankedAnchor()
+  savedTimer = setTimeout(() => (savedKnown = true), SAVED_WAIT_MS)
   try {
     state.hdr = window.matchMedia('(dynamic-range: high)').matches
   } catch {
