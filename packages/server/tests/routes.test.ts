@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { Miniflare } from "miniflare";
+import { createTestD1 } from "./helpers/d1";
 import { app } from "../src/index";
 import { DbService } from "../src/services/db";
-import fs from "fs";
-import path from "path";
 
 const DEV_AUTH_TOKEN = "test-dev-token";
 const DEV_USER_ID = "test-user-id";
@@ -20,29 +18,6 @@ interface NewKey {
   name: string;
   keyPrefix: string;
   createdAt: string;
-}
-
-async function createTestD1(): Promise<D1Database> {
-  const mf = new Miniflare({
-    modules: true,
-    script: "export default { fetch() { return new Response('ok'); } }",
-    d1Databases: { DB: "test-db" },
-  });
-  const d1 = await mf.getD1Database("DB");
-
-  const migrationsDir = path.resolve(__dirname, "../migrations");
-  const files = fs.readdirSync(migrationsDir).sort();
-  for (const file of files) {
-    const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
-    const stripped = sql.replace(/--.*$/gm, "");
-    const statements = stripped
-      .split(";")
-      .map((s) => s.replace(/\s+/g, " ").trim())
-      .filter((s) => s.length > 0);
-    await d1.batch(statements.map((s) => d1.prepare(s)));
-  }
-
-  return d1;
 }
 
 function makeEnv(d1: D1Database) {

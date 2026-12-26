@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { Miniflare } from "miniflare";
+import { createTestD1 } from "./helpers/d1";
 import { app } from "../src/index";
 import { badgeMetrics, type BadgeSampleRow } from "../src/utils/badgeMetrics";
-import fs from "fs";
-import path from "path";
 
 const DEV_AUTH_TOKEN = "test-dev-token";
 const DEV_USER_ID = "test-user-id";
@@ -17,25 +15,6 @@ interface Sample {
   userId?: unknown;
 }
 type Metrics = ReturnType<typeof badgeMetrics> & { mode: string };
-
-async function createTestD1(): Promise<D1Database> {
-  const mf = new Miniflare({
-    modules: true,
-    script: "export default { fetch() { return new Response('ok'); } }",
-    d1Databases: { DB: "test-db" },
-  });
-  const d1 = await mf.getD1Database("DB");
-  const migrationsDir = path.resolve(__dirname, "../migrations");
-  for (const file of fs.readdirSync(migrationsDir).sort()) {
-    const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8").replace(/--.*$/gm, "");
-    const statements = sql
-      .split(";")
-      .map((s) => s.replace(/\s+/g, " ").trim())
-      .filter((s) => s.length > 0);
-    await d1.batch(statements.map((s) => d1.prepare(s)));
-  }
-  return d1;
-}
 
 function call(d1: D1Database, p: string, init: RequestInit = {}, admin = false) {
   const headers = new Headers(init.headers);
