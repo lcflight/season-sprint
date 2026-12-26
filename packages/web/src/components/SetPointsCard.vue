@@ -10,36 +10,31 @@
     <div class="cp-row" v-if="useCustomDate">
       <input type="date" v-model="customDate" />
     </div>
-    <!-- Fans (Season 12+ World Tour): enter the "X / Y" the game shows. -->
-    <div class="cp-row" v-if="fans">
-      <input
-        type="number"
-        min="0"
-        step="1"
-        inputmode="numeric"
-        v-model.number="fansInRank"
-        placeholder="fans"
-        aria-label="Fans in this badge"
-      />
-      <span class="cp-slash">/</span>
-      <input
-        type="number"
-        min="2000"
-        step="2000"
-        inputmode="numeric"
-        v-model.number="fansRequiredInput"
-        placeholder="needed"
-        aria-label="Fans this badge needs"
-      />
-    </div>
-    <!-- Gold 2 onward every badge needs 24,000, so Y alone doesn't say which. -->
-    <div class="cp-row" v-if="fans && badgeChoices.length > 1">
-      <select v-model="fansBadge" aria-label="Your current badge">
-        <option value="">Which badge are you on?</option>
-        <option v-for="n in badgeChoices" :key="n" :value="n">{{ FANS_BADGE_NAMES[n - 1] }}</option>
-      </select>
-    </div>
-    <div class="cp-row" v-else-if="!fans">
+    <!-- Fans (Season 12+ World Tour): the badge first, then the first number of
+         the game's "X / Y". The badge says what Y is. -->
+    <template v-if="fans">
+      <div class="cp-row cp-badge">
+        <button type="button" aria-label="Lower badge" :disabled="badge <= 0" @click="picked = badge - 1">‹</button>
+        <select v-model="badge" aria-label="Your current badge" :style="{ color: getRankSolidColor(fansBadgeName(badge)) }">
+          <option v-for="n in FANS_BADGES + 1" :key="n" :value="n - 1">{{ fansBadgeName(n - 1) }}</option>
+        </select>
+        <button type="button" aria-label="Higher badge" :disabled="badge >= FANS_BADGES" @click="picked = badge + 1">›</button>
+      </div>
+      <div class="cp-row">
+        <input
+          type="number"
+          min="0"
+          :max="needed"
+          step="1"
+          inputmode="numeric"
+          v-model.number="fansInRank"
+          :placeholder="String(badge === saved.badge ? saved.inRank : 0)"
+          aria-label="Fans in this badge"
+        />
+        <span class="cp-slash">/ {{ needed.toLocaleString() }}</span>
+      </div>
+    </template>
+    <div class="cp-row" v-else>
       <input
         type="number"
         step="any"
@@ -47,17 +42,7 @@
         placeholder="points"
       />
     </div>
-    <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInvalid }">
-      <template v-if="fansInvalid">
-        The second number must be the badge's requirement (2,000, 4,000 … 24,000)
-        and the first can't be bigger. At Emerald 1, enter 444,000 / 444,000.
-      </template>
-      <template v-else-if="needsBadge">Pick your badge: from Gold 2 to Emerald 2, every badge needs 24,000.</template>
-      <template v-else-if="fansTotal !== null">
-        = {{ fansTotal.toLocaleString() }} fans this season
-      </template>
-      <template v-else>Enter both numbers from the World Tour panel, e.g. 1,250 / 6,000.</template>
-    </p>
+    <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInRank !== '' && value === null }" aria-live="polite">{{ hint }}</p>
     <div class="cp-row">
       <button
         class="btn-primary"
@@ -72,13 +57,15 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from "@/utils/fans";
+import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from "@/utils/fans";
+import { getRankSolidColor } from "@/utils/rankColors";
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   title: { type: String, default: "Set points" },
-  // Season 12+ World Tour: take the in-game "X / Y" and store the season total.
+  // Season 12+ World Tour: take the badge and fans in it, store the season total.
   fans: { type: Boolean, default: false },
+  total: { type: Number, default: 0 }, // saved season total (fans only)
 });
 
 // eslint-disable-next-line no-undef
@@ -88,29 +75,33 @@ const useCustomDate = ref(false);
 const customDate = ref(new Date().toISOString().slice(0, 10));
 const customY = ref(0);
 const fansInRank = ref("");
-const fansRequiredInput = ref("");
-const fansBadge = ref("");
 
-const fansEntered = computed(
-  () => fansInRank.value !== "" && fansRequiredInput.value !== ""
-);
-// Badges the entered Y can mean: several at the 24,000 cap.
-const badgeChoices = computed(() => fansBadgesFor(fansRequiredInput.value));
-const needsBadge = computed(
-  () => fansEntered.value && badgeChoices.value.length > 1 && fansBadge.value === ""
-);
+// Starts on the saved badge and follows it until the user picks another.
+const saved = computed(() => fansReadoutFromTotal(props.total));
+const picked = ref(null);
+const badge = computed({
+  get: () => picked.value ?? saved.value.badge,
+  set: (n) => (picked.value = n),
+});
+const needed = computed(() => fansRequired(badge.value));
 const fansTotal = computed(() =>
-  fansEntered.value && !needsBadge.value
-    ? fansTotalFromReadout(
-        fansInRank.value,
-        fansRequiredInput.value,
-        badgeChoices.value.length > 1 ? fansBadge.value : null
-      )
-    : null
+  fansInRank.value === "" ? null : fansTotalFromReadout(fansInRank.value, needed.value, badge.value)
 );
-const fansInvalid = computed(
-  () => fansEntered.value && !needsBadge.value && fansTotal.value === null
-);
+const hint = computed(() => {
+  const name = fansBadgeName(badge.value);
+  const need = needed.value.toLocaleString();
+  if (fansInRank.value === "") return "Pick your badge, then type the first number from the World Tour panel.";
+  if (fansTotal.value === null) {
+    if (badge.value === FANS_BADGES) return `${name} is the top badge: enter ${need}.`;
+    return fansInRank.value > needed.value
+      ? `${name} only needs ${need}. Ranked up? Pick your new badge.`
+      : "Enter a whole number, 0 or more.";
+  }
+  // Fans never go down, so a lower total nearly always means a new badge.
+  if (!useCustomDate.value && fansTotal.value < props.total)
+    return "That's below your saved total. Ranked up? Pick your new badge.";
+  return `= ${fansTotal.value.toLocaleString()} fans this season`;
+});
 
 // The season total to save, or null when the input isn't usable yet.
 const value = computed(() => {
@@ -126,6 +117,8 @@ function submit() {
   } else {
     emit("add-today", { y: value.value });
   }
+  fansInRank.value = "";
+  picked.value = null;
 }
 </script>
 
@@ -156,6 +149,23 @@ function submit() {
 .cp-row select {
   flex: 1 1 110px;
   min-width: 0;
+}
+.cp-badge {
+  flex-wrap: nowrap;
+}
+.cp-badge select {
+  font-weight: 800;
+  text-align: center;
+}
+.cp-badge option {
+  color: var(--text);
+}
+.cp-badge button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
 }
 .cp-slash {
   color: var(--muted);
