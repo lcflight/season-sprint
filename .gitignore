@@ -62,3 +62,6 @@ packages/local-win/__pycache__/
 packages/local-win/**/__pycache__/
 packages/local-win/dist/
 packages/tracker-templates/__pycache__/
+
+# Click-through tests: built site, throwaway database, results
+packages/web/.e2e/
