@@ -485,7 +485,7 @@
         :unit="activeUnit"
         :season-label="seasonLabel"
         :next-badge="activeGoalOptions[selectedGoalIndex + 1]?.badge"
-        @close="endCelebration"
+        @return="returnToGraph"
         @next-goal="onSelectGoal(selectedGoalIndex + 1)"
       />
     </div>
@@ -911,13 +911,13 @@ const plan = computed(() =>
     ranked: props.mode === "ranked",
   })
 );
-// ── Goal reached: play the badge slam over the graph, once per goal ──
+// ── Goal reached: the badge slam covers the graph until the user returns to it ──
 const selectedGoal = computed(() => activeGoalOptions.value[selectedGoalIndex.value] || null);
 const seasonLabel = computed(() => {
   const n = seasonOrdinal(seasons.value, currentSeasonKey.value);
   return n === null ? "" : `S${n}`;
 });
-const { celebrating, dismiss: endCelebration } = useGoalCelebration({
+const { celebrating, returnToGraph } = useGoalCelebration({
   storageKey: props.storageKey || props.mode,
   goalKey: computed(() =>
     isLoaded.value && currentSeasonKey.value && !isViewingPastSeason.value && !showPlaceholder.value && selectedGoal.value
@@ -1010,6 +1010,8 @@ function applySelectedGoal() {
 function onSelectGoal(idx) {
   selectedGoalIndex.value = Number(idx);
   applySelectedGoal();
+  // Picking a goal that's already passed isn't reaching it.
+  if (plan.value.reached) returnToGraph();
 }
 
 // Export CSV
