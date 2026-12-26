@@ -32,6 +32,7 @@ it('saves a ranked season total without a saved score or a badge question', asyn
   vi.stubGlobal('document', { hidden: false, title: '' })
   const track = { getSettings: () => ({}), addEventListener() {}, stop() {} }
   await start({ stream: { getVideoTracks: () => [track], getTracks: () => [track] } })
+  await new Promise((r) => setTimeout(r)) // the saved scores arrive
 
   for (let at = 1; at <= 2; at++) {
     const reading = {
