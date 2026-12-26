@@ -38,6 +38,41 @@ describe("DbService", () => {
     db = new DbService(d1);
   });
 
+  describe("users and their scores", () => {
+    const day = new Date("2026-03-01");
+    const users = async () =>
+      (await d1.prepare('SELECT "clerkUserId", "email" FROM "User" ORDER BY "clerkUserId"').all()).results;
+
+    it("keeps one score a day when devices save at the same moment", async () => {
+      await db.upsertRecord("clerk-1", "a@example.com", new Date("2026-02-28"), 1);
+      const saves = [100, 200, 300, 400].map((p) => db.upsertRecord("clerk-1", "a@example.com", day, p));
+      await Promise.all(saves);
+      expect(await db.getUserRecords("clerk-1")).toHaveLength(2);
+    });
+
+    it("lets a new sign-in reuse an email", async () => {
+      await db.upsertRecord("clerk-1", "a@example.com", day, 100);
+      await db.upsertRecord("clerk-2", "a@example.com", day, 200);
+      expect(await db.getUserRecords("clerk-2")).toHaveLength(1);
+      expect(await db.getUserRecords("clerk-1")).toHaveLength(1);
+    });
+
+    it("follows an email change, but not to the placeholder", async () => {
+      await db.upsertRecord("clerk-1", "old@example.com", day, 100);
+      await db.upsertRecord("clerk-1", "new@example.com", day, 100);
+      await db.upsertRecord("clerk-1", "clerk-1@unknown.local", day, 100);
+      expect(await users()).toEqual([{ clerkUserId: "clerk-1", email: "new@example.com" }]);
+    });
+
+    it("deletes scores with their user, and nobody else's", async () => {
+      await db.upsertRecord("clerk-1", "a@example.com", day, 100);
+      await db.upsertRecord("clerk-2", "b@example.com", day, 200);
+      await d1.prepare(`DELETE FROM "User" WHERE "clerkUserId" = 'clerk-1'`).run();
+      const { results } = await d1.prepare('SELECT "winPoints" FROM "Record"').all();
+      expect(results).toEqual([{ winPoints: 200 }]);
+    });
+  });
+
   describe("existing methods (baseline)", () => {
     it("upsertRecord creates a user and record", async () => {
       const record = await db.upsertRecord(

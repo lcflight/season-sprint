@@ -1,6 +1,19 @@
 import { PrismaD1 } from "@prisma/adapter-d1";
-import { PrismaClient } from "../generated/prisma";
+import { Prisma, PrismaClient } from "../generated/prisma";
 import type { CreateBadgeSampleInput } from "@season-sprint/shared";
+
+const RECORD_FIELDS = { id: true, date: true, winPoints: true, mode: true } as const;
+
+/** Whether a write failed because a row with the same unique values exists. */
+const isUniqueViolation = (e: unknown) =>
+  e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+/** Records are keyed by day, stored as midnight UTC. */
+function startOfDay(date: Date): Date {
+  const day = new Date(date);
+  day.setUTCHours(0, 0, 0, 0);
+  return day;
+}
 
 export class DbService {
   private prisma: PrismaClient;
@@ -15,11 +28,48 @@ export class DbService {
     clerkUserId: string,
     userEmail: string
   ) {
-    return await this.prisma.user.upsert({
+    const user = await this.prisma.user.upsert({
       where: { clerkUserId },
       update: {},
       create: { clerkUserId, email: userEmail },
     });
+    // Keep the address current, but never swap a real one for the placeholder
+    // getEmail returns when Clerk can't be reached.
+    if (user.email !== userEmail && !userEmail.endsWith("@unknown.local")) {
+      try {
+        await this.prisma.user.update({ where: { id: user.id }, data: { email: userEmail } });
+      } catch (e) {
+        // Before migration 0013 another row may hold the address. Not worth
+        // failing the user's save over.
+        if (!isUniqueViolation(e)) throw e;
+      }
+    }
+    return user;
+  }
+
+  /** Save a day's score, replacing the one already there. */
+  private async saveDay(userId: string, mode: string, day: Date, winPoints: number) {
+    const where = { userId, mode, date: startOfDay(day) };
+    const replace = async () => {
+      const existing = await this.prisma.record.findFirst({ where, select: { id: true } });
+      return existing
+        ? await this.prisma.record.update({
+            where: { id: existing.id },
+            data: { winPoints },
+            select: RECORD_FIELDS,
+          })
+        : null;
+    };
+    const replaced = await replace();
+    if (replaced) return replaced;
+    try {
+      return await this.prisma.record.create({ data: { ...where, winPoints }, select: RECORD_FIELDS });
+    } catch (e) {
+      // Another device saved this day in the meantime: the later save wins.
+      const retried = isUniqueViolation(e) ? await replace() : null;
+      if (retried) return retried;
+      throw e;
+    }
   }
 
   async getUserRecords(clerkUserId: string, mode = "world-tour") {
@@ -69,39 +119,7 @@ export class DbService {
     mode = "world-tour"
   ) {
     const user = await this.getOrCreateUserByClerkId(clerkUserId, userEmail);
-
-    // Normalize the date to start of day for consistent matching
-    const normalizedDate = new Date(date);
-    normalizedDate.setUTCHours(0, 0, 0, 0);
-
-    // Find existing record for this user, mode, and date
-    const existing = await this.prisma.record.findFirst({
-      where: {
-        userId: user.id,
-        mode,
-        date: normalizedDate,
-      },
-    });
-
-    if (existing) {
-      // Update existing record
-      return await this.prisma.record.update({
-        where: { id: existing.id },
-        data: { winPoints },
-        select: { id: true, date: true, winPoints: true, mode: true },
-      });
-    } else {
-      // Create new record
-      return await this.prisma.record.create({
-        data: {
-          userId: user.id,
-          date: normalizedDate,
-          winPoints,
-          mode,
-        },
-        select: { id: true, date: true, winPoints: true, mode: true },
-      });
-    }
+    return await this.saveDay(user.id, mode, date, winPoints);
   }
 
   // Returns the deleted record's mode so callers can scope the live broadcast.
@@ -157,27 +175,7 @@ export class DbService {
     const results = [];
 
     for (const { date, winPoints } of records) {
-      const normalizedDate = new Date(date);
-      normalizedDate.setUTCHours(0, 0, 0, 0);
-
-      const existing = await this.prisma.record.findFirst({
-        where: { userId: user.id, mode, date: normalizedDate },
-      });
-
-      if (existing) {
-        const updated = await this.prisma.record.update({
-          where: { id: existing.id },
-          data: { winPoints },
-          select: { id: true, date: true, winPoints: true, mode: true },
-        });
-        results.push(updated);
-      } else {
-        const created = await this.prisma.record.create({
-          data: { userId: user.id, date: normalizedDate, winPoints, mode },
-          select: { id: true, date: true, winPoints: true, mode: true },
-        });
-        results.push(created);
-      }
+      results.push(await this.saveDay(user.id, mode, date, winPoints));
     }
 
     return results;
@@ -262,6 +260,7 @@ export class DbService {
 
   // ── Records ───────────────────────────────────────────────────────────────
 
+  /** Returns null if it isn't the caller's, "day-taken" if the new date has a score. */
   async updateRecordIfOwner(
     clerkUserId: string,
     recordId: string,
@@ -282,17 +281,22 @@ export class DbService {
 
     const data: { date?: Date; winPoints?: number } = {};
     if (updates.date instanceof Date) {
-      data.date = updates.date;
+      data.date = startOfDay(updates.date);
     }
     if (typeof updates.winPoints === "number") {
       data.winPoints = updates.winPoints;
     }
 
-    return await this.prisma.record.update({
-      where: { id: recordId },
-      data,
-      select: { id: true, date: true, winPoints: true, mode: true },
-    });
+    try {
+      return await this.prisma.record.update({
+        where: { id: recordId },
+        data,
+        select: RECORD_FIELDS,
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) return "day-taken" as const;
+      throw e;
+    }
   }
 
   // ── Feature flags ─────────────────────────────────────────────────────────

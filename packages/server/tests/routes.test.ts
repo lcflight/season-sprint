@@ -204,6 +204,25 @@ describe("API Routes", () => {
       expect(new Date(body.date).toISOString().slice(0, 10)).toBe("2026-04-15");
     });
 
+    it("won't move a score onto a day that has one", async () => {
+      const id = await createRecord(d1);
+      await appFetch(d1, "/me/records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: "2026-03-02", winPoints: 200 }),
+      });
+
+      const res = await appFetch(d1, `/me/records/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: "2026-03-02" }),
+      });
+
+      expect(res.status).toBe(409);
+      const days = (await (await appFetch(d1, "/me/records")).json());
+      expect(days.map((r) => r.winPoints)).toEqual([200, 100]);
+    });
+
     it("returns 400 when no valid fields are provided", async () => {
       const id = await createRecord(d1);
 
