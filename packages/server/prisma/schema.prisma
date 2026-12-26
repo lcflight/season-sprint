@@ -16,7 +16,7 @@ datasource db {
 
 model User {
   id            String             @id @default(uuid())
-  email         String             @unique
+  email         String
   name          String?
   clerkUserId   String             @unique
   isAdmin       Boolean            @default(false)
@@ -46,12 +46,12 @@ model Record {
   date      DateTime
   winPoints Int
   mode      String   @default("world-tour")
-  User      User     @relation(fields: [userId], references: [id])
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId, mode, date])
+  @@unique([userId, mode, date])
 }
 
 model Goal {

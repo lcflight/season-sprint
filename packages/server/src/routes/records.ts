@@ -77,6 +77,9 @@ records.put("/:id", async (c) => {
   if (!updated) {
     return c.text("Not found", 404);
   }
+  if (updated === "day-taken") {
+    return c.text("That day already has a score", 409);
+  }
 
   broadcast(c, userId, "record:upsert", updated);
 
