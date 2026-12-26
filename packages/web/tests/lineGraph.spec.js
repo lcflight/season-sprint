@@ -1,0 +1,240 @@
+// The graph with an account behind it: goals, seasons, export, clearing and the
+// drawing itself. Written before LineGraph.vue is split up; moving its code must
+// not change any of this.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+const { account } = await vi.hoisted(async () => ({ account: (await import('./helpers/account')).createAccount() }))
+vi.mock('@/services/api', () => account.api)
+vi.mock('@/services/liveUpdates', () => ({ connectLiveUpdates: async () => ({ close() {} }) }))
+vi.mock('@clerk/vue', () => ({ useAuth: () => { throw new Error('no Clerk') } }))
+vi.mock('@/utils/season', () => ({ loadSeasonJson: vi.fn() }))
+import { loadSeasonJson } from '@/utils/season'
+import { setAppModeForTests } from '@/composables/useAppMode'
+import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
+import LineGraph from '@/components/LineGraph.vue'
+import WT_RANKS from '@/data/worldTourRanks.json'
+import WT_RANKS_BY_SEASON from '@/data/worldTourRanksBySeason.json'
+import { start } from './helpers/component'
+
+const season = (name, from, to) => ({ name, start: `${from}T00:00:00.000Z`, end: `${to}T00:00:00.000Z` })
+const SEASONS = [
+  season('Season 10', '2026-03-26', '2026-07-09'),
+  season('Season 11', '2026-07-09', '2026-10-20'),
+  season('PRIME TIME', '2026-10-20', '2027-02-04'), // the wiki's name for Season 12
+]
+// Season 11 counted World Tour points; this season counts fans.
+const LAST_SEASON = { '2026-07-15': 150, '2026-08-20': 900, '2026-10-10': 1875 }
+const THIS_SEASON = { '2026-10-28': 14000, '2026-11-08': 42000, '2026-11-20': 69000, '2026-12-05': 98000, '2026-12-25': 119000 }
+const SETTINGS = 'season-sprint:world-tour:v1'
+
+let store
+let graph
+/** Open the World Tour page and wait for the scores and goal. */
+async function open(props = {}) {
+  graph?.stop()
+  graph = start(LineGraph, {
+    storageKey: 'world-tour', goalOptions: WT_RANKS, seasonGoalOptions: WT_RANKS_BY_SEASON, ...props,
+  })
+  await vi.waitFor(() => {
+    if (!graph.vm.isLoaded || !graph.vm.goalSettled) throw new Error('still loading')
+  })
+  await nextTick()
+  return graph.vm
+}
+const goal = (vm) => vm.selectedGoal?.badge
+const pick = async (vm, badge) => {
+  vm.onSelectGoal(vm.activeGoalOptions.findIndex((o) => o.badge === badge))
+  await nextTick()
+}
+const look = async (vm, key) => {
+  vm.selectedSeasonKey = key
+  await nextTick()
+}
+
+beforeEach(() => {
+  account.reset()
+  account.give({ ...LAST_SEASON, ...THIS_SEASON })
+  vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS, currentSeason: SEASONS[2] })
+  vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['Date'] })
+  store = new Map()
+  vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) })
+  vi.stubGlobal('document', { readyState: 'complete', hidden: false, addEventListener() {}, removeEventListener() {} })
+  vi.stubGlobal('requestAnimationFrame', (fn) => fn())
+})
+afterEach(() => {
+  graph.stop()
+  graph = null
+  setAppModeForTests()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('goals', () => {
+  it('saves a picked goal to the account and shows it on the next visit', async () => {
+    let vm = await open()
+    await pick(vm, 'Platinum 4')
+    expect(vm.goalWinPoints).toBe(180000)
+    await vi.waitFor(() => expect(account.goals).toEqual({ 'world-tour': 'Platinum 4' }))
+    store.clear() // another device
+    vm = await open()
+    expect([goal(vm), vm.goalWinPoints]).toEqual(['Platinum 4', 180000])
+  })
+
+  it('celebrates reaching the goal until the user returns to the graph', async () => {
+    account.goals['world-tour'] = 'Gold 2'
+    const vm = await open()
+    expect(vm.celebrating).toBe(false)
+    await vm.addWinPoints(132000)
+    await nextTick()
+    expect(vm.celebrating).toBe(true)
+    vm.returnToGraph()
+    expect(vm.celebrating).toBe(false)
+  })
+
+  it('does not celebrate picking a goal that is already passed', async () => {
+    const vm = await open()
+    await pick(vm, 'Silver 1')
+    expect([goal(vm), vm.celebrating]).toEqual(['Silver 1', false])
+  })
+
+  // Emerald 4 is badge 21. A goal saved on an older scale keeps its badge.
+  it.each([
+    ['World Tour points', undefined, WT_RANKS[20].points],
+    ['the first fans table', 'fans', legacyFansToEnter(21)],
+    ['the second fans table', 'fans2', uncappedFansToEnter(21)],
+    ['the third fans table', 'fans3', zeroBasedFansToEnter(21)],
+    ['the current table', 'fans4', 372000],
+  ])('keeps the badge of a goal saved on %s', async (_, goalScale, goalWinPoints) => {
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints, goalScale }))
+    const vm = await open()
+    expect([goal(vm), vm.goalWinPoints, vm.goalScale]).toEqual(['Emerald 4', 372000, 'fans4'])
+    expect(account.goals['world-tour']).toBe('Emerald 4')
+  })
+})
+
+describe('seasons', () => {
+  it('offers only seasons with scores, newest first', async () => {
+    const vm = await open()
+    expect(vm.seasonOptions.map((s) => s.name)).toEqual(['PRIME TIME', 'Season 11'])
+    expect(vm.overlayOptions.map((s) => s.name)).toEqual(['Season 11'])
+    expect([vm.viewedStart, vm.viewedEnd]).toEqual(['2026-10-20', '2027-02-04'])
+    expect(vm.scaledPoints).toHaveLength(5)
+  })
+
+  it('has nothing to pick with scores in this season only', async () => {
+    account.reset()
+    account.give(THIS_SEASON)
+    expect((await open()).seasonModuleDisabled).toBe(true)
+  })
+
+  it("shows a past season with its own ranks, read-only, and leaves the account's goal alone", async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    const vm = await open()
+    await look(vm, 'Season 11')
+    expect(vm.scaledPoints).toHaveLength(3)
+    expect([vm.displayTitle, vm.activeUnit, vm.activeGoalOptions.at(-1).points]).toEqual(['Season 11', 'WP', 2400])
+    expect(graph.emitted.findLast(([name]) => name === 'read-only')).toEqual(['read-only', true])
+    await vm.addWinPoints(5)
+    vm.onClear()
+    expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON })
+    await pick(vm, 'Emerald 1')
+    expect(account.goals['world-tour']).toBe('Platinum 4')
+
+    await look(vm, 'PRIME TIME')
+    await nextTick()
+    expect([goal(vm), vm.goalWinPoints, vm.activeUnit]).toEqual(['Platinum 4', 180000, 'fans'])
+    expect(vm.scaledPoints).toHaveLength(5)
+  })
+
+  it('compares with another season, never with the one on screen', async () => {
+    const vm = await open()
+    vm.overlaySeasonKey = 'Season 11'
+    await nextTick()
+    expect([vm.overlayScaledPoints.length, vm.scaledPoints.length]).toEqual([3, 5])
+    await look(vm, 'Season 11')
+    expect(vm.overlaySeasonKey).toBe('')
+  })
+
+  it('goes back to this season when the last score of the one on screen is gone', async () => {
+    const vm = await open()
+    await look(vm, 'Season 11')
+    vm.points.splice(0, 3) // deleted on another device
+    await nextTick()
+    expect(vm.selectedSeasonKey).toBe('PRIME TIME')
+  })
+})
+
+describe('actions', () => {
+  it('exports every score as CSV', async () => {
+    const vm = await open()
+    let blob
+    const link = { click: vi.fn() }
+    vi.stubGlobal('URL', { createObjectURL: (b) => ((blob = b), 'blob:x'), revokeObjectURL: vi.fn() })
+    Object.assign(document, { createElement: () => link, body: { appendChild() {}, removeChild() {} } })
+    vm.exportCSV()
+    expect(link).toMatchObject({ href: 'blob:x', download: 'line-data-2026-12-26.csv' })
+    expect(link.click).toHaveBeenCalledOnce()
+    const lines = (await blob.text()).trim().split('\n')
+    expect(lines).toEqual(['date,y', ...Object.entries({ ...LAST_SEASON, ...THIS_SEASON }).map((p) => p.join(','))])
+  })
+
+  it('clears at once on a computer', async () => {
+    const vm = await open()
+    expect(vm.clearLabel).toBe('Clear')
+    vm.onClear()
+    await vi.waitFor(() => expect(account.saved()).toEqual({}))
+  })
+
+  it('asks for a second tap on a phone, for four seconds', async () => {
+    setAppModeForTests({ app: true })
+    const vm = await open()
+    vi.useRealTimers()
+    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vm.onClear()
+    expect(vm.clearLabel).toBe('Tap again to delete all 8 records')
+    vi.advanceTimersByTime(4000)
+    expect(vm.clearLabel).toBe('Delete all records')
+    vm.onClear()
+    expect(vm.points).toHaveLength(8)
+    vm.onClear()
+    expect(vm.points).toHaveLength(0)
+  })
+
+  it("saves the phone keypad's score and closes it", async () => {
+    setAppModeForTests({ app: true })
+    const vm = await open()
+    vm.adding = true
+    vm.onAddFromSheet({ date: '2026-12-26', y: 132500 })
+    expect(vm.adding).toBe(false)
+    await vi.waitFor(() => expect(account.saved()).toMatchObject({ '2026-12-26': 132500 }))
+  })
+})
+
+// Every line, dot, band and label. When the graph is meant to look different:
+// pnpm --filter web run test -u
+describe('the drawing', () => {
+  /** One element per line, without Vue's comments and style ids. */
+  async function drawing() {
+    const svg = (await graph.html()).match(/<svg[^>]*aria-label="Line chart".*?<\/svg>/s)[0]
+    return svg.replace(/<!--.*?-->/gs, '').replace(/ data-v-[0-9a-z-]+(="")?/g, '').replace(/></g, '>\n<') + '\n'
+  }
+
+  it('is unchanged', async () => {
+    account.goals['world-tour'] = 'Emerald 4'
+    const vm = await open()
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph.txt')
+    vm.overlaySeasonKey = 'Season 11'
+    await nextTick()
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-compare.txt')
+    await look(vm, 'Season 11')
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-past-season.txt')
+  })
+
+  it('is unchanged on a phone', async () => {
+    setAppModeForTests({ app: true })
+    account.goals['world-tour'] = 'Emerald 4'
+    await open()
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-phone.txt')
+  })
+})
