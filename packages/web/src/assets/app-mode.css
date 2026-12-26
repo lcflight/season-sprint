@@ -22,7 +22,9 @@ html.app-mode #app {
   flex-direction: column;
 }
 
-/* The one scrolling pane, between the top bar and the action bar. */
+/* The one scrolling pane, between the top bar and the action bar. Dialogs open
+   inside it, so it must not become a stacking context: that would put them
+   under the bars. (-webkit-overflow-scrolling: touch does exactly that on iOS.) */
 html.app-mode .app-scroll {
   flex: 1 1 0;
   min-height: 0;
@@ -30,7 +32,6 @@ html.app-mode .app-scroll {
   flex-direction: column;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 /* Screens without the action bar clear the home indicator themselves. */
 html.app-mode .app-scroll.no-bar {
