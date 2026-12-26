@@ -30,9 +30,8 @@ function toggle() {
 
 <style scoped>
 .app-action-bar {
+  /* Not positioned: dialogs from the scrolling pane have to cover it. */
   flex: none;
-  position: relative;
-  z-index: 40;
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
   gap: 10px;
