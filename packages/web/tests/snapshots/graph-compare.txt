@@ -1,0 +1,148 @@
+<svg viewBox="0 0 600 464" width="600" height="464" role="img" aria-label="Line chart" class="nav-disabled">
+<defs>
+<clipPath id="plot-clip">
+<rect x="40" y="40" width="520" height="320">
+</rect>
+</clipPath>
+</defs>
+<g class="axes">
+<line x1="40" y1="360" x2="560" y2="360">
+</line>
+<line x1="40" y1="40" x2="40" y2="360">
+</line>
+</g>
+<g clip-path="url(#plot-clip)">
+<g transform="translate(0, 0) scale(1)">
+<g class="rank-overlay">
+<rect x="40" width="520" y="334.19354838709677" height="25.80645161290323" fill="rgba(205, 127, 50, 0.10)">
+</rect>
+<rect x="40" width="520" y="282.5806451612903" height="51.61290322580646" fill="rgba(192, 192, 192, 0.10)">
+</rect>
+<rect x="40" width="520" y="205.16129032258064" height="77.41935483870967" fill="rgba(255, 215, 0, 0.10)">
+</rect>
+<rect x="40" width="520" y="122.58064516129032" height="82.58064516129032" fill="rgba(120, 200, 220, 0.10)">
+</rect>
+<rect x="40" width="520" y="40" height="82.58064516129032" fill="rgba(185, 242, 255, 0.12)">
+</rect>
+<rect x="40" width="520" y="-21.935483870967758" height="61.93548387096776" fill="rgba(80, 200, 120, 0.10)">
+</rect>
+<line x1="40" x2="560" y1="334.19354838709677" y2="334.19354838709677" stroke="rgba(205, 127, 50, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="282.5806451612903" y2="282.5806451612903" stroke="rgba(192, 192, 192, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="205.16129032258064" y2="205.16129032258064" stroke="rgba(255, 215, 0, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="122.58064516129032" y2="122.58064516129032" stroke="rgba(120, 200, 220, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="40" y2="40" stroke="rgba(185, 242, 255, 0.35)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="-21.935483870967758" y2="-21.935483870967758" stroke="rgba(80, 200, 120, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<text x="556" y="346.19354838709677" class="rank-label" text-anchor="end" fill="rgba(205, 127, 50, 0.30)">Bronze</text>
+<text x="556" y="294.5806451612903" class="rank-label" text-anchor="end" fill="rgba(192, 192, 192, 0.30)">Silver</text>
+<text x="556" y="217.16129032258064" class="rank-label" text-anchor="end" fill="rgba(255, 215, 0, 0.30)">Gold</text>
+<text x="556" y="134.5806451612903" class="rank-label" text-anchor="end" fill="rgba(120, 200, 220, 0.30)">Platinum</text>
+<text x="556" y="52" class="rank-label" text-anchor="end" fill="rgba(185, 242, 255, 0.35)">Diamond</text>
+<text x="556" y="-9.935483870967758" class="rank-label" text-anchor="end" fill="rgba(80, 200, 120, 0.30)">Emerald</text>
+</g>
+<g class="grid">
+<line x1="40" x2="40" y1="40" y2="360">
+</line>
+<line x1="170" x2="170" y1="40" y2="360">
+</line>
+<line x1="300" x2="300" y1="40" y2="360">
+</line>
+<line x1="430" x2="430" y1="40" y2="360">
+</line>
+<line x1="560" x2="560" y1="40" y2="360">
+</line>
+</g>
+<path d="M40,360 L560,40" class="proj proj-total">
+</path>
+<path d="M360.74766355140184,257.63440860215053 L560,40" class="proj proj-from-last">
+</path>
+<path d="M40,360 L69.1588785046729,359.8709677419355 L244.11214953271028,359.2258064516129 L491.9626168224299,358.38709677419354" class="overlay-line">
+</path>
+<g class="overlay-point">
+<circle cx="69.1588785046729" cy="359.8709677419355" r="2.5">
+</circle>
+</g>
+<g class="overlay-point">
+<circle cx="244.11214953271028" cy="359.2258064516129" r="2.5">
+</circle>
+</g>
+<g class="overlay-point">
+<circle cx="491.9626168224299" cy="358.38709677419354" r="2.5">
+</circle>
+</g>
+<path d="M40,360 L78.8785046728972,347.95698924731187 L132.33644859813086,323.8709677419355 L190.65420560747663,300.64516129032256 L263.5514018691589,275.6989247311828 L360.74766355140184,257.63440860215053" class="line">
+</path>
+<g class="point">
+<circle cx="78.8785046728972" cy="347.95698924731187" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="132.33644859813086" cy="323.8709677419355" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="190.65420560747663" cy="300.64516129032256" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="263.5514018691589" cy="275.6989247311828" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="360.74766355140184" cy="257.63440860215053" r="3">
+</circle>
+</g>
+</g>
+</g>
+<g class="pace-area">
+<line class="pace-axis" x1="40" y1="442" x2="560" y2="442">
+</line>
+<line class="pace-axis" x1="40" y1="372" x2="40" y2="442">
+</line>
+<g class="grid">
+<line x1="40" x2="40" y1="372" y2="442">
+</line>
+<line x1="170" x2="170" y1="372" y2="442">
+</line>
+<line x1="300" x2="300" y1="372" y2="442">
+</line>
+<line x1="430" x2="430" y1="372" y2="442">
+</line>
+<line x1="560" x2="560" y1="372" y2="442">
+</line>
+</g>
+<line class="pace-zero-line" x1="40" x2="560" y1="436" y2="436">
+</line>
+<text class="pace-zero-label" x="42" y="433">0</text>
+<path d="M78.8785046728972,428.7676767676768 L132.33644859813086,428.5 L190.65420560747663,428.0263157894737 L263.5514018691589,427.016393442623 L360.74766355140184,423.6585365853658" class="pace-line pace-line-required">
+</path>
+<line class="pace-line pace-line-required" x1="360.74766355140184" y1="423.6585365853658" x2="560" y2="423.6585365853658">
+</line>
+<rect class="pace-bar-earned" x="77.17757009345794" y="408" width="3.401869158878504" height="28">
+</rect>
+<rect class="pace-bar-earned" x="130.6355140186916" y="380" width="3.401869158878504" height="56">
+</rect>
+<rect class="pace-bar-earned" x="188.95327102803736" y="382" width="3.401869158878504" height="54">
+</rect>
+<rect class="pace-bar-earned" x="261.85046728971963" y="378" width="3.401869158878504" height="58">
+</rect>
+<rect class="pace-bar-earned" x="359.0467289719626" y="394" width="3.401869158878504" height="42">
+</rect>
+<text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Fans / Day</text>
+<text class="pace-legend" x="556" y="382" text-anchor="end">
+<tspan class="pace-legend-required">-- required</tspan>
+</text>
+<text class="pace-legend" x="556" y="394" text-anchor="end">
+<tspan class="pace-legend-earned">▮ earned</tspan>
+</text>
+</g>
+<text class="axis-label" x="22" y="200" text-anchor="middle" transform="rotate(-90 22 200)">Total Fans</text>
+<text class="axis-label" x="300" y="460" text-anchor="middle">Season Timeline</text>
+<rect class="interaction-overlay" x="40" y="40" width="520" height="320">
+</rect>
+</svg>
