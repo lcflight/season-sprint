@@ -1,49 +1,45 @@
 <template>
-  <div
-    ref="root"
-    class="goal-slam"
-    :style="{ '--tier': tierColor }"
-    @pointerenter="hold"
-    @pointerleave="release"
-    @focusin="hold"
-    @focusout="release"
-  >
-    <svg ref="badgeEl" class="gs-badge" viewBox="-110 -125 220 250" aria-hidden="true">
-      <defs>
-        <linearGradient id="gs-metal" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" class="gs-light" />
-          <stop offset="0.5" class="gs-mid" />
-          <stop offset="1" class="gs-dark" />
-        </linearGradient>
-      </defs>
-      <path class="gs-edge" d="M-104 4-72-20-72 28ZM104 4 72-20 72 28ZM0-122 92 0 0 108-92 0Z" />
-      <path class="gs-metal" d="M0-116 86-2 0 98-86-2Z" />
-      <path class="gs-hole" d="M0-88 64-2 0 72-64-2Z" />
-      <path class="gs-edge" d="M0-88 64-2 56-2 0-76-56-2-64-2Z" />
-      <path class="gs-metal" d="M0-52 40-28V18L0 42-40 18V-28Z" />
-      <text class="gs-season" y="7" text-anchor="middle">{{ seasonLabel }}</text>
-      <path class="gs-metal" d="M0 62 26 90 0 120-26 90Z" />
-      <path class="gs-hole" d="M0 70 19 90 0 112-19 90Z" />
-      <text class="gs-tier" y="98" text-anchor="middle">{{ tierNumber }}</text>
-    </svg>
-    <div ref="textEl" class="gs-text">
-      <p class="gs-title" role="status"><span class="gs-sr">Goal reached: </span>{{ badge }}</p>
-      <p class="gs-total">{{ total.toLocaleString() }} {{ unit }}</p>
-      <p>{{ nextBadge ? "Goal reached" : "Top rank reached" }}</p>
-      <button v-if="nextBadge" type="button" class="btn-primary" @click="$emit('next-goal')">
-        Next goal: {{ nextBadge }}
-      </button>
+  <div ref="root" class="goal-slam" :style="{ '--tier': tierColor }">
+    <div class="gs-card">
+      <svg ref="badgeEl" class="gs-badge" viewBox="-110 -125 220 250" aria-hidden="true">
+        <defs>
+          <linearGradient id="gs-metal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" class="gs-light" />
+            <stop offset="0.5" class="gs-mid" />
+            <stop offset="1" class="gs-dark" />
+          </linearGradient>
+        </defs>
+        <path class="gs-edge" d="M-104 4-72-20-72 28ZM104 4 72-20 72 28ZM0-122 92 0 0 108-92 0Z" />
+        <path class="gs-metal" d="M0-116 86-2 0 98-86-2Z" />
+        <path class="gs-hole" d="M0-88 64-2 0 72-64-2Z" />
+        <path class="gs-edge" d="M0-88 64-2 56-2 0-76-56-2-64-2Z" />
+        <path class="gs-metal" d="M0-52 40-28V18L0 42-40 18V-28Z" />
+        <text class="gs-season" y="7" text-anchor="middle">{{ seasonLabel }}</text>
+        <path class="gs-metal" d="M0 62 26 90 0 120-26 90Z" />
+        <path class="gs-hole" d="M0 70 19 90 0 112-19 90Z" />
+        <text class="gs-tier" y="98" text-anchor="middle">{{ tierNumber }}</text>
+      </svg>
+      <div ref="textEl" class="gs-text">
+        <p class="gs-title" role="status"><span class="gs-sr">Goal reached: </span>{{ badge }}</p>
+        <p class="gs-total">{{ total.toLocaleString() }} {{ unit }}</p>
+        <p>{{ nextBadge ? "Goal reached" : "Top rank reached" }}</p>
+        <div class="gs-actions">
+          <button v-if="nextBadge" type="button" class="btn-primary" @click="$emit('next-goal')">
+            Next goal: {{ nextBadge }}
+          </button>
+          <button type="button" class="btn-ghost" @click="close">Return to Graph</button>
+        </div>
+    </div>
     </div>
     <i v-for="n in 2" :key="n" ref="ringEls" class="gs-ring"></i>
     <i ref="flashEl" class="gs-flash"></i>
     <canvas ref="canvasEl" class="gs-sparks" aria-hidden="true"></canvas>
-    <button type="button" class="gs-close" aria-label="Back to the graph" @click="close">×</button>
   </div>
 </template>
 
 <script setup>
 // "Badge slam": plays over the graph (it fills its positioned parent, nothing
-// more) when the goal rank is reached, then closes itself. Under reduced motion
+// more) when the goal rank is reached, and stays until the user returns to it. Under reduced motion
 // the finished card is simply shown. See useGoalCelebration for when it plays.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getRankSolidColor } from "@/utils/rankColors";
@@ -57,9 +53,8 @@ const props = defineProps({
   nextBadge: { type: String, default: "" }, // "" at the top rank
 });
 // eslint-disable-next-line no-undef
-const emit = defineEmits(["close", "next-goal"]);
+const emit = defineEmits(["return", "next-goal"]);
 
-const SHOW_MS = 6000;
 const DROP_MS = 420;
 
 const root = ref(null);
@@ -72,26 +67,16 @@ const canvasEl = ref(null);
 const tierColor = computed(() => getRankSolidColor(props.badge));
 const tierNumber = computed(() => props.badge.match(/\d+$/)?.[0] ?? "");
 
-let closeTimer = null;
 let impactTimer = null;
 let raf = 0;
 let closing = false;
 
-function release() {
-  clearTimeout(closeTimer);
-  closeTimer = setTimeout(close, SHOW_MS);
-}
-/** Stay open while the pointer or keyboard focus is on the card. */
-function hold() {
-  clearTimeout(closeTimer);
-}
 function close() {
   if (closing) return;
   closing = true;
-  clearTimeout(closeTimer);
   const fade = root.value?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
-  if (fade) fade.onfinish = () => emit("close");
-  else emit("close");
+  if (fade) fade.onfinish = () => emit("return");
+  else emit("return");
 }
 
 const ease = "cubic-bezier(.2,.8,.2,1)";
@@ -159,7 +144,6 @@ function sparks() {
 }
 
 onMounted(() => {
-  release();
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || !root.value.animate) return;
   animate(root.value, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
   animate(
@@ -191,7 +175,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  clearTimeout(closeTimer);
   clearTimeout(impactTimer);
   cancelAnimationFrame(raf);
 });
@@ -205,14 +188,18 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border-radius: inherit;
   container-type: size;
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--tier) 34%, var(--bg)), var(--bg) 70%);
+}
+.gs-card {
+  height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3cqh;
-  padding: 16px;
+  padding: 12px;
   text-align: center;
-  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--tier) 34%, var(--bg)), var(--bg) 70%);
 }
 .gs-badge {
   flex: none;
@@ -254,8 +241,14 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
   color: var(--tier);
 }
-.gs-text button {
-  margin-top: 8px;
+.gs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gs-actions button {
   min-height: 44px;
 }
 .gs-sr {
@@ -287,17 +280,17 @@ onBeforeUnmount(() => {
   background: #fff;
   opacity: 0;
 }
-.gs-close {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--text);
-  font-size: 24px;
+/* A short graph (phone browser, landscape): badge beside the text. */
+@container (max-height: 380px) {
+  .gs-card {
+    flex-direction: row;
+    gap: 4cqw;
+  }
+  .gs-badge {
+    width: min(28cqw, 60cqh);
+  }
+  .gs-text .gs-title {
+    font-size: min(9cqw, 16cqh);
+  }
 }
 </style>
