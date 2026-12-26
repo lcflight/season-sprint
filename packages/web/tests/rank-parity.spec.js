@@ -6,15 +6,14 @@ import { resolve, dirname } from 'node:path'
 /**
  * Cross-client parity guard for the World Tour domain data.
  *
- * The rank-threshold tables are duplicated, by hand,
- * in three languages: the web JSON/Vue source of truth, the iOS Swift app, and
- * the Android Kotlin app. THE FINALS re-tunes these values most seasons, and
- * nothing else stops the three copies from silently drifting (CI builds/tests
- * only web + server; the native packages aren't exercised here at all).
+ * The rank-threshold tables are duplicated, by hand, in the web JSON/Vue source
+ * of truth and the iOS Swift app. THE FINALS re-tunes these values most seasons,
+ * and nothing else stops the two copies from silently drifting (CI builds/tests
+ * only web + server). The Android app is end of life, so its copy isn't checked.
  *
- * This test reads the native source files directly and asserts they still match
- * the web source of truth verbatim, so any edit that touches one copy without
- * the others fails CI loudly. It does NOT compile Swift/Kotlin — it parses the
+ * This test reads the Swift source directly and asserts it still matches the
+ * web source of truth verbatim, so any edit that touches one copy without
+ * the other fails CI loudly. It does NOT compile Swift — it parses the
  * literal tables, which is enough to catch value/ordering drift.
  *
  * Sources of truth:
@@ -28,16 +27,14 @@ const repoRoot = resolve(here, '../../..')
 const read = (rel) => readFileSync(resolve(repoRoot, rel), 'utf8')
 
 const SWIFT_RANK = 'packages/ios/Sources/SeasonSprint/Domain/Rank.swift'
-const KOTLIN_RANK =
-  'packages/android/app/src/main/java/com/lcarthur/seasonsprint/domain/Rank.kt'
 
 // --- parsers (literal tables only; deliberately strict so format changes surface) ---
 
-// Both native files now declare two threshold tables (World Tour + Ranked) using the
+// Rank.swift declares several threshold tables (World Tour, fans, Ranked) using the
 // same `Threshold(...)` literal syntax, so the threshold parsers must be scoped to one
 // array declaration at a time rather than matching every `Threshold(...)` in the file.
-// `open` is the exact text marking the start of the array body (e.g. `"= ["` or
-// `"listOf("`), searched for *after* `arrayName` — not just the next bracket, since a
+// `open` is the exact text marking the start of the array body (e.g. `"= ["`),
+// searched for *after* `arrayName` — not just the next bracket, since a
 // Swift `[Threshold]` type annotation contains its own `[`/`]` before the real one.
 function extractBlock(src, arrayName, open, close) {
   const start = src.indexOf(arrayName)
@@ -57,14 +54,6 @@ function parseSwiftThresholds(block) {
   )
 }
 
-// Kotlin:  Threshold("Bronze 4", 25)   (the `data class` decl has no quote, so it won't match)
-function parseKotlinThresholds(block) {
-  return [...block.matchAll(/Threshold\("([^"]+)",\s*(\d+)\)/g)].map((m) => ({
-    badge: m[1],
-    points: Number(m[2]),
-  }))
-}
-
 // Web:  { badge: 'Bronze 4', points: 0 }
 function parseWebThresholds(block) {
   return [...block.matchAll(/badge:\s*'([^']+)',\s*points:\s*(\d+)/g)].map((m) => ({
@@ -76,29 +65,21 @@ function parseWebThresholds(block) {
 const jsonThresholds = JSON.parse(read('packages/web/src/data/worldTourRanks.json'))
 const jsonFansThresholds = JSON.parse(read('packages/web/src/data/worldTourRanksBySeason.json'))['Season 12'].thresholds
 const swiftSrc = read(SWIFT_RANK)
-const kotlinSrc = read(KOTLIN_RANK)
 const rankedVueSrc = read('packages/web/src/views/Ranked.vue')
 
 const swiftWorldTourBlock = extractBlock(swiftSrc, 'let worldTourThresholds', '= [', ']')
-const kotlinWorldTourBlock = extractBlock(kotlinSrc, 'val worldTourThresholds', 'listOf(', ')')
 const swiftThresholds = parseSwiftThresholds(swiftWorldTourBlock)
-const kotlinThresholds = parseKotlinThresholds(kotlinWorldTourBlock)
 
 const swiftFansThresholds = parseSwiftThresholds(
   extractBlock(swiftSrc, 'let worldTourFansThresholds', '= [', ']')
 )
-const kotlinFansThresholds = parseKotlinThresholds(
-  extractBlock(kotlinSrc, 'val worldTourFansThresholds', 'listOf(', ')')
-)
 
 const swiftRankedBlock = extractBlock(swiftSrc, 'let rankedThresholds', '= [', ']')
-const kotlinRankedBlock = extractBlock(kotlinSrc, 'val rankedThresholds', 'listOf(', ')')
 const webRankedBlock = extractBlock(rankedVueSrc, 'RANKED_THRESHOLDS', '= [', ']')
 const swiftRankedThresholds = parseSwiftThresholds(swiftRankedBlock)
-const kotlinRankedThresholds = parseKotlinThresholds(kotlinRankedBlock)
 const webRankedThresholds = parseWebThresholds(webRankedBlock)
 
-describe('World Tour rank threshold parity (web JSON ↔ iOS ↔ Android)', () => {
+describe('World Tour rank threshold parity (web JSON ↔ iOS)', () => {
   it('the JSON source of truth is non-empty and strictly ascending', () => {
     expect(jsonThresholds.length).toBeGreaterThan(0)
     for (let i = 1; i < jsonThresholds.length; i++) {
@@ -110,19 +91,14 @@ describe('World Tour rank threshold parity (web JSON ↔ iOS ↔ Android)', () =
   // vacuous comparison of two empty arrays elsewhere.
   it('parsers found the same number of thresholds as the JSON', () => {
     expect(swiftThresholds).toHaveLength(jsonThresholds.length)
-    expect(kotlinThresholds).toHaveLength(jsonThresholds.length)
   })
 
   it('iOS Rank.swift matches the JSON verbatim (badge + points, in order)', () => {
     expect(swiftThresholds).toEqual(jsonThresholds)
   })
-
-  it('Android Rank.kt matches the JSON verbatim (badge + points, in order)', () => {
-    expect(kotlinThresholds).toEqual(jsonThresholds)
-  })
 })
 
-describe('Ranked rank threshold parity (web Ranked.vue ↔ iOS ↔ Android)', () => {
+describe('Ranked rank threshold parity (web Ranked.vue ↔ iOS)', () => {
   it('the web source of truth is non-empty and strictly ascending', () => {
     expect(webRankedThresholds.length).toBeGreaterThan(0)
     for (let i = 1; i < webRankedThresholds.length; i++) {
@@ -134,30 +110,20 @@ describe('Ranked rank threshold parity (web Ranked.vue ↔ iOS ↔ Android)', ()
   // vacuous comparison of two empty arrays elsewhere.
   it('parsers found the same number of thresholds as the web source', () => {
     expect(swiftRankedThresholds).toHaveLength(webRankedThresholds.length)
-    expect(kotlinRankedThresholds).toHaveLength(webRankedThresholds.length)
   })
 
   it('iOS Rank.swift matches Ranked.vue verbatim (badge + points, in order)', () => {
     expect(swiftRankedThresholds).toEqual(webRankedThresholds)
   })
-
-  it('Android Rank.kt matches Ranked.vue verbatim (badge + points, in order)', () => {
-    expect(kotlinRankedThresholds).toEqual(webRankedThresholds)
-  })
 })
 
-describe('World Tour fans threshold parity (web JSON ↔ iOS ↔ Android)', () => {
+describe('World Tour fans threshold parity (web JSON ↔ iOS)', () => {
   it('parsers found the same number of thresholds as the JSON', () => {
     expect(jsonFansThresholds.length).toBeGreaterThan(0)
     expect(swiftFansThresholds).toHaveLength(jsonFansThresholds.length)
-    expect(kotlinFansThresholds).toHaveLength(jsonFansThresholds.length)
   })
 
   it('iOS Rank.swift matches the JSON verbatim', () => {
     expect(swiftFansThresholds).toEqual(jsonFansThresholds)
-  })
-
-  it('Android Rank.kt matches the JSON verbatim', () => {
-    expect(kotlinFansThresholds).toEqual(jsonFansThresholds)
   })
 })

@@ -7,7 +7,8 @@
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "codegen": "pnpm run cf-typegen && prisma generate",
     "test": "vitest run",
-    "lint": "eslint . --config eslint.config.ts"
+    "lint": "eslint . --config eslint.config.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@clerk/backend": "^3.2.4",
@@ -28,6 +29,7 @@
     "jiti": "^2.6.1",
     "miniflare": "^4.20260317.3",
     "prisma": "^6.16.1",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.45.0",
     "vitest": "^1.6.1",
     "wrangler": "^4.4.0"
