@@ -41,6 +41,16 @@ struct UpsertResponse: Decodable, Sendable {
     let record: APIRecord
 }
 
+/// A goal rank by badge name ("Gold 2"). `GET /me/goals` returns one per mode that has one.
+struct GoalsResponse: Decodable, Sendable {
+    let goals: [String: String]
+}
+
+/// Request body for `PUT /me/goals/:mode`.
+struct GoalWrite: Encodable, Sendable {
+    let badge: String
+}
+
 /// A normalized point for the dashboard: one cumulative win-points value per day.
 /// Mirrors the `{ remoteId, date, y }` shape used in the web app's usePointsData.js.
 struct Point: Identifiable, Sendable, Equatable {

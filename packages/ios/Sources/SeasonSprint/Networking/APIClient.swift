@@ -70,6 +70,30 @@ enum APIClient {
         try check(response)
     }
 
+    /// `GET /me/goals` — the account's goal rank for `mode`, or nil if it has none.
+    @MainActor
+    static func getGoal(mode: GameMode) async throws -> String? {
+        guard let auth = await authorizationHeader() else { throw APIError.notAuthenticated }
+        var req = URLRequest(url: Config.serverURL.appendingPathComponent("me/goals"))
+        req.setValue(auth, forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try check(response)
+        return try JSONDecoder().decode(GoalsResponse.self, from: data).goals[mode.wireValue]
+    }
+
+    /// `PUT /me/goals/:mode`
+    @MainActor
+    static func setGoal(mode: GameMode, badge: String) async throws {
+        guard let auth = await authorizationHeader() else { throw APIError.notAuthenticated }
+        var req = URLRequest(url: Config.serverURL.appendingPathComponent("me/goals/\(mode.wireValue)"))
+        req.httpMethod = "PUT"
+        req.setValue(auth, forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(GoalWrite(badge: badge))
+        let (_, response) = try await URLSession.shared.data(for: req)
+        try check(response)
+    }
+
     /// `GET /seasons` — public (no auth); returns the current season window, or nil.
     static func getSeasons() async throws -> Season? {
         try await getAllSeasons().currentSeason

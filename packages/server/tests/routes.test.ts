@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Miniflare } from "miniflare";
 import { app } from "../src/index";
+import { DbService } from "../src/services/db";
 import fs from "fs";
 import path from "path";
 
@@ -87,6 +88,36 @@ describe("API Routes", () => {
       const body = await res.json();
       expect(body).toHaveLength(1);
       expect(body[0].winPoints).toBe(100);
+    });
+  });
+
+  describe("/me/goals", () => {
+    const put = (mode: string, badge: unknown) =>
+      appFetch(d1, `/me/goals/${mode}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ badge }),
+      });
+    const get = async () => (await appFetch(d1, "/me/goals")).json();
+
+    it("keeps one goal per mode", async () => {
+      expect(await get()).toEqual({ goals: {} });
+      expect((await put("world-tour", "Gold 2")).status).toBe(200);
+      await put("ranked", "Silver 1");
+      await put("world-tour", "Gold 1");
+      expect(await get()).toEqual({ goals: { "world-tour": "Gold 1", ranked: "Silver 1" } });
+    });
+
+    it("keeps other users' goals out", async () => {
+      await new DbService(d1).setGoal("someone-else", "else@example.com", "ranked", "Diamond 1");
+      expect(await get()).toEqual({ goals: {} });
+    });
+
+    it("rejects what isn't a rank or a mode", async () => {
+      expect((await put("world-tour", "Gold 5")).status).toBe(400);
+      expect((await put("world-tour", 132000)).status).toBe(400);
+      expect((await put("casual", "Gold 2")).status).toBe(404);
+      expect(await get()).toEqual({ goals: {} });
     });
   });
 

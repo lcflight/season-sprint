@@ -24,6 +24,7 @@ model User {
   apiKeys       ApiKey[]
   flagOverrides UserFlagOverride[]
   badgeSamples  BadgeSample[]
+  goals         Goal[]
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 }
@@ -51,6 +52,16 @@ model Record {
   updatedAt DateTime @updatedAt
 
   @@index([userId, mode, date])
+}
+
+model Goal {
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  mode      String
+  badge     String
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, mode])
 }
 
 model FeatureFlag {

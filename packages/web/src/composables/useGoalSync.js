@@ -1,0 +1,89 @@
+import { ref, watch } from 'vue'
+import { getAuthorizationHeader, getGoals, setGoal } from '@/services/api'
+import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
+
+/**
+ * Keeps one mode's goal rank the same on every device the user signs in on. The
+ * account's goal wins; a goal that only this browser knows (from before goals
+ * were synced) is sent up if the account has none.
+ *
+ * A pick shows at once and is remembered as unsent until the server has it, so
+ * one made offline is sent next time instead of being undone.
+ *
+ * @param {object} opts
+ * @param {string} opts.mode
+ * @param {import('vue').Ref<boolean>} opts.ready  the live season's ranks are on
+ *        screen; the goal is (re)shown whenever this turns true
+ * @param {() => string} opts.localBadge  the goal this browser has saved, or ''
+ * @param {(badge: string, info: {live: boolean}) => void} opts.show  live: it was
+ *        just changed on another device, rather than loaded with the page
+ */
+export function useGoalSync({ mode, ready, localBadge, show }) {
+  const key = `season-sprint:${mode}:goal-unsent:v1`
+  let unsent = loadStateWithKey(key) || ''
+  let badge = unsent
+  let sending = false
+  let changes = 0 // tells an answer that's been overtaken by a newer goal
+  // True once the account's goal is known, or couldn't be fetched.
+  const settled = ref(false)
+
+  function setUnsent(v) {
+    unsent = v
+    saveStateWithKey(key, v)
+  }
+
+  async function send() {
+    if (sending) return
+    sending = true
+    try {
+      while (unsent) {
+        const sent = unsent
+        const auth = await getAuthorizationHeader()
+        if (!auth) return
+        await setGoal(mode, sent, auth)
+        if (unsent === sent) setUnsent('')
+      }
+    } catch (e) {
+      console.warn("Couldn't save the goal; it will be sent next time", e)
+    } finally {
+      sending = false
+    }
+  }
+
+  function pick(next) {
+    changes++
+    badge = next
+    setUnsent(next)
+    return send()
+  }
+
+  /** The account's goal, from the server or changed on another device. */
+  function receive(next) {
+    if (unsent || !next) return // this browser's newer pick is on its way
+    changes++
+    if (next === badge) return
+    badge = next
+    if (ready.value) show(badge, { live: settled.value })
+  }
+
+  async function sync() {
+    try {
+      if (unsent) return await send()
+      const before = changes
+      const auth = await getAuthorizationHeader()
+      if (!auth) return
+      const saved = (await getGoals(auth))?.[mode]
+      if (changes !== before) return
+      if (saved) receive(saved)
+      else if (ready.value && localBadge()) await pick(localBadge())
+    } catch (e) {
+      console.warn("Couldn't fetch the goal", e)
+    } finally {
+      settled.value = true
+    }
+  }
+
+  watch(ready, (r) => r && badge && show(badge, { live: false }))
+
+  return { settled, pick, receive, sync }
+}

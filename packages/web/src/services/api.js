@@ -8,6 +8,7 @@ import {
   SetUserAdminInputSchema,
   CreateDeletionRequestInputSchema,
   CreateBadgeSampleInputSchema,
+  SetGoalInputSchema,
 } from "@season-sprint/shared";
 
 const isLocalDevHost =
@@ -272,6 +273,20 @@ export function countSharedBadgeSamples(authorizationHeader) {
 
 export function deleteSharedBadgeSamples(authorizationHeader) {
   return meFetch("/me/badge-samples", authorizationHeader, { method: "DELETE" });
+}
+
+// ── Goal ranks ─────────────────────────────────────────────────────────────
+
+/** The account's goal rank per mode, e.g. { "world-tour": "Gold 2" }. */
+export async function getGoals(authorizationHeader) {
+  return (await meFetch("/me/goals", authorizationHeader)).goals;
+}
+
+export function setGoal(mode, badge, authorizationHeader) {
+  return meFetch(`/me/goals/${mode}`, authorizationHeader, {
+    method: "PUT",
+    body: JSON.stringify(validateBody(SetGoalInputSchema, { badge })),
+  });
 }
 
 // ── Feature flags ───────────────────────────────────────────────────────────

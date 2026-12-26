@@ -19,8 +19,10 @@ import { takeRecords } from '@/services/recordsCache'
  * @param {import('vue').Ref<string>} opts.seasonStart
  * @param {import('vue').Ref<string>} opts.seasonEnd
  * @param {import('vue').Ref<boolean>} opts.autoSetSeasonFromImport
+ * @param {(badge: string) => void} [opts.onGoal]  another device changed this mode's goal
+ * @param {() => void} [opts.onConnected]  live updates (re)connected: changes may have been missed
  */
-export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSeasonFromImport, mode = 'world-tour', isReadOnly }) {
+export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSeasonFromImport, mode = 'world-tour', isReadOnly, onGoal, onConnected }) {
   // When viewing a previous (read-only) season, all mutations are inert — the
   // graph still shows that season's data, but nothing can be edited or saved.
   const readOnly = () => !!(isReadOnly && isReadOnly.value)
@@ -90,6 +92,10 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
       liveConnection = await connectLiveUpdates({
         onStatus(s) {
           liveStatus.value = s
+          if (s === 'connected') onConnected?.()
+        },
+        onGoal(goal) {
+          if (matchesMode(goal)) onGoal?.(goal.badge)
         },
         onUpsert(record) {
           if (!matchesMode(record)) return
