@@ -70,6 +70,8 @@ final class DashboardStore {
         // Drive the indicator from the real socket state, not optimistically.
         sse.onStatusChange = { [weak self] status in
             self?.liveStatus = status
+            // Changes made while the link was down weren't announced.
+            if status == .connected { Task { await self?.syncGoal() } }
         }
     }
 
@@ -124,8 +126,65 @@ final class DashboardStore {
     var goal: Int {
         get { goalOverride ?? defaultGoal }
         set {
-            goalOverride = newValue
-            defaults.set(newValue, forKey: goalKey)
+            saveGoal(newValue)
+            goalChanges += 1
+            // The account keeps a rank. A custom number stays on this device.
+            unsentGoal = thresholds.first { $0.points == newValue }?.badge
+            Task { await sendGoal() }
+        }
+    }
+
+    private func saveGoal(_ points: Int) {
+        goalOverride = points
+        defaults.set(points, forKey: goalKey)
+    }
+
+    // MARK: Goal sync (mirrors useGoalSync.js)
+
+    /// A picked goal rank the server doesn't have yet; kept so one made offline isn't lost.
+    private var unsentGoal: String? {
+        get { defaults.string(forKey: "\(goalKey).unsent") }
+        set { defaults.set(newValue, forKey: "\(goalKey).unsent") }
+    }
+    private var isSendingGoal = false
+    /// Tells an answer that has been overtaken by a newer goal.
+    private var goalChanges = 0
+
+    private func sendGoal() async {
+        guard !isSendingGoal else { return }
+        isSendingGoal = true
+        defer { isSendingGoal = false }
+        while let badge = unsentGoal {
+            guard (try? await APIClient.setGoal(mode: mode, badge: badge)) != nil else { return }
+            if unsentGoal == badge { unsentGoal = nil }
+        }
+    }
+
+    /// Show a goal the account has, unless this device's newer pick is on its way.
+    private func receiveGoal(_ badge: String) {
+        guard unsentGoal == nil, let match = thresholds.first(where: { $0.badge == badge }) else { return }
+        goalChanges += 1
+        saveGoal(match.points)
+    }
+
+    /// Take the account's goal; if it has none, give it the rank picked on this device.
+    private func syncGoal() async {
+        if unsentGoal != nil { return await sendGoal() }
+        let before = goalChanges
+        do {
+            let saved = try await APIClient.getGoal(mode: mode)
+            guard goalChanges == before else { return }
+            let local = goalOverride.map { points in thresholds.first { $0.points == points }?.badge }
+            switch (saved, local) {
+            case (_, .some(.none)): break // a custom number, set on this device
+            case (.some(let badge), _): receiveGoal(badge)
+            case (.none, .some(.some(let badge))):
+                unsentGoal = badge
+                await sendGoal()
+            case (.none, .none): break
+            }
+        } catch {
+            // Keep the goal this device has; the next load tries again.
         }
     }
 
@@ -219,6 +278,7 @@ final class DashboardStore {
             season = payload.currentSeason
             currentSeasonKey = payload.currentSeason?.name
         }
+        Task { await syncGoal() }
 
         do {
             let records = try await APIClient.getRecords(mode: mode)
@@ -286,6 +346,9 @@ final class DashboardStore {
         case .bulkUpsert(let records, let mode):
             guard matchesMode(mode) else { return }
             records.forEach(upsert)
+        case .goal(let badge, let mode):
+            guard matchesMode(mode) else { return }
+            receiveGoal(badge)
         }
     }
 

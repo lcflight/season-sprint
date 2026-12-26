@@ -12,6 +12,7 @@ import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
 import flags from "./routes/flags";
 import admin from "./routes/admin";
+import goals from "./routes/goals";
 import badgeSamples from "./routes/badgeSamples";
 
 interface Bindings {
@@ -95,6 +96,7 @@ app.use("*", resolveAuth);
 app.route("/me/records", records);
 app.route("/me/api-keys", apiKeys);
 app.route("/me/flags", flags);
+app.route("/me/goals", goals);
 app.route("/me/badge-samples", badgeSamples);
 app.route("/admin", admin);
 

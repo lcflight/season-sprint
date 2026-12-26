@@ -545,6 +545,7 @@ import { dailyPlan } from "@/utils/dailyPlan";
 import { getRankSolidColor } from "@/utils/rankColors";
 import { useAppMode } from "@/composables/useAppMode";
 import { useGoalCelebration } from "@/composables/useGoalCelebration";
+import { useGoalSync } from "@/composables/useGoalSync";
 import { useElementSize } from "@/composables/useElementSize";
 import { usePointsData } from "@/composables/usePointsData";
 import { useChartGeometry } from "@/composables/useChartGeometry";
@@ -836,7 +837,10 @@ const {
   onImportedRows,
   addWinPoints,
   incrementWinPoints,
-} = usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSeasonFromImport, mode: props.mode, isReadOnly: isViewingPastSeason });
+} = usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSeasonFromImport, mode: props.mode, isReadOnly: isViewingPastSeason,
+  onGoal: (badge) => goalSync.receive(badge),
+  onConnected: () => goalSync.sync(),
+});
 
 // Modal state
 const showImportModal = ref(false);
@@ -913,6 +917,24 @@ const plan = computed(() =>
 );
 watch(() => plan.value.total, (v) => emit("season-total", v), { immediate: true });
 
+// ── The goal belongs to the account, so every device shows the same one ──
+const goalSync = useGoalSync({
+  mode: props.mode,
+  ready: computed(
+    () => !!currentSeasonKey.value && !isViewingPastSeason.value && activeGoalOptions.value.length > 0
+  ),
+  localBadge: () =>
+    activeGoalOptions.value.find((o) => Number(o.points) === Number(goalWinPoints.value))?.badge || "",
+  show(badge, { live }) {
+    const idx = activeGoalOptions.value.findIndex((o) => o.badge === badge);
+    if (idx < 0) return;
+    // This is on the current table: nothing to migrate (see the goalScale watch).
+    if (seasonGoals.value.fans) goalScale.value = "fans4";
+    showGoal(idx, live);
+  },
+});
+const { settled: goalSettled } = goalSync;
+
 // ── Goal reached: the badge slam covers the graph until the user returns to it ──
 const selectedGoal = computed(() => activeGoalOptions.value[selectedGoalIndex.value] || null);
 const seasonLabel = computed(() => {
@@ -922,7 +944,7 @@ const seasonLabel = computed(() => {
 const { celebrating, returnToGraph } = useGoalCelebration({
   storageKey: props.storageKey || props.mode,
   goalKey: computed(() =>
-    isLoaded.value && currentSeasonKey.value && !isViewingPastSeason.value && !showPlaceholder.value && selectedGoal.value
+    isLoaded.value && goalSettled.value && currentSeasonKey.value && !isViewingPastSeason.value && !showPlaceholder.value && selectedGoal.value
       ? `${currentSeasonKey.value}|${selectedGoal.value.badge}`
       : ""
   ),
@@ -1009,11 +1031,18 @@ function applySelectedGoal() {
   }
 }
 
-function onSelectGoal(idx) {
+/** `picked`: chosen just now, here or on another device, not loaded with the page. */
+function showGoal(idx, picked) {
   selectedGoalIndex.value = Number(idx);
   applySelectedGoal();
   // Picking a goal that's already passed isn't reaching it.
-  if (plan.value.reached) returnToGraph();
+  if (picked && plan.value.reached) returnToGraph();
+}
+
+function onSelectGoal(idx) {
+  showGoal(idx, true);
+  // A past season's ranks aren't what the account is aiming for.
+  if (selectedGoal.value && !isViewingPastSeason.value) goalSync.pick(selectedGoal.value.badge);
 }
 
 // Export CSV
@@ -1154,7 +1183,7 @@ onMounted(async () => {
   await nextTick();
   controlsMounted.value = true;
   // Load points from D1
-  await loadPointsFromAPI();
+  await Promise.all([loadPointsFromAPI(), goalSync.sync()]);
   // Emit initial after load tick
   requestAnimationFrame(() => emit("win-points", currentWinPoints.value));
 });
@@ -1165,6 +1194,7 @@ try {
   watch(isSignedIn, (signedIn) => {
     if (signedIn && !isAuthenticated.value) {
       loadPointsFromAPI();
+      goalSync.sync();
     }
   });
 } catch (_) {

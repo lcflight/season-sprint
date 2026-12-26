@@ -35,6 +35,7 @@ async function getStreamToken() {
  * @param {(payload: {id: string}) => void} handlers.onDelete
  * @param {() => void} handlers.onDeleteAll
  * @param {(payload: {records: object[]}) => void} handlers.onBulkUpsert
+ * @param {(goal: {mode: string, badge: string}) => void} handlers.onGoal
  * @returns {Promise<{close: () => void}>}
  */
 export async function connectLiveUpdates(handlers) {
@@ -68,6 +69,9 @@ export async function connectLiveUpdates(handlers) {
         break;
       case "record:bulk-upsert":
         handlers.onBulkUpsert?.(data);
+        break;
+      case "goal:update":
+        handlers.onGoal?.(data);
         break;
     }
   }

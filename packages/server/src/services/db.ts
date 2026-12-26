@@ -243,6 +243,23 @@ export class DbService {
     return true;
   }
 
+  // ── Goals ─────────────────────────────────────────────────────────────────
+
+  /** Goal rank per mode; a mode without one is left out. */
+  async getGoals(clerkUserId: string): Promise<Record<string, string>> {
+    const rows = await this.prisma.goal.findMany({ where: { User: { clerkUserId } } });
+    return Object.fromEntries(rows.map((g) => [g.mode, g.badge]));
+  }
+
+  async setGoal(clerkUserId: string, userEmail: string, mode: string, badge: string) {
+    const { id: userId } = await this.getOrCreateUserByClerkId(clerkUserId, userEmail);
+    await this.prisma.goal.upsert({
+      where: { userId_mode: { userId, mode } },
+      update: { badge },
+      create: { userId, mode, badge },
+    });
+  }
+
   // ── Records ───────────────────────────────────────────────────────────────
 
   async updateRecordIfOwner(

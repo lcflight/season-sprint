@@ -8,6 +8,8 @@ enum RecordEvent: Sendable {
     case delete(id: String, mode: String?)
     case deleteAll(mode: String?)
     case bulkUpsert([APIRecord], mode: String?)
+    /// The goal rank was changed, on this device or another.
+    case goal(badge: String, mode: String)
 }
 
 /// Live-link state for the connection indicator.
@@ -157,6 +159,12 @@ final class SSEClient {
             struct P: Decodable { let data: Inner }
             if let p = try? JSONDecoder().decode(P.self, from: bytes) {
                 onEvent?(.bulkUpsert(p.data.records, mode: p.data.mode))
+            }
+        case "goal:update":
+            struct Inner: Decodable { let badge: String; let mode: String }
+            struct P: Decodable { let data: Inner }
+            if let p = try? JSONDecoder().decode(P.self, from: bytes) {
+                onEvent?(.goal(badge: p.data.badge, mode: p.data.mode))
             }
         default:
             break
