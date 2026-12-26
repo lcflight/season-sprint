@@ -14,6 +14,20 @@ export function seasonNumber(name) {
   return m ? Number(m[1]) : null
 }
 
+/**
+ * A season's number, counting on from the last numbered season for ones the
+ * wiki only names ("PRIME TIME" after "Season 11" -> 12). null if unknown.
+ * `seasons` is oldest first.
+ */
+export function seasonOrdinal(seasons, key) {
+  const at = seasons.findIndex((s) => s.key === key)
+  for (let i = at; i >= 0; i--) {
+    const n = seasonNumber(seasons[i].name)
+    if (n !== null) return n + (at - i)
+  }
+  return null
+}
+
 /** The entry for the highest-numbered season, or null. */
 function latestEntry(bySeason) {
   const entries = Object.entries(bySeason || {})

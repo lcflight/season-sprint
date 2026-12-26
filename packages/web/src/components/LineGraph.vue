@@ -478,6 +478,16 @@
         <span v-if="isLoading" class="chart-overlay-text">Loading data...</span>
         <span v-if="loadError" class="chart-overlay-text chart-overlay-error">{{ loadError }}</span>
       </div>
+      <GoalSlam
+        v-if="celebrating && selectedGoal"
+        :badge="selectedGoal.badge"
+        :total="plan.total"
+        :unit="activeUnit"
+        :season-label="seasonLabel"
+        :next-badge="activeGoalOptions[selectedGoalIndex + 1]?.badge"
+        @close="endCelebration"
+        @next-goal="onSelectGoal(selectedGoalIndex + 1)"
+      />
     </div>
 
     <AppPointsList
@@ -525,7 +535,7 @@ import {
 } from "@/utils/date";
 import { buildCSV } from "@/utils/csv";
 import { seasonsWithDataKeys } from "@/utils/chart";
-import { resolveSeasonGoals } from "@/utils/seasonGoals";
+import { resolveSeasonGoals, seasonOrdinal } from "@/utils/seasonGoals";
 import { useRankInfo } from "@/composables/useRankInfo";
 import { usePanZoom } from "@/composables/usePanZoom";
 import { useGraphSettings } from "@/composables/useGraphSettings";
@@ -534,10 +544,12 @@ import { useFlags } from "@/composables/useFlags";
 import { dailyPlan } from "@/utils/dailyPlan";
 import { getRankSolidColor } from "@/utils/rankColors";
 import { useAppMode } from "@/composables/useAppMode";
+import { useGoalCelebration } from "@/composables/useGoalCelebration";
 import { useElementSize } from "@/composables/useElementSize";
 import { usePointsData } from "@/composables/usePointsData";
 import { useChartGeometry } from "@/composables/useChartGeometry";
 import GoalControls from "@/components/GoalControls.vue";
+import GoalSlam from "@/components/GoalSlam.vue";
 import AppHome from "@/components/AppHome.vue";
 import AppAddSheet from "@/components/AppAddSheet.vue";
 import AppPointsList from "@/components/AppPointsList.vue";
@@ -807,6 +819,7 @@ watch(isViewingPastSeason, (v) => emit("read-only", v), { immediate: true });
 const {
   points,
   isLoading,
+  isLoaded,
   loadError,
   isAuthenticated,
   liveStatus,
@@ -880,7 +893,9 @@ const { rankInfo, toNext, progressPct } = useRankInfo(currentWinPoints, activeGo
 // An installed app can stay open for days, so re-read the date when it returns
 // to the foreground.
 const todayKey = ref(formatDate(new Date()));
+const pageHidden = ref(typeof document !== "undefined" && document.hidden);
 function refreshToday() {
+  pageHidden.value = document.hidden;
   if (!document.hidden) todayKey.value = formatDate(new Date());
 }
 onMounted(() => document.addEventListener("visibilitychange", refreshToday));
@@ -896,6 +911,24 @@ const plan = computed(() =>
     ranked: props.mode === "ranked",
   })
 );
+// ── Goal reached: play the badge slam over the graph, once per goal ──
+const selectedGoal = computed(() => activeGoalOptions.value[selectedGoalIndex.value] || null);
+const seasonLabel = computed(() => {
+  const n = seasonOrdinal(seasons.value, currentSeasonKey.value);
+  return n === null ? "" : `S${n}`;
+});
+const { celebrating, dismiss: endCelebration } = useGoalCelebration({
+  storageKey: props.storageKey || props.mode,
+  goalKey: computed(() =>
+    isLoaded.value && currentSeasonKey.value && !isViewingPastSeason.value && !showPlaceholder.value && selectedGoal.value
+      ? `${currentSeasonKey.value}|${selectedGoal.value.badge}`
+      : ""
+  ),
+  reached: computed(() => plan.value.reached),
+  visible: computed(
+    () => !pageHidden.value && inView("home") && !adding.value && !showPointsModal.value && !showImportModal.value
+  ),
+});
 // Without a goal these lines would head for zero, and a finished season has
 // nothing left to aim for.
 const showGoalLines = computed(

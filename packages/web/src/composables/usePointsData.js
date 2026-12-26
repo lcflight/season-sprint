@@ -29,6 +29,8 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
   const matchesMode = (payload) => (payload?.mode ?? 'world-tour') === mode
   const points = reactive([])
   const isLoading = ref(false)
+  // True once the saved points are in: before that an empty list means nothing.
+  const isLoaded = ref(false)
   const loadError = ref('')
   const isAuthenticated = ref(false)
   // 'disconnected' | 'connecting' | 'connected'
@@ -143,6 +145,7 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
         y: r.winPoints,
       }))
       points.splice(0, points.length, ...mapped)
+      isLoaded.value = true
       // Delay live updates until after page is fully loaded to avoid Firefox aborting
       if (document.readyState === 'complete') {
         openLiveUpdates()
@@ -322,6 +325,7 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
   return {
     points,
     isLoading,
+    isLoaded,
     loadError,
     isAuthenticated,
     liveStatus,
