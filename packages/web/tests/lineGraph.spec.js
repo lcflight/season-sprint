@@ -255,6 +255,68 @@ describe('actions', () => {
     expect(vm.points).toHaveLength(0)
   })
 
+  it('forgets the first tap when the page is left', async () => {
+    setAppModeForTests({ app: true })
+    const vm = await open()
+    vi.useRealTimers()
+    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vm.onClear()
+    const waiting = vi.getTimerCount()
+    graph.stop()
+    expect(vi.getTimerCount()).toBe(waiting - 1)
+    expect(vm.points).toHaveLength(8)
+  })
+
+  it('imports into the scores already there, from its own window', async () => {
+    const vm = await open()
+    expect(await graph.html()).not.toContain('class="dropzone"')
+    vm.openImportModal()
+    expect(await graph.html()).toContain('class="dropzone"')
+    await vm.onImportedRows([{ date: '2026-12-24', y: 118000 }])
+    vm.closeImportModal()
+    expect(await graph.html()).not.toContain('class="dropzone"')
+    expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON, '2026-12-24': 118000 })
+  })
+
+  it('waits for the import window to close before celebrating', async () => {
+    account.goals['world-tour'] = 'Gold 2'
+    const vm = await open()
+    vm.openImportModal()
+    await vm.onImportedRows([{ date: '2026-12-26', y: 132000 }])
+    await nextTick()
+    expect(vm.celebrating).toBe(false)
+    vm.closeImportModal()
+    await nextTick()
+    expect(vm.celebrating).toBe(true)
+  })
+
+  describe('buttons that can be pressed', () => {
+    /** The names of the buttons under the graph that aren't greyed out. */
+    const enabled = async () =>
+      [...(await graph.html()).split('chart-actions')[1].matchAll(/<button([^>]*)>([^<]*)</g)]
+        .filter(([, attrs]) => !/\sdisabled/.test(attrs))
+        .map(([, , label]) => label.trim())
+
+    it('all of them with scores this season', async () => {
+      await open()
+      expect(await enabled()).toEqual(['View points (8)', 'Export CSV', 'Import CSV', 'Clear'])
+    })
+    it('only looking and exporting in a past season', async () => {
+      await look(await open(), 'Season 11')
+      expect(await enabled()).toEqual(['View points (8)', 'Export CSV'])
+    })
+    it('only importing without scores', async () => {
+      account.reset()
+      await open()
+      expect(await enabled()).toEqual(['Import CSV'])
+    })
+    it('no "View points" on a phone, which lists them on the page', async () => {
+      setAppModeForTests({ app: true })
+      await open()
+      expect(await enabled()).toEqual(['Export CSV', 'Import CSV', 'Delete all records'])
+    })
+  })
+
   it("saves the phone keypad's score and closes it", async () => {
     setAppModeForTests({ app: true })
     const vm = await open()
