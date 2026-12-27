@@ -336,14 +336,7 @@
               Keep this tab open while you play. It can stay in the background.
             </li>
             <li>
-              If it doesn't work for you, the
-              <a
-                href="https://www.seasonsprint.com/downloads"
-                target="_blank"
-                rel="noopener noreferrer"
-                >desktop tracker</a
-              >
-              still does the same job, and you can always enter scores by hand.
+              If it doesn't work for you, you can always enter scores by hand.
             </li>
           </ul>
         </section>

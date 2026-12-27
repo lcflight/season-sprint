@@ -4,7 +4,7 @@
   "private": true,
   "description": "Marketing landing page for Season Sprint (www.seasonsprint.com)",
   "scripts": {
-    "build": "node generate-releases.mjs",
+    "build": "echo \"Nothing to build: plain HTML and CSS\"",
     "dev": "npx -y serve ."
   }
 }
