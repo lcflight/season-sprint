@@ -128,6 +128,26 @@ describe('changing scores', () => {
     expect(account.saved()).toEqual(page.shown())
   })
 
+  it("moves a score to another day, replacing that day's score", async () => {
+    const page = await open()
+    await page.onSaveEdit({ index: page.at('2026-12-25'), date: '2026-12-24', y: 119000 })
+    expect(page.shown()).toEqual({ '2026-11-20': 69000, '2026-12-05': 98000, '2026-12-24': 119000 })
+    expect(account.saved()).toEqual(page.shown())
+    await page.onSaveEdit({ index: page.at('2026-12-24'), date: '2026-12-05', y: 97000 })
+    expect(page.points).toHaveLength(2)
+    expect(page.shown()).toEqual({ '2026-11-20': 69000, '2026-12-05': 97000 })
+    expect(account.saved()).toEqual(page.shown())
+    await page.removePoint(page.at('2026-12-05'))
+    expect(account.saved()).toEqual({ '2026-11-20': 69000 })
+  })
+
+  it('does not delete the old day when the new one could not be saved', async () => {
+    const page = await open()
+    account.api.upsertRecord.mockRejectedValueOnce(new Error('offline'))
+    await page.onSaveEdit({ index: page.at('2026-12-25'), date: '2026-12-24', y: 119000 })
+    expect(account.saved()).toEqual(SAVED)
+  })
+
   it('removes a saved score, and one added a moment ago', async () => {
     const page = await open()
     await page.addWinPoints(132500)
@@ -148,20 +168,23 @@ describe('changing scores', () => {
     expect(account.saved(other)).toEqual({ '2026-12-20': 21000 })
   })
 
-  it('saves imported rows, which can then be removed', async () => {
+  it('adds imported rows to the saved scores; the file wins on a day in both', async () => {
     const page = await open()
-    await page.onImportedRows([{ date: '2026-12-05', y: 98500 }, { date: '2026-12-10', y: 101000 }])
-    expect(account.saved()).toMatchObject({ '2026-12-05': 98500, '2026-12-10': 101000 })
-    expect(page.shown()).toMatchObject({ '2026-12-05': 98500, '2026-12-10': 101000 })
+    await page.onImportedRows([{ date: '2026-12-05', y: 98500 }, { date: '2026-12-10', y: 100000 }, { date: '2026-12-10', y: 101000 }])
+    expect(page.points).toHaveLength(4)
+    expect(page.shown()).toEqual({ ...SAVED, '2026-12-05': 98500, '2026-12-10': 101000 })
+    expect(account.saved()).toEqual(page.shown())
     expect(page.seasonStart.value).toBe('2026-10-20')
-    await page.removePoint(page.at('2026-12-10'))
+    await page.removePoint(page.at('2026-12-10')) // an imported score can be removed
     expect(account.saved()).not.toHaveProperty('2026-12-10')
   })
 
-  it('can fit the season to the imported rows', async () => {
+  it('can widen the season to fit the imported rows, but never narrows it', async () => {
     const page = await open({ autoSetSeasonFromImport: ref(true) })
     await page.onImportedRows([{ date: '2026-12-10', y: 2 }, { date: '2026-12-01', y: 1 }])
-    expect([page.seasonStart.value, page.seasonEnd.value]).toEqual(['2026-12-01', '2026-12-10'])
+    expect([page.seasonStart.value, page.seasonEnd.value]).toEqual(['2026-10-20', '2027-02-04'])
+    await page.onImportedRows([{ date: '2026-10-01', y: 1 }])
+    expect([page.seasonStart.value, page.seasonEnd.value]).toEqual(['2026-10-01', '2027-02-04'])
   })
 
   it('saves to the mode on screen', async () => {

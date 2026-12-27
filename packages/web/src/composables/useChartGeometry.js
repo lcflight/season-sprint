@@ -250,6 +250,7 @@ export function useChartGeometry({
   // Pace graph data
   const paceRequiredData = computed(() => {
     if (!isSeasonValid.value) return [];
+    if (goalWinPoints.value === null) return [];
     return buildRequiredPaceData(sortedPointsInSeason.value, goalWinPoints.value, xDomain.value[1]);
   });
 

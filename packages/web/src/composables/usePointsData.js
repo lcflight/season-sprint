@@ -199,10 +199,7 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
     }
   }
 
-  async function removePoint(index) {
-    if (readOnly()) return
-    const point = points[index]
-    points.splice(index, 1)
+  async function deleteFromServer(point) {
     if (point?.remoteId) {
       try {
         const authHeader = await getAuthorizationHeader()
@@ -213,17 +210,33 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
     }
   }
 
+  async function removePoint(index) {
+    if (readOnly()) return
+    const [point] = points.splice(index, 1)
+    await deleteFromServer(point)
+  }
+
   async function onSaveEdit({ index, date, y }) {
     if (readOnly()) return
     const yNum = Number(y)
     if (!isFinite(yNum)) return
-    points[index] = { ...points[index], date, y: yNum }
+    const old = points[index]
+    const moved = !!old && dateToMs(old.date) !== dateToMs(date)
+    if (moved) {
+      // Scores are saved per day: this is a new one there, replacing any other.
+      const kept = points.filter((p) => p !== old && dateToMs(p.date) !== dateToMs(date))
+      points.splice(0, points.length, ...kept, { date, y: yNum })
+    } else {
+      points[index] = { ...old, date, y: yNum }
+    }
     const record = await persistPoint(date, yNum)
     if (record) {
       const updatedIdx = points.findIndex((p) => dateToMs(p.date) === dateToMs(date))
       if (updatedIdx !== -1) {
         points[updatedIdx] = { ...points[updatedIdx], remoteId: record.id }
       }
+      // Only once the new day is saved, so a failure can't lose the score.
+      if (moved) await deleteFromServer(old)
     }
   }
 
@@ -238,12 +251,18 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
     }
   }
 
+  /** Adds the rows to the saved scores; on a day that has both, the row wins. */
   async function onImportedRows(rows) {
     if (readOnly()) return
     if (!Array.isArray(rows) || !rows.length) return
-    points.splice(0, points.length, ...rows)
+    for (const { date, y } of rows) {
+      const idx = points.findIndex((p) => p.date === date)
+      if (idx !== -1) points[idx] = { ...points[idx], y }
+      else points.push({ date, y })
+    }
     if (autoSetSeasonFromImport.value) {
-      const dates = rows.map((r) => dateToMs(r.date))
+      // Widen only: narrowing would hide the scores that were already there.
+      const dates = [seasonStart.value, seasonEnd.value, ...rows.map((r) => r.date)].map(dateToMs).filter(isFinite)
       const min = Math.min(...dates)
       const max = Math.max(...dates)
       seasonStart.value = msToDateInput(min)

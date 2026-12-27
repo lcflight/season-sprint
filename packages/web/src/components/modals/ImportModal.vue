@@ -6,6 +6,7 @@
       </header>
       <section class="modal-body">
         <p>Provide a CSV with columns: <strong>date,y</strong> (y = points). Supported date formats include YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional. Delimiters supported: comma, semicolon, colon, or tab.</p>
+        <p>Imported points are added to the ones you have. If a date is in both, the file's points are used.</p>
         <pre class="example">date,y
 2025-03-01,2
 2025-03-07,5.5
@@ -23,7 +24,7 @@
         </div>
         <label class="import-options">
           <input type="checkbox" :checked="autoSetSeasonFromImport" @change="onToggleAutoSet" />
-          Auto-set season range to imported data dates
+          Widen the season range to fit the imported dates
         </label>
         <label class="import-options">
           <input type="checkbox" :checked="simplifyImport" @change="onToggleSimplify" />
