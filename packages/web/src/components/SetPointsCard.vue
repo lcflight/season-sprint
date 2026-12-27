@@ -58,6 +58,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from "@/utils/fans";
+import { formatDate } from "@/utils/date";
 import { getRankSolidColor } from "@/utils/rankColors";
 
 // eslint-disable-next-line no-undef
@@ -72,7 +73,7 @@ const props = defineProps({
 const emit = defineEmits(["add-at-date", "add-today"]);
 
 const useCustomDate = ref(false);
-const customDate = ref(new Date().toISOString().slice(0, 10));
+const customDate = ref(formatDate(new Date()));
 const customY = ref(0);
 const fansInRank = ref("");
 

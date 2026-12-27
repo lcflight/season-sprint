@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useSeasons, UPCOMING_SEASON_KEY } from '@/composables/useSeasons'
 import { loadSeasonJson } from '@/utils/season'
 import { seasonsWithDataKeys } from '@/utils/chart'
@@ -59,5 +59,75 @@ describe('useSeasons — current season selection', () => {
     await load()
     expect(currentSeasonKey.value).toBe('Season 11')
     expect(seasons.value.some((s) => s.upcoming)).toBe(false)
+  })
+})
+
+// The wiki gives plain dates, which the server sends as midnight UTC. They must
+// stay the same dates wherever the player is.
+describe.each([
+  ['Honolulu', 'Pacific/Honolulu', 10],
+  ['Los Angeles', 'America/Los_Angeles', 8],
+  ['New York', 'America/New_York', 5],
+  ['London', 'Europe/London', 0],
+  ['Tokyo', 'Asia/Tokyo', -9],
+  ['Auckland', 'Pacific/Auckland', -13],
+])('season dates in %s', (_, zone, hoursBehindUtc) => {
+  const season = (name, from, to) => ({ name, start: `${from}T00:00:00.000Z`, end: `${to}T00:00:00.000Z` })
+  const S11 = season('Season 11', '2026-07-09', '2026-10-20')
+  const S12 = season('PRIME TIME', '2026-10-20', '2027-02-04')
+  /** Load the seasons at a local date and time, with the season the server would call current. */
+  async function at(day, hour, list = [S11, S12]) {
+    vi.useRealTimers()
+    const now = new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`) // local
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    const current = list.filter((s) => new Date(s.start) <= now && now <= new Date(s.end)).pop() || null
+    vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: list, currentSeason: current })
+    const s = useSeasons()
+    await s.load()
+    return { seasons: s.seasons.value, current: s.currentSeasonKey.value }
+  }
+
+  beforeEach(() => { process.env.TZ = zone })
+  afterEach(() => {
+    vi.useRealTimers()
+    process.env.TZ = 'UTC'
+  })
+
+  it('are the dates on the wiki', async () => {
+    const { seasons } = await at('2026-12-26', 12)
+    expect(new Date('2026-12-26T00:00:00Z').getTimezoneOffset()).toBe(hoursBehindUtc * 60)
+    expect(seasons.map((s) => s.start)).toEqual(['2026-07-09', '2026-10-20'])
+    expect(seasons[1].end).toBe('2027-02-04')
+  })
+
+  it('are the same from the copy kept in the website, which starts days at 04:00 or 05:00 UTC', async () => {
+    const { seasons } = await at('2026-04-10', 12, [
+      { name: 'Season 9', start: '2025-12-10T05:00:00.000Z', end: '2026-03-26T04:00:00.000Z' },
+      { name: 'Season 10', start: '2026-03-26T04:00:00.000Z', end: '2026-06-21T04:00:00.000Z' },
+    ])
+    expect(seasons.map((s) => s.start)).toEqual(['2025-12-10', '2026-03-26'])
+  })
+
+  it('give the day a season changes to the new one only', async () => {
+    const { seasons } = await at('2026-12-26', 12)
+    expect(seasons[0].end).toBe('2026-10-19')
+    const on = (date) => [...seasonsWithDataKeys([{ date, y: 1 }], seasons)]
+    expect(on('2026-10-19')).toEqual(['Season 11'])
+    expect(on('2026-10-20')).toEqual(['PRIME TIME'])
+  })
+
+  it.each([
+    ['late on the last day', '2026-10-19', 23, 'Season 11'],
+    ['early on the first day', '2026-10-20', 1, 'PRIME TIME'],
+    ['late on the first day', '2026-10-20', 23, 'PRIME TIME'],
+  ])('switch season by the local date: %s', async (_when, day, hour, expected) => {
+    expect((await at(day, hour)).current).toBe(expected)
+  })
+
+  it('wait for the wiki when the last known season is over', async () => {
+    expect((await at('2027-02-03', 23)).current).toBe('PRIME TIME')
+    const { seasons, current } = await at('2027-02-04', 23)
+    expect(current).toBe(UPCOMING_SEASON_KEY)
+    expect([...seasonsWithDataKeys([{ date: '2027-02-04', y: 1 }], seasons)]).toEqual([UPCOMING_SEASON_KEY])
   })
 })

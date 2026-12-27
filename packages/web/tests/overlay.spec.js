@@ -26,6 +26,15 @@ describe('mapOverlayByDayOfSeason', () => {
     expect(out[0].y).toBe(250)
   })
 
+  it('keeps the day when the clocks change during a season', () => {
+    process.env.TZ = 'America/New_York' // clocks went back on 1 November 2026
+    const [from, to, end] = ['2026-07-09', '2026-10-20', '2027-02-04'].map(dateToMs)
+    const map = (date) => mapOverlayByDayOfSeason([{ date, y: 1 }], from, to, end)[0].date
+    const there = ['2026-07-09', '2026-07-21', '2026-08-20', '2026-10-19'].map(map)
+    process.env.TZ = 'UTC'
+    expect(there).toEqual(['2026-10-20', '2026-11-01', '2026-12-01', '2027-01-30'])
+  })
+
   it('drops points that fall past the viewed season end', () => {
     // The previous season was longer; a point on its day 40 has no day 40 in a
     // 30-day viewed window, so it is dropped rather than clamped to the edge.

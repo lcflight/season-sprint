@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { loadSeasonJson } from '@/utils/season'
-import { msToDateInput, dateToMs } from '@/utils/date'
+import { addDays, dateToMs, formatDate, serverDay } from '@/utils/date'
 
 /**
  * Loads the full season list (current + historical) once and exposes it in a
@@ -27,16 +27,12 @@ export function useSeasons() {
   }
 
   // Convert a wiki season ({ name, start, end }) into a window the chart can
-  // consume directly. Dates are normalized to YYYY-MM-DD the same way the
-  // current-season default is (new Date(iso) -> msToDateInput) so a selected
-  // past season lines up with the existing seasonStart/seasonEnd handling.
+  // consume directly, with YYYY-MM-DD dates.
   function normalize(s) {
     if (!s || !s.start || !s.end) return null
-    const startMs = new Date(s.start).getTime()
-    const endMs = new Date(s.end).getTime()
-    if (isNaN(startMs) || isNaN(endMs)) return null
-    const start = msToDateInput(startMs)
-    const end = msToDateInput(endMs)
+    const start = serverDay(s.start)
+    const end = serverDay(s.end)
+    if (!start || !end) return null
     return {
       key: String(s.name),
       name: displayName(s.name),
@@ -45,6 +41,16 @@ export function useSeasons() {
       startMs: dateToMs(start),
       endMs: dateToMs(end),
     }
+  }
+
+  // The wiki ends a season on the day the next one starts. That day's score is
+  // from the new season, so the old one stops the day before.
+  function endBeforeNext(list) {
+    list.forEach((s, i) => {
+      if (list[i + 1]?.startMs !== s.endMs) return
+      s.end = formatDate(addDays(s.end, -1))
+      s.endMs = dateToMs(s.end)
+    })
   }
 
   async function load(signal) {
@@ -58,10 +64,14 @@ export function useSeasons() {
       list.sort((a, b) => a.startMs - b.startMs)
       seasons.value = list
 
+      // The season on today's date here. The server goes by UTC, so around a
+      // change of season its answer can be a day off for this player; it only
+      // decides when no season's dates include today.
+      const today = dateToMs(formatDate(new Date()))
       const cs = data?.currentSeason
-      const match = cs?.name
-        ? list.find((s) => s.key === String(cs.name))
-        : null
+      const match =
+        list.filter((s) => s.startMs <= today && today < s.endMs).pop() ||
+        (cs?.name ? list.find((s) => s.key === String(cs.name)) : null)
       const last = list.length ? list[list.length - 1] : null
 
       if (match) {
@@ -72,13 +82,13 @@ export function useSeasons() {
         // rather than falling back to the old one, whose window would compare
         // new-season points against last season's. It has no real dates;
         // startMs/endMs only make it own any points logged after the last
-        // known season, so they aren't offered as past-season data.
+        // known season's last day, so they aren't offered as past-season data.
         list.push({
           key: UPCOMING_SEASON_KEY,
           name: 'Upcoming season',
           start: '',
           end: '',
-          startMs: last.endMs + 1,
+          startMs: last.endMs,
           endMs: Infinity,
           upcoming: true,
         })
@@ -88,6 +98,7 @@ export function useSeasons() {
         // data) — show the latest known season.
         currentSeasonKey.value = last ? last.key : ''
       }
+      endBeforeNext(list)
       return data
     } catch (e) {
       error.value = 'Failed to load seasons'
