@@ -1,8 +1,7 @@
 # Season Sprint — iOS
 
-Native iOS client for Season Sprint, mirroring the Android app
-(`packages/android`) against the same Cloudflare Worker backend
-(`packages/server`). No server changes are required.
+Native iPhone app for Season Sprint, using the same server
+([`packages/server`](../server)) as the website.
 
 ## Stack
 - **SwiftUI** + Apple's **Charts** framework (single source of truth via
@@ -10,7 +9,7 @@ Native iOS client for Season Sprint, mirroring the Android app
 - **Clerk iOS SDK** (`clerk-ios`, `ClerkKit` product) — email-code (OTP) auth,
   session JWTs
 - **URLSession** REST client + a live **WebSocket** stream
-- Domain logic (`Rank`/`Pace`) ported from the web app and shared with Android,
+- Domain logic (`Rank`/`Pace`) ported from the web app,
   driven by the same `worldTourRanks.json` thresholds
 - Built with **[xtool](https://github.com/xtool-org/xtool)** (SwiftPM-based, no
   `.xcodeproj`) — so the app can be built from Linux as well as macOS
@@ -42,8 +41,8 @@ The typical loop:
 
 ```bash
 cd packages/ios
-xtool dev        # build and run on the paired device / simulator
-xtool build      # produce an installable build
+xtool dev               # build and run on the paired device / simulator
+xtool dev build --ipa   # produce an installable .ipa
 ```
 
 > The app links **`ClerkKit` only**, not `ClerkKitUI` — `ClerkKitUI`'s
@@ -52,5 +51,5 @@ xtool build      # produce an installable build
 
 ## Configuration
 `Config.swift` holds the server URL (the deployed Cloudflare Worker) and the
-live Clerk publishable key — the same values used by `packages/web` and
-`packages/android`. Changing them requires a recompile.
+live Clerk publishable key — the same values `packages/web`
+uses. Changing them requires a recompile.

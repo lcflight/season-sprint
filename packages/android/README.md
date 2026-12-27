@@ -1,5 +1,7 @@
 # Season Sprint — Android
 
+> **End of life since December 2026.** Kept for reference; no longer built, tested or updated.
+
 Native Android client for Season Sprint, mirroring the iOS app (`packages/ios`) against the
 same Cloudflare Worker backend (`packages/server`). No server changes are required.
 
