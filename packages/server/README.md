@@ -100,26 +100,46 @@ curl -H "Authorization: $DEV_AUTH_TOKEN" \
 
 ## Creating a Database Migration
 
+> **A migration can delete users' data.** Always read the generated SQL. D1
+> ignores `PRAGMA foreign_keys=OFF`, so `DROP TABLE "User"` also deletes every
+> user's scores, goals and API keys, even when the file puts `User` back.
+
 Modify `prisma/schema.prisma`, then:
 
 ```bash
-# 1. Create the migration file
+# 1. Create the migration file. It prints the name, e.g. 0014_the_migration_name.sql
 pnpm wrangler d1 migrations create season-sprint-dev the_migration_name
 
-# 2. Generate the SQL diff
+# 2. Fill it with the difference between main's schema and yours
+git fetch origin
+git show origin/main:./prisma/schema.prisma > /tmp/main.prisma
 pnpm prisma migrate diff \
-    --from-url="file:.wrangler/state/v3/d1/miniflare-D1DatabaseObject/the_file_name.sqlite" \
-    --to-schema-datamodel ./prisma/schema.prisma \
+    --from-schema-datamodel /tmp/main.prisma \
+    --to-schema-datamodel prisma/schema.prisma \
     --script \
     --output migrations/NNNN_the_migration_name.sql
 
-# 3. Apply locally
+# 3. Read the SQL (see below), then check that it keeps existing rows
+pnpm run test
+
+# 4. Apply locally
 pnpm wrangler d1 migrations apply season-sprint-dev --local
 
-# 4. Back up the live database, then apply there
+# 5. Back up the live database, then apply there
 pnpm wrangler d1 export season-sprint-dev --remote --output <a file outside this repo>
 pnpm wrangler d1 migrations apply season-sprint-dev --remote
 ```
+
+- **Only your change should be in the file.** Don't compare with a database
+  instead (`--from-url`), or use `prisma db push` or `prisma migrate dev`. The
+  tables differ slightly from the schema, so those also rebuild `User` and drop
+  `ScrapeCache`, which isn't in the schema.
+- **If it has `DROP TABLE`,** Prisma is rebuilding that table, for example to make
+  a column required. That's only safe for a table no other table refers to. For
+  `User` and `FeatureFlag`, find a change that only needs `ALTER TABLE`, such as
+  adding an optional column.
+- **`tests/migrations.test.ts`** applies new migrations to a database with a row
+  in every table, and fails if any disappear.
 
 Deploying doesn't run migrations. If new code needs a new table or column, apply
 the migration **before** merging the code. The backup holds users' email
