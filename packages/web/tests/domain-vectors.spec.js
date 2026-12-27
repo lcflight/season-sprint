@@ -5,12 +5,7 @@ import thresholds from '@/data/worldTourRanks.json'
 import { useRankInfo } from '@/composables/useRankInfo'
 import { requiredPerDayFromBaseline, MS_PER_DAY } from '@/utils/chart'
 
-/**
- * Golden-vector guard for the World Tour *math* (the computed logic), extending
- * the data-table parity check in rank-parity.spec.js. The rank and pace formulas
- * are hand-ported into JS and Swift; these vectors pin the expected outputs. Only
- * the JS implementation is checked against them so far.
- */
+/** Known answers for the World Tour rank and pace maths. */
 
 describe('rank math golden vectors (web useRankInfo)', () => {
   it('has vectors to check', () => {

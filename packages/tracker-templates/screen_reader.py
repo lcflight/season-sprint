@@ -1,10 +1,13 @@
 """
 screen_reader.py — template-matching reader for THE FINALS' Modes screen.
 
+The original of the website's reader (packages/web/src/tracker/screenReader.js).
+Only used to make its templates (make_templates.py) and its test data
+(packages/web/scripts/make-tracker-fixtures.py); nothing here ships. Keep the
+two in step (same masks, thresholds and geometry).
+
 Finds World Tour score / Ranked score on the lobby's MODES tab without any
-OCR engine. Everything is plain numpy so the tracker has no PyTorch/EasyOCR
-dependency. packages/local-linux/season-tracker.c is a C port of this file;
-keep the two in step (same masks, thresholds and geometry).
+OCR engine. Everything is plain numpy.
 
 Two screens are read:
   * the lobby MODES tab (World Tour / Ranked panel at the bottom centre), and
@@ -236,18 +239,6 @@ class Templates:
         }
         return cls(modes=modes, headers=headers, digits=digits,
                    post_headers=post_headers, post_glyphs=post_glyphs, tiers=tiers)
-
-
-def find_templates_dir(script_dir: Path) -> Path:
-    """Installed builds ship templates next to the script; a repo checkout
-    keeps them in packages/tracker-templates."""
-    for cand in (script_dir / "templates", script_dir.parent / "tracker-templates"):
-        if (cand / "modes_tab.pgm").is_file():
-            return cand
-    raise FileNotFoundError(
-        f"template folder not found (looked in {script_dir / 'templates'} "
-        f"and {script_dir.parent / 'tracker-templates'})"
-    )
 
 
 # ── Colour masks ─────────────────────────────────────────────────────────────

@@ -25,40 +25,11 @@ pnpm-debug.log*
 
 /generated/prisma
 
-# Local tracker state
-packages/local-linux/.last-wtp
-packages/local-linux/.last-rank
-packages/local-linux/.capture-tmp.png
-packages/local-linux/tracker.log
-packages/local-linux/tracker.log.ocr_err
-packages/local-linux/watcher.log
-packages/local-linux/screenshots/
-packages/local-linux/debug_captures/
+# Retired apps, removed from the repo in December 2026. A computer that built
+# them can still have private files here (signing key, .env): never commit them.
+/packages/android/
+/packages/ios/
+/packages/local-linux/
+/packages/local-win/
 
-# Local tracker build artifacts + bytecode
-packages/local-linux/season-tracker
-packages/local-linux/season-watcher
-packages/local-linux/__pycache__/
-packages/local-linux/*.pyc
-
-# Local tracker OCR experiments / scratch (not part of the release; the only
-# shipped OCR file is ocr_preprocess.py — see package-linux.sh)
-packages/local-linux/bench_c
-packages/local-linux/bench_c.c
-packages/local-linux/bench_c_dbg
-packages/local-linux/bench_ocr.py
-packages/local-linux/bench_pipeline.py
-packages/local-linux/ocr_preprocess_test*.py
-packages/local-linux/ocr_test_results/
-
-# Windows tracker (Python) — venv, state, bytecode, installer output, logs
-packages/local-win/.venv/
-packages/local-win/.last-wtp
-packages/local-win/.last-rank
-packages/local-win/.tracker-pid
-packages/local-win/tracker.log
-packages/local-win/debug_captures/
-packages/local-win/__pycache__/
-packages/local-win/**/__pycache__/
-packages/local-win/dist/
 packages/tracker-templates/__pycache__/

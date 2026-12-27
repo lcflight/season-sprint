@@ -1,9 +1,9 @@
 // Template-matching reader for THE FINALS' score screens, for the in-browser
-// screen tracker. A port of packages/local-win/screen_reader.py (which
-// packages/local-linux/season-tracker.c also mirrors): keep all three in step,
-// with the same masks, thresholds and geometry. The comments there explain the
-// why. (Exception: only this one reads ranked season totals, "27,710 / 29,999";
-// the desktop trackers are retired.) tests/screenReader.spec.js checks this file against the Python reader.
+// screen tracker. A port of packages/tracker-templates/screen_reader.py: keep
+// the two in step, with the same masks, thresholds and geometry. The comments
+// there explain the why. (Exception: only this one reads ranked season totals,
+// "27,710 / 29,999".) tests/screenReader.spec.js checks it against readings
+// from the Python one.
 //
 // Two screens are read: the lobby MODES tab (World Tour / Ranked panel at the
 // bottom centre) and the post-match "WORLD TOUR SCORE" panel. Ranked shows the
@@ -878,7 +878,7 @@ function bestHeader(wmask, headers, s, d, scores) {
 /**
  * Gate -> header -> value on one frame. `opts.chromaSafe` reads the yellow
  * value by brightness (for video frames with half-resolution colour); without
- * it the reader matches the desktop trackers exactly. `opts.rankedAnchor` is
+ * it the reader matches the Python one exactly. `opts.rankedAnchor` is
  * the last saved ranked score, needed only for a ranked "X / 2,499" read.
  */
 export function readFrame(source, t, opts = {}) {

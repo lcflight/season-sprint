@@ -1,11 +1,15 @@
 # Tracker templates
 
-Template images the desktop trackers match against to read THE FINALS' score
-screens: the lobby MODES tab and the post-match "WORLD TOUR SCORE" panel. Shared by both trackers: Linux ([`season-tracker.c`](../local-linux/season-tracker.c))
-and Windows ([`screen_reader.py`](../local-win/screen_reader.py)). Both release
-builds copy this folder in as `templates/`.
+Template images the website's screen tracker
+([`packages/web/src/tracker`](../web/src/tracker)) matches against to read THE
+FINALS' score screens: the lobby MODES tab and the post-match "WORLD TOUR SCORE"
+panel. The website's build includes them.
 
-All files are binary PGMs cut from 2560x1440 screenshots. The trackers rescale
+`make_templates.py` cuts new ones from screenshots. `screen_reader.py` is the
+original Python version of the website's reader, used to make templates and to
+produce the readings the website's tests are checked against.
+
+All files are binary PGMs cut from 2560x1440 screenshots. The tracker rescales
 them by monitor height, since the game UI scales with vertical resolution.
 
 | File | What it is | Source |
@@ -46,8 +50,7 @@ scores the best variant of each digit, so add a variant when one rendering of
 a digit doesn't match the existing template well.
 
 Check margins after any change: `python make_templates.py check shot.png` on
-each screenshot you have, plus both trackers' cross-check (see the tracker
-READMEs).
+each screenshot you have, and run the website's tests.
 
 ## Ranked
 
@@ -60,7 +63,7 @@ total, the readers:
    right = next). They must agree: right is one tier up, or Tier 4 after a
    Tier 1;
 2. place the read in the league nearest the last saved ranked score from
-   this season, which the trackers fetch from the server;
+   this season, which the tracker fetches from the server;
 3. refuse a result more than 2,000 RS from that saved score (1,000 if the
    tier couldn't be read), rather than guess.
 

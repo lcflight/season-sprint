@@ -32,7 +32,7 @@ export function useGraphSettings(storageKey) {
   const showDeviationWedge = ref(false)
   const showPaceGraph = ref(true)
   // How the "points earned per day" series renders in the pace graph: 'bars'
-  // (default, matching the mobile apps) or 'line'.
+  // (default) or 'line'.
   const paceEarnedStyle = ref('bars')
 
   function buildKey() {
