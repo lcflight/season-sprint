@@ -1,0 +1,64 @@
+<svg viewBox="0 0 600 400" width="600" height="400" role="img" aria-label="Line chart" class="nav-disabled">
+<defs>
+<clipPath id="plot-clip">
+<rect x="40" y="40" width="520" height="320">
+</rect>
+</clipPath>
+</defs>
+<g class="axes">
+<line x1="40" y1="360" x2="560" y2="360">
+</line>
+<line x1="40" y1="40" x2="40" y2="360">
+</line>
+</g>
+<g clip-path="url(#plot-clip)">
+<g transform="translate(0, 0) scale(1)">
+<g class="grid">
+<line x1="40" x2="560" y1="104" y2="104">
+</line>
+<line x1="40" x2="560" y1="168" y2="168">
+</line>
+<line x1="40" x2="560" y1="232" y2="232">
+</line>
+<line x1="40" x2="560" y1="296" y2="296">
+</line>
+<line x1="40" x2="40" y1="40" y2="360">
+</line>
+<line x1="170" x2="170" y1="40" y2="360">
+</line>
+<line x1="300" x2="300" y1="40" y2="360">
+</line>
+<line x1="430" x2="430" y1="40" y2="360">
+</line>
+<line x1="560" x2="560" y1="40" y2="360">
+</line>
+</g>
+<path d="M40,360 L78.8785046728972,322.3529411764706 L132.33644859813086,247.05882352941174 L190.65420560747663,174.45378151260502 L263.5514018691589,96.47058823529413 L360.74766355140184,40" class="line">
+</path>
+<g class="point">
+<circle cx="78.8785046728972" cy="322.3529411764706" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="132.33644859813086" cy="247.05882352941174" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="190.65420560747663" cy="174.45378151260502" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="263.5514018691589" cy="96.47058823529413" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="360.74766355140184" cy="40" r="3">
+</circle>
+</g>
+</g>
+</g>
+<text class="axis-label" x="22" y="200" text-anchor="middle" transform="rotate(-90 22 200)">Total Fans</text>
+<text class="axis-label" x="300" y="396" text-anchor="middle">Season Timeline</text>
+<rect class="interaction-overlay" x="40" y="40" width="520" height="320">
+</rect>
+</svg>

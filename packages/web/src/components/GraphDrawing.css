@@ -1,0 +1,200 @@
+svg {
+  width: 100%;
+  height: auto;
+  /* Enable custom gestures */
+  touch-action: none;
+  cursor: default;
+}
+
+svg.nav-disabled {
+  touch-action: auto;
+}
+
+.interaction-overlay {
+  fill: transparent;
+  cursor: grab;
+}
+.interaction-overlay:active {
+  cursor: grabbing;
+}
+
+.axes line {
+  stroke: color-mix(in oklab, var(--primary) 35%, #1f2937);
+  stroke-width: 1.25;
+}
+
+.rank-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.grid line {
+  stroke: color-mix(in oklab, var(--primary) 14%, #374151);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--accent) 60%, transparent));
+}
+
+.placement-baseline {
+  fill: none;
+  stroke: color-mix(in oklab, var(--accent) 55%, #9ca3af);
+  stroke-width: 2;
+  stroke-dasharray: 4 5;
+  opacity: 0.55;
+}
+
+.proj {
+  fill: none;
+  stroke: color-mix(in oklab, var(--primary) 45%, #9ca3af);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+}
+
+.proj-from-last {
+  stroke: var(--success);
+}
+
+.deviation-wedge {
+  fill: var(--accent);
+  opacity: 0.08;
+  stroke: none;
+}
+
+.proj-average-pace {
+  stroke: var(--accent);
+  stroke-dasharray: 4 4;
+  opacity: 0.5;
+}
+
+.point circle {
+  fill: var(--danger);
+  filter: drop-shadow(0 0 4px rgba(255, 61, 127, 0.65));
+}
+
+/* Previous-season overlay line + points (faint, dashed, behind current line) */
+.overlay-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  opacity: 0.55;
+}
+
+.overlay-point circle {
+  fill: var(--primary);
+  opacity: 0.5;
+}
+
+/* Pace graph */
+.pace-axis {
+  stroke: color-mix(in oklab, var(--primary) 35%, #1f2937);
+  stroke-width: 1.25;
+}
+
+.pace-zero-line {
+  stroke: color-mix(in oklab, var(--primary) 30%, #6b7280);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.pace-zero-label {
+  fill: color-mix(in oklab, var(--primary) 45%, #9ca3af);
+  font-size: 8px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.pace-line {
+  fill: none;
+  stroke-width: 2;
+}
+
+.pace-line-required {
+  stroke: color-mix(in oklab, var(--primary) 45%, #9ca3af);
+  stroke-dasharray: 5 5;
+}
+
+.pace-line-earned {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--accent) 50%, transparent));
+}
+
+.pace-bar-earned {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+
+.pace-point-required circle {
+  fill: color-mix(in oklab, var(--primary) 55%, #9ca3af);
+}
+
+.pace-point-earned circle {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--accent) 50%, transparent));
+}
+
+.pace-legend {
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.pace-legend-required {
+  fill: color-mix(in oklab, var(--primary) 55%, #9ca3af);
+}
+
+.pace-legend-earned {
+  fill: var(--accent);
+}
+
+.labels text {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.axis-label {
+  font-size: 11px;
+  fill: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.chart-blurred {
+  filter: blur(4px);
+  opacity: 0.4;
+  transition:
+    filter 0.3s,
+    opacity 0.3s;
+  pointer-events: none;
+}
+
+/* Recenter button floats inside chart-wrapper */
+.recenter-btn {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 10;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--surface) 85%, #000);
+  border: 1px solid color-mix(in oklab, var(--primary) 30%, var(--surface));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+.recenter-btn:hover {
+  background: color-mix(in oklab, var(--surface) 90%, #000);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.5),
+    0 0 0 3px var(--ring);
+}

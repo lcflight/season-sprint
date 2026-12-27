@@ -17,6 +17,7 @@ import { loadSeasonJson } from '@/utils/season'
 import { setAppModeForTests } from '@/composables/useAppMode'
 import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
 import LineGraph from '@/components/LineGraph.vue'
+import GraphDrawing from '@/components/GraphDrawing.vue'
 import WT_RANKS from '@/data/worldTourRanks.json'
 import WT_RANKS_BY_SEASON from '@/data/worldTourRanksBySeason.json'
 import { start } from './helpers/component'
@@ -67,6 +68,8 @@ const look = async (vm, key) => {
   vm.selectedSeasonKey = key
   await nextTick()
 }
+/** How many scores of the compared season are drawn. */
+const compared = async () => (await graph.html()).split('class="overlay-point"').length - 1
 
 beforeEach(() => {
   account.reset()
@@ -305,7 +308,7 @@ describe('seasons', () => {
     const vm = await open()
     vm.overlaySeasonKey = 'Season 11'
     await nextTick()
-    expect([vm.overlayScaledPoints.length, vm.scaledPoints.length]).toEqual([3, 5])
+    expect([await compared(), vm.scaledPoints.length]).toEqual([3, 5])
     await look(vm, 'Season 11')
     expect(vm.overlaySeasonKey).toBe('')
   })
@@ -324,7 +327,7 @@ describe('seasons', () => {
     await nextTick()
     vm.points.splice(0, 3)
     await nextTick()
-    expect([vm.overlaySeasonKey, vm.overlayScaledPoints.length, vm.seasonModuleDisabled]).toEqual(['', 0, true])
+    expect([vm.overlaySeasonKey, await compared(), vm.seasonModuleDisabled]).toEqual(['', 0, true])
   })
 
   it('can compare a past season with this one', async () => {
@@ -333,7 +336,7 @@ describe('seasons', () => {
     expect(vm.overlayOptions.map((s) => s.name)).toEqual(['PRIME TIME'])
     vm.overlaySeasonKey = 'PRIME TIME'
     await nextTick()
-    expect([vm.overlayStart, vm.overlayEnd, vm.overlayScaledPoints.length]).toEqual(['2026-10-20', '2027-02-04', 5])
+    expect([vm.overlayStart, vm.overlayEnd, await compared()]).toEqual(['2026-10-20', '2027-02-04', 5])
     expect(await graph.html()).toContain('PRIME TIME (overlay, aligned by day)')
   })
 
@@ -574,5 +577,125 @@ describe('the drawing', () => {
     account.goals['world-tour'] = 'Emerald 4'
     await open()
     await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-phone.txt')
+  })
+
+  const settings = (chosen) => store.set(SETTINGS, JSON.stringify(chosen))
+
+  it('is unchanged with every extra line', async () => {
+    settings({ enableNavigation: true, showAveragePace: true, showDeviationWedge: true, paceEarnedStyle: 'line' })
+    account.goals['world-tour'] = 'Emerald 4'
+    await open()
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-extras.txt')
+  })
+
+  it('is unchanged without ranks and pace', async () => {
+    settings({ showRankOverlay: false, showPaceGraph: false })
+    await open()
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-plain.txt')
+  })
+
+  it('is unchanged in ranked, which starts at the placement', async () => {
+    account.give({ '2026-11-02': 21000, '2026-11-20': 26500, '2026-12-20': 24000 }, 'ranked')
+    account.goals.ranked = 'Platinum 4'
+    const ranks = [
+      { badge: 'Gold 4', points: 20000 },
+      { badge: 'Platinum 4', points: 30000 },
+    ]
+    await open({ mode: 'ranked', goalOptions: ranks, seasonGoalOptions: {}, yAxisLabel: 'Rank Score', unit: 'RS' })
+    await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-ranked.txt')
+  })
+
+  it("fills the phone's screen", async () => {
+    let frame = { width: 390.4, height: 512 }
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(tell) {
+          this.observe = () => tell([{ contentRect: frame }])
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    setAppModeForTests({ app: true })
+    const vm = await open()
+    vm.chartFrame = {}
+    await nextTick()
+    expect(await drawing()).toMatch(/viewBox="0 0 390 512" width="390" height="512"/)
+    expect(vm.scaledPoints.every((p) => p.x >= 24 && p.x <= 366 && p.y >= 24 && p.y <= 488)).toBe(true)
+    frame = { width: 700, height: 90 } // on its side: too low to read, so the page scrolls
+    vm.chartFrame = {}
+    await nextTick()
+    expect(await drawing()).toMatch(/viewBox="0 0 700 180"/)
+  })
+
+  it('names today on a phone, unless it would run into the ends', async () => {
+    setAppModeForTests({ app: true })
+    const dates = async () => [...(await drawing()).matchAll(/class="app-date"[^>]*>\s*([^<]*?)\s*</g)].map((m) => m[1])
+    await look(await open(), 'Season 11')
+    expect(await dates()).toEqual(['Jul 9', 'Oct 19'])
+    await open()
+    expect(await dates()).toEqual(['Oct 20', 'Feb 4', 'Today'])
+    vi.setSystemTime(new Date('2026-10-25T12:00:00Z'))
+    await open()
+    expect(await dates()).toEqual(['Oct 20', 'Feb 4'])
+  })
+
+  it('blurs while loading and when the scores are out of reach', async () => {
+    const vm = await open()
+    expect(await drawing()).not.toContain('chart-blurred')
+    vm.isLoading = true
+    expect(await drawing()).toContain('chart-blurred')
+    expect(await graph.html()).toContain('Loading data...')
+    vm.isLoading = false
+    vm.loadError = 'No connection'
+    expect(await drawing()).toContain('chart-blurred')
+    expect(await graph.html()).toContain('No connection')
+  })
+
+  describe('zooming and moving', () => {
+    /** The graph, 1200 pixels wide on screen: twice its own 600. */
+    async function onScreen(chosen) {
+      settings(chosen)
+      const chart = drawn(await open())
+      chart.vm.svgRef = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }) }
+      return chart
+    }
+    const drawn = ({ size, geometry, settings }) => start(GraphDrawing, { size, geometry, settings })
+    const at = (clientX, clientY, more) => ({ clientX, clientY, preventDefault() {}, currentTarget: {}, ...more })
+
+    it('zooms to the pointer, drags, and recenters', async () => {
+      const { vm, html } = await onScreen({ enableNavigation: true, navSensitivity: 1 })
+      expect(await html()).not.toContain('recenter-btn')
+      vm.onWheel(at(600, 400, { deltaY: -10000 }))
+      expect(vm.plotTransform).toBe('translate(-300, -200) scale(2)') // twice the size, the middle stays put
+      vm.onPointerDown(at(600, 400, { pointerId: 1 }))
+      vm.onPointerMove(at(620, 380, { pointerId: 1 }))
+      vm.onPointerUp({ pointerId: 1 })
+      vm.onPointerMove(at(900, 380, { pointerId: 1 })) // let go
+      expect(vm.plotTransform).toBe('translate(-290, -210) scale(2)')
+      expect(await html()).toContain('transform="translate(-290, -210) scale(2)"')
+      expect(await html()).toContain('recenter-btn')
+      vm.resetView()
+      expect(vm.plotTransform).toBe('translate(0, 0) scale(1)')
+    })
+
+    it('goes faster with a higher sensitivity', async () => {
+      const zoom = async (navSensitivity) => {
+        const { vm } = await onScreen({ enableNavigation: true, navSensitivity })
+        vm.onWheel(at(600, 400, { deltaY: -100 }))
+        return Number(vm.plotTransform.match(/scale\((.*)\)/)[1])
+      }
+      expect(await zoom(2)).toBeGreaterThan(await zoom(1))
+    })
+
+    it('stays put unless turned on in the settings', async () => {
+      const { vm, html } = await onScreen({ enableNavigation: false })
+      vm.onWheel(at(600, 400, { deltaY: -10000 }))
+      vm.onPointerDown(at(600, 400, { pointerId: 1 }))
+      vm.onPointerMove(at(620, 380, { pointerId: 1 }))
+      expect(vm.plotTransform).toBe('translate(0, 0) scale(1)')
+      expect(await html()).toContain('nav-disabled')
+    })
   })
 })
