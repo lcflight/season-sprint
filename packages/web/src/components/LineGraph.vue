@@ -467,7 +467,6 @@
 import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
 import { useAuth } from '@clerk/vue'
 import { dateToMs, formatDate } from '@/utils/date'
-import { buildCSV } from '@/utils/csv'
 import { seasonsWithDataKeys } from '@/utils/chart'
 import { resolveSeasonGoals, seasonOrdinal } from '@/utils/seasonGoals'
 import { useRankInfo } from '@/composables/useRankInfo'
@@ -482,6 +481,7 @@ import { useGoalCelebration } from '@/composables/useGoalCelebration'
 import { useGoalSync } from '@/composables/useGoalSync'
 import { useElementSize } from '@/composables/useElementSize'
 import { usePointsData } from '@/composables/usePointsData'
+import { useRecordActions } from '@/composables/useRecordActions'
 import { useChartGeometry } from '@/composables/useChartGeometry'
 import GoalControls from '@/components/GoalControls.vue'
 import GoalSlam from '@/components/GoalSlam.vue'
@@ -742,9 +742,12 @@ const chartGoal = computed(() =>
   activeGoalOptions.value.length && !activeGoalOptions.value[selectedGoalIndex.value] ? null : goalWinPoints.value,
 )
 
-// Modal state
-const showImportModal = ref(false)
+// The buttons under the graph
 const showPointsModal = ref(false)
+const { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabel, onClear } = useRecordActions({
+  points,
+  clearPoints,
+})
 
 // Chart geometry (domains, scales, line/projection paths, pace sub-graph data).
 // Pure reactive derivations — see useChartGeometry.
@@ -942,28 +945,6 @@ function onSelectGoal(idx) {
   if (selectedGoal.value && !isViewingPastSeason.value) goalSync.pick(selectedGoal.value.badge)
 }
 
-// Export CSV
-function exportCSV() {
-  const csv = buildCSV(points)
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `line-data-${formatDate(new Date())}.csv`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
-
-function openImportModal() {
-  showImportModal.value = true
-}
-
-function closeImportModal() {
-  showImportModal.value = false
-}
-
 function openPointsModal() {
   showPointsModal.value = true
 }
@@ -971,26 +952,6 @@ function openPointsModal() {
 function closePointsModal() {
   showPointsModal.value = false
 }
-
-// Clearing deletes every record in this mode, on the server too. On a phone the
-// button is easy to hit by accident, so the app layout asks for a second tap.
-const confirmingClear = ref(false)
-let confirmTimer = null
-const clearLabel = computed(() => {
-  if (!isApp.value) return 'Clear'
-  return confirmingClear.value ? `Tap again to delete all ${points.length} records` : 'Delete all records'
-})
-function onClear() {
-  clearTimeout(confirmTimer)
-  if (isApp.value && !confirmingClear.value) {
-    confirmingClear.value = true
-    confirmTimer = setTimeout(() => (confirmingClear.value = false), 4000)
-    return
-  }
-  confirmingClear.value = false
-  clearPoints()
-}
-onBeforeUnmount(() => clearTimeout(confirmTimer))
 
 // (Removed per design) newDate is managed by parent when adding custom points.
 
