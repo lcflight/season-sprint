@@ -57,6 +57,7 @@ export const resolveAuth: MiddlewareHandler<Env> = async (c, next) => {
     c.set("auth", {
       userId: user.clerkUserId,
       email: user.email || undefined,
+      viaApiKey: true,
     });
     return next();
   }
@@ -72,3 +73,10 @@ export const resolveAuth: MiddlewareHandler<Env> = async (c, next) => {
   return next();
 };
 
+/** For what only the signed-in person may do, not a script holding their key. */
+export const refuseApiKeys: MiddlewareHandler<Env> = async (c, next) => {
+  if (c.get("auth").viaApiKey) {
+    return c.text("Not available with an API key", 403);
+  }
+  return next();
+};

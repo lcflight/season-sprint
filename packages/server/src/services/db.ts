@@ -1,4 +1,4 @@
-import { PrismaD1 } from "@prisma/adapter-d1";
+import { createD1Adapter } from "./d1Adapter";
 import { Prisma, PrismaClient } from "../generated/prisma";
 import type { CreateBadgeSampleInput } from "@season-sprint/shared";
 
@@ -20,7 +20,7 @@ export class DbService {
 
   constructor(d1: D1Database) {
     this.prisma = new PrismaClient({
-      adapter: new PrismaD1(d1),
+      adapter: createD1Adapter(d1),
     });
   }
 

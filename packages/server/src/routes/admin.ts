@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   CreateFlagInputSchema,
@@ -9,6 +9,7 @@ import {
 } from "@season-sprint/shared";
 import type { Env } from "../index";
 import { requireAdmin, allowlist } from "../middleware/admin";
+import { refuseApiKeys } from "../middleware/auth";
 import { audit } from "../utils/audit";
 import { badgeMetrics } from "../utils/badgeMetrics";
 
@@ -16,6 +17,13 @@ const admin = new Hono<Env>();
 
 // Every route here is admin-only.
 admin.use("*", requireAdmin);
+
+// An admin's API key only reaches the badge samples, which Badge Lab uses. The
+// rest, such as making someone an admin, needs the admin to be signed in.
+const API_KEY_PATHS = /^\/admin\/badge-(samples|metrics)(\/|$)/;
+const limitApiKeys: MiddlewareHandler<Env> = (c, next) =>
+  API_KEY_PATHS.test(c.req.path) ? next() : refuseApiKeys(c, next);
+admin.use("*", limitApiKeys);
 
 // ── Flags ─────────────────────────────────────────────────────────────────
 

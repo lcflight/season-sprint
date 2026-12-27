@@ -36,7 +36,8 @@ web ── HTTPS + live WebSocket ─► server ──┼─ Clerk           sig
 ```
 
 - **Sign-in** is Clerk: `web` sends a session token. Scripts can use a personal API
-  key (`sk_…`) made in the website's settings.
+  key (`sk_…`) made in the website's settings. A key reads and saves scores and goals;
+  managing keys, live updates and the admin page need a sign-in.
 - **Scores** are season totals, one per user, day and game mode (`world-tour` or
   `ranked`).
 - **Goals** are one rank per user and mode, so every device shows the same one.
