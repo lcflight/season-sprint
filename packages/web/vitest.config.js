@@ -9,6 +9,9 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     environment: 'node',
+    // Processes, not threads: only a process can change time zone, which
+    // useSeasons.spec.js does.
+    pool: 'forks',
   },
   resolve: {
     alias: {

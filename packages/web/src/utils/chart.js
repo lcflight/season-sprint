@@ -1,5 +1,5 @@
 // Chart math utilities (pure)
-import { dateToMs, msToDateInput } from './date'
+import { addDays, dateToMs, msToDateInput } from './date'
 
 export const MS_PER_DAY = 86400000
 
@@ -229,7 +229,9 @@ export function mapOverlayByDayOfSeason(overlayPoints, overlayStartMs, viewedSta
   for (const p of overlayPoints) {
     const ms = dateToMs(p.date)
     if (!isFinite(ms)) continue
-    const mappedMs = viewedStartMs + (ms - overlayStartMs)
+    // Whole days, not hours: a season has a 23 or 25 hour day when the clocks change.
+    const day = Math.round((ms - overlayStartMs) / MS_PER_DAY)
+    const mappedMs = addDays(new Date(viewedStartMs), day).getTime()
     if (isFinite(viewedEndMs) && mappedMs > viewedEndMs) continue
     out.push({ date: msToDateInput(mappedMs), y: p.y })
   }

@@ -74,6 +74,16 @@ export function msToDateInput(ms) {
   return formatDate(new Date(ms))
 }
 
+/**
+ * The date in a server timestamp ("2026-10-20T00:00:00.000Z" is 2026-10-20). The
+ * server's dates are days, not moments: in local time that one is still the
+ * evening of the 19th in the US. '' if it isn't a date.
+ */
+export function serverDay(iso) {
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10)
+}
+
 export function addDays(d, n) {
   const dt = typeof d === 'string' ? parseDateLocal(d) : new Date(d.getFullYear(), d.getMonth(), d.getDate())
   dt.setDate(dt.getDate() + n)

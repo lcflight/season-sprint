@@ -1,7 +1,10 @@
 // Ranked reads are placed next to the last saved ranked score (the "anchor",
 // see rankedTotal in screenReader.js). Only this season's records count.
 
-/** Start (ms) of the season running at nowMs: the latest start not after it. */
+/**
+ * Start (ms) of the season running at nowMs: the latest start not after it. For
+ * the player's own date, pass that date at midnight UTC, like the server's dates.
+ */
 export function currentSeasonStart(seasons, nowMs) {
   let best = null
   for (const s of seasons || []) {

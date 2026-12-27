@@ -161,7 +161,7 @@ async function refreshRankedAnchor() {
       loadSeasonJson().catch(() => null),
     ])
     if (run !== sessionId) return // restarted since: this may be out of date
-    const seasonStart = currentSeasonStart(seasonJson?.seasons, Date.now())
+    const seasonStart = currentSeasonStart(seasonJson?.seasons, new Date(formatDate(new Date())).getTime())
     if (wtRecords) savedScores['world-tour'] = state.worldTourAnchor = rankedAnchorFrom(wtRecords, seasonStart)
     const latest = rankedAnchorFrom(records, seasonStart)
     savedScores.ranked = latest
