@@ -4,7 +4,8 @@ import { clamp } from '@/utils/date'
 /**
  * Encapsulates pan/zoom interaction logic for an SVG element.
  *
- * @param {{ width, height, padding }} dimensions - SVG dimensions, as numbers or refs
+ * @param {{ width, height, padding, svgHeight }} dimensions - the chart's size, as numbers or
+ *        refs. svgHeight is the whole drawing's: taller than the chart with the pace graph below it
  * @param {import('vue').Ref<boolean>} enableNavigation - whether pan/zoom is active
  * @param {import('vue').Ref<number>} navSensitivity - sensitivity multiplier
  */
@@ -13,6 +14,7 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     width: unref(dimensions.width),
     height: unref(dimensions.height),
     padding: unref(dimensions.padding),
+    svgHeight: unref(dimensions.svgHeight),
   })
   const svgRef = ref(null)
   const zoomScale = ref(1)
@@ -57,12 +59,12 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
   }
 
   function svgPointFromEvent(evt) {
-    const { width, height } = size()
+    const { width, svgHeight } = size()
     const svg = svgRef.value
     if (!svg) return { x: 0, y: 0 }
     const rect = svg.getBoundingClientRect()
     const x = ((evt.clientX - rect.left) / rect.width) * width
-    const y = ((evt.clientY - rect.top) / rect.height) * height
+    const y = ((evt.clientY - rect.top) / rect.height) * svgHeight
     return { x, y }
   }
 
@@ -115,7 +117,7 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
   }
 
   function onPointerMove(evt) {
-    const { width, height } = size()
+    const { width, svgHeight } = size()
     if (!enableNavigation.value) return
     if (!pointers.has(evt.pointerId)) return
     updatePointer(evt)
@@ -123,7 +125,7 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
       const dx = evt.clientX - lastPos.x
       const dy = evt.clientY - lastPos.y
       translate.x += dx * (width / svgRef.value.getBoundingClientRect().width) * navSensitivity.value
-      translate.y += dy * (height / svgRef.value.getBoundingClientRect().height) * navSensitivity.value
+      translate.y += dy * (svgHeight / svgRef.value.getBoundingClientRect().height) * navSensitivity.value
       clampTranslate()
       lastPos = { x: evt.clientX, y: evt.clientY }
     } else if (pointers.size === 2) {
@@ -133,7 +135,7 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
       if (lastMid && lastDist) {
         const rect = svgRef.value.getBoundingClientRect()
         const mx = ((mid.x - rect.left) / rect.width) * width
-        const my = ((mid.y - rect.top) / rect.height) * height
+        const my = ((mid.y - rect.top) / rect.height) * svgHeight
         const scaleChange = dist / lastDist
         const oldScale = zoomScale.value
         const newScale = clampScale(oldScale * scaleChange)

@@ -12,6 +12,8 @@ export default defineConfig({
     // Processes, not threads: only a process can change time zone, which
     // useSeasons.spec.js does.
     pool: 'forks',
+    // Compiled as for a browser, with its refs and listeners (tests/helpers/screen.js).
+    testTransformMode: { web: ['**/graphOnScreen.spec.js'] },
   },
   resolve: {
     alias: {

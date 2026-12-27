@@ -300,7 +300,7 @@ const appDates = computed(() => {
 })
 
 const { svgRef, plotTransform, isOutOfDefault, resetView, onWheel, onPointerDown, onPointerMove, onPointerUp } =
-  usePanZoom({ width, height, padding }, enableNavigation, navSensitivity)
+  usePanZoom({ width, height, padding, svgHeight }, enableNavigation, navSensitivity)
 </script>
 
 <style scoped src="./GraphDrawing.css"></style>
