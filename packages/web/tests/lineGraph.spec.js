@@ -76,6 +76,17 @@ it('names the mode above the graph', async () => {
 })
 
 describe('goals', () => {
+  it.each([['a computer', false], ['a phone', true]])('aims at nothing until a goal is picked, on %s', async (_, phone) => {
+    setAppModeForTests({ app: phone })
+    const vm = await open()
+    expect(goal(vm)).toBeUndefined()
+    expect([vm.chartGoal, vm.showGoalLines]).toEqual([null, false])
+    expect(await graph.html()).not.toContain('Required/day')
+    await pick(vm, 'Emerald 1')
+    expect([vm.chartGoal, vm.showGoalLines]).toEqual([444000, true])
+    if (!phone) expect(await graph.html()).toContain('Required/day')
+  })
+
   it('saves a picked goal to the account and shows it on the next visit', async () => {
     let vm = await open()
     await pick(vm, 'Platinum 4')

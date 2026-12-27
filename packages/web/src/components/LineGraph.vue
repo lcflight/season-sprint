@@ -844,11 +844,12 @@ const {
   onConnected: () => goalSync.sync(),
 });
 
-// The goal the chart is drawn for. This season's goal means nothing in a past
-// season, which may even count something else (win points, not fans), so there
-// it's null unless it's one of that season's own ranks.
+// The goal the chart is drawn for: null unless it's one of the ranks of the
+// season on screen. Before a goal is picked the saved number is only a
+// placeholder, and this season's goal means nothing in a past one, which may
+// even count something else (win points, not fans).
 const chartGoal = computed(() =>
-  isViewingPastSeason.value && !activeGoalOptions.value[selectedGoalIndex.value] ? null : goalWinPoints.value
+  activeGoalOptions.value.length && !activeGoalOptions.value[selectedGoalIndex.value] ? null : goalWinPoints.value
 );
 
 // Modal state
