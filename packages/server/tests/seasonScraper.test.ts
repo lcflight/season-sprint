@@ -5,9 +5,7 @@ import {
   getCachedSeasons,
   scrapeAndStore,
 } from "../src/services/seasonScraper";
-import { Miniflare } from "miniflare";
-import fs from "fs";
-import path from "path";
+import { createTestD1 } from "./helpers/d1";
 
 // Minimal wikitable HTML fixture matching the real wiki structure
 const WIKI_HTML = `
@@ -222,31 +220,6 @@ describe("seasonScraper", () => {
 
   describe("D1 cache operations", () => {
     let d1: D1Database;
-
-    async function createTestD1(): Promise<D1Database> {
-      const mf = new Miniflare({
-        modules: true,
-        script:
-          "export default { fetch() { return new Response('ok'); } }",
-        d1Databases: { DB: "test-db" },
-      });
-      const db = await mf.getD1Database("DB");
-
-      // Apply all migrations
-      const migrationsDir = path.resolve(__dirname, "../migrations");
-      const files = fs.readdirSync(migrationsDir).sort();
-      for (const file of files) {
-        const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
-        const stripped = sql.replace(/--.*$/gm, "");
-        const statements = stripped
-          .split(";")
-          .map((s) => s.replace(/\s+/g, " ").trim())
-          .filter((s) => s.length > 0);
-        await db.batch(statements.map((s) => db.prepare(s)));
-      }
-
-      return db;
-    }
 
     beforeEach(async () => {
       d1 = await createTestD1();
