@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { CreateDeletionRequestInputSchema } from "@season-sprint/shared";
 import { DbService } from "./services/db";
 import { cors } from "hono/cors";
-import { getAuth } from "@hono/clerk-auth";
+import { secureHeaders } from "hono/secure-headers";
 import { getCachedSeasons, scrapeAndStore } from "./services/seasonScraper";
 import { clerkOrDevToken, resolveAuth } from "./middleware/auth";
 import getEmail from "./getEmail";
@@ -49,6 +49,27 @@ const app = new Hono<Env>();
 
 app.use("*", cors());
 
+// Baseline response-hardening headers. This is a JSON API consumed cross-origin
+// by the browser SPA via `fetch` (CORS mode), so the cross-origin isolation
+// headers (CORP/COOP/COEP) and CSP are deliberately left OFF — they govern
+// no-cors embeds, not the CORS fetches the app makes, and enabling them risks
+// breaking legitimate cross-origin consumption. HSTS/nosniff/frame-deny/
+// referrer are safe here. (The HTML origins app.* and www.* get their own
+// headers at the edge — see the hardening PR notes.)
+app.use(
+  "*",
+  secureHeaders({
+    strictTransportSecurity: "max-age=63072000; includeSubDomains",
+    xContentTypeOptions: "nosniff",
+    xFrameOptions: "DENY",
+    referrerPolicy: "no-referrer",
+    crossOriginResourcePolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    xXssProtection: false,
+  })
+);
+
 // Type guard for D1 bindings without using any
 const hasPrepare = (db: unknown): db is D1Database => {
   return !!db && typeof (db as { prepare?: unknown }).prepare === "function";
@@ -63,11 +84,10 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.get("/", (c) => {
-  const auth = getAuth(c);
-  console.log({ auth });
-  return c.text("Hello Hono!");
-});
+// Unauthenticated health/root endpoint. Must NOT call getAuth() here: this
+// route is registered before the Clerk middleware runs, so getAuth() would
+// throw and return a 500. Keep it a plain, side-effect-free 200.
+app.get("/", (c) => c.text("Season Sprint API"));
 
 // Public endpoint — no auth required
 app.get("/seasons", async (c) => {

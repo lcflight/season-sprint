@@ -33,6 +33,10 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') })
 
 module.exports = defineConfig({
   transpileDependencies: true,
+  // Don't emit JS source maps in the production build: they expose the full
+  // original source (and bloat the deploy). The repo is public so this leaks
+  // nothing new, but there's no reason to serve them from app.seasonsprint.com.
+  productionSourceMap: false,
   // Browser tab title (and the <noscript> fallback message). Without this,
   // html-webpack-plugin falls back to the package name ("web").
   chainWebpack: (config) => {
