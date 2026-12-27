@@ -227,6 +227,7 @@ describe('the drawing', () => {
     vm.overlaySeasonKey = 'Season 11'
     await nextTick()
     await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-compare.txt')
+    // Not how it should look: this season's goal squashes the past season flat.
     await look(vm, 'Season 11')
     await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-past-season.txt')
   })
