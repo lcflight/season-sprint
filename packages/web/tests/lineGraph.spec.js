@@ -317,6 +317,123 @@ describe('seasons', () => {
     await nextTick()
     expect(vm.selectedSeasonKey).toBe('PRIME TIME')
   })
+
+  it('stops comparing when the last score of the other season is gone', async () => {
+    const vm = await open()
+    vm.overlaySeasonKey = 'Season 11'
+    await nextTick()
+    vm.points.splice(0, 3)
+    await nextTick()
+    expect([vm.overlaySeasonKey, vm.overlayScaledPoints.length, vm.seasonModuleDisabled]).toEqual(['', 0, true])
+  })
+
+  it('can compare a past season with this one', async () => {
+    const vm = await open()
+    await look(vm, 'Season 11')
+    expect(vm.overlayOptions.map((s) => s.name)).toEqual(['PRIME TIME'])
+    vm.overlaySeasonKey = 'PRIME TIME'
+    await nextTick()
+    expect([vm.overlayStart, vm.overlayEnd, vm.overlayScaledPoints.length]).toEqual(['2026-10-20', '2027-02-04', 5])
+    expect(await graph.html()).toContain('PRIME TIME (overlay, aligned by day)')
+  })
+
+  it('lists the choices, marking this season', async () => {
+    await open()
+    const choices = [...(await graph.html()).matchAll(/<option[^>]*>([^<]*)</g)].map(([, label]) => label.trim())
+    expect(choices.filter((c) => /None|Season|PRIME/.test(c))).toEqual([
+      'PRIME TIME (current)',
+      'Season 11',
+      'None',
+      'Season 11',
+    ])
+  })
+
+  it('offers this season before it has any scores', async () => {
+    account.reset()
+    account.give(LAST_SEASON)
+    const vm = await open()
+    expect(vm.seasonOptions.map((s) => s.name)).toEqual(['PRIME TIME', 'Season 11'])
+    expect([vm.selectedSeasonKey, vm.seasonModuleDisabled]).toEqual(['PRIME TIME', false])
+  })
+
+  it('knows the season before it asks for the scores', async () => {
+    let answer
+    vi.mocked(loadSeasonJson).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const opening = open()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(account.api.getRecords).not.toHaveBeenCalled()
+    answer({ seasons: SEASONS, currentSeason: SEASONS[2] })
+    expect((await opening).scaledPoints).toHaveLength(5)
+  })
+
+  it('always opens on this season', async () => {
+    await look(await open(), 'Season 11')
+    const vm = await open()
+    expect([vm.selectedSeasonKey, vm.isViewingPastSeason]).toEqual(['PRIME TIME', false])
+    expect(graph.emitted.filter(([name]) => name === 'read-only')).toEqual([['read-only', false]])
+  })
+
+  it("tells the page which season's ranks are on screen, and when they are known for sure", async () => {
+    const vm = await open()
+    await look(vm, 'Season 11')
+    const told = graph.emitted.filter(([name]) => name === 'season-goals').map(([, goals]) => goals)
+    expect(told.map((g) => [g.resolved, g.fans, g.thresholds.at(-1).points])).toEqual([
+      [false, true, 444000],
+      [true, true, 444000],
+      [true, false, 2400],
+    ])
+  })
+
+  it('takes its title, note and axis from the season on screen', async () => {
+    const vm = await open({ headerDisclaimer: 'The old note' })
+    const words = () => [vm.displayTitle, vm.activeYAxisLabel, vm.activeDisclaimer.slice(0, 16)]
+    expect(words()).toEqual(['PRIME TIME', 'Total Fans', 'Season 12 onward'])
+    await look(vm, 'Season 11')
+    expect(words()).toEqual(['Season 11', 'Total Win Points', 'The old note'])
+  })
+
+  it("prefers the page's own title for this season", async () => {
+    const vm = await open({ headerTitle: 'Our title' })
+    expect(vm.displayTitle).toBe('Our title')
+    await look(vm, 'Season 11')
+    expect(vm.displayTitle).toBe('Season 11')
+  })
+
+  const WINDOW = { seasonStart: '2026-07-09', seasonEnd: '2026-10-20' }
+
+  it('waits for a season nobody has listed yet, with the past ones still there to see', async () => {
+    store.set(SETTINGS, JSON.stringify(WINDOW))
+    vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS.slice(0, 2), currentSeason: null })
+    const vm = await open()
+    expect([vm.displayTitle, vm.activeGoalOptions, vm.activeUnit]).toEqual(['Upcoming season', [], 'fans'])
+    expect([vm.seasonStart, vm.seasonEnd]).toEqual([WINDOW.seasonStart, WINDOW.seasonEnd])
+    expect(await graph.html()).toContain('We are updating SeasonSprint to track the new season')
+    expect(vm.seasonOptions.map((s) => s.name)).toEqual(['Upcoming season', 'Season 11'])
+
+    await look(vm, 'Season 11')
+    expect([vm.awaitingNewSeason, vm.scaledPoints.length, vm.activeUnit]).toEqual([false, 3, 'WP'])
+    expect(vm.overlayOptions).toEqual([]) // the unknown season has no dates to line up
+    expect(await graph.html()).toContain('aria-label="Line chart"')
+  })
+
+  it("keeps last visit's dates when the seasons can't be loaded", async () => {
+    store.set(SETTINGS, JSON.stringify({ seasonStart: '2026-10-20', seasonEnd: '2027-02-04' }))
+    vi.mocked(loadSeasonJson).mockRejectedValue(new Error('offline'))
+    graph = start(LineGraph, { storageKey: 'world-tour', goalOptions: WT_RANKS, seasonGoalOptions: WT_RANKS_BY_SEASON })
+    const { vm } = graph
+    await vi.waitFor(() => expect(vm.isLoaded).toBe(true), { interval: 5 })
+    expect([vm.viewedStart, vm.viewedEnd, vm.isViewingPastSeason]).toEqual(['2026-10-20', '2027-02-04', false])
+    expect([vm.scaledPoints.length, vm.seasonOptions, vm.seasonModuleDisabled]).toEqual([5, [], true])
+    expect(vm.displayTitle).toBe('Interactive Line Graph')
+  })
+
+  it('says so when the dates are the wrong way round', async () => {
+    const vm = await open()
+    vm.seasonStart = '2027-03-01'
+    await nextTick()
+    expect(await graph.html()).toContain('Season start must be before end.')
+    expect(await graph.html()).not.toContain('aria-label="Line chart"')
+  })
 })
 
 describe('actions', () => {
