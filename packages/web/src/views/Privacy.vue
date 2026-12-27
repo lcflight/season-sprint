@@ -9,14 +9,15 @@ export default { name: "PrivacyView" };
       <router-link class="btn-ghost back-link" to="/">Back</router-link>
     </header>
 
-    <p class="updated">Last updated: October 24, 2026</p>
+    <p class="updated">Last updated: December 26, 2026</p>
 
     <section class="privacy-card">
       <p>
         Season Sprint ("the app") is an independent, fan-made tracker for THE
         FINALS season leaderboard progress. It is not affiliated with or
         endorsed by Embark Studios. This page explains what data the app
-        collects and how it's used, across the Android, iOS, and web clients.
+        collects and how it's used, on the website and in the retired Android
+        and iPhone apps.
       </p>
 
       <h2 class="card-title">Information we collect</h2>
@@ -98,9 +99,8 @@ export default { name: "PrivacyView" };
 
       <h2 id="data-deletion" class="card-title">Data deletion</h2>
       <p>
-        You can delete individual season records at any time from within the
-        Season Sprint app (Android, iOS, or web) — open a record and choose
-        delete.
+        You can delete individual season records at any time from within
+        Season Sprint — open a record and choose delete.
       </p>
       <p>
         To delete your Season Sprint account and all associated data
