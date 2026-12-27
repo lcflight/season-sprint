@@ -9,6 +9,11 @@
       "ESNext"
     ],
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "jsxImportSource": "hono/jsx",
+    // @eslint/config-helpers uses ESLint's types without listing ESLint as a dependency.
+    // Without this it can pick up the web package's ESLint 8 and fail on eslint.config.ts.
+    "paths": {
+      "eslint": ["./node_modules/eslint"]
+    }
   },
 }
