@@ -171,6 +171,15 @@ describe('goals', () => {
     expect(goal(await open())).toBe('Bronze 4')
   })
 
+  it('keeps an old goal when first opened between seasons, before the new one is known', async () => {
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 2400 }))
+    vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS.slice(0, 2), currentSeason: null })
+    expect((await open()).awaitingNewSeason).toBe(true)
+    expect(account.goals).toEqual({})
+    vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS, currentSeason: SEASONS[2] })
+    expect(goal(await open())).toBe('Emerald 1')
+  })
+
   it('has no goal when the saved number was never a rank', async () => {
     store.set(SETTINGS, JSON.stringify({ goalWinPoints: 1234 }))
     const vm = await open()
@@ -215,7 +224,8 @@ describe('goals', () => {
 
   it('follows a goal picked on another device, without celebrating one already passed', async () => {
     account.goals['world-tour'] = 'Platinum 4'
-    const vm = await open()
+    // Its own key: another test has already returned to the graph from Silver 1.
+    const vm = await open({ storageKey: 'other-device' })
     vm.goalSync.receive('Silver 1')
     await nextTick()
     expect([goal(vm), vm.celebrating]).toEqual(['Silver 1', false])
