@@ -467,12 +467,12 @@
 import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
 import { useAuth } from '@clerk/vue'
 import { dateToMs, formatDate } from '@/utils/date'
-import { seasonsWithDataKeys } from '@/utils/chart'
-import { resolveSeasonGoals, seasonOrdinal } from '@/utils/seasonGoals'
+import { seasonOrdinal } from '@/utils/seasonGoals'
 import { useRankInfo } from '@/composables/useRankInfo'
 import { usePanZoom } from '@/composables/usePanZoom'
 import { useGraphSettings } from '@/composables/useGraphSettings'
-import { useSeasons } from '@/composables/useSeasons'
+import { useViewedSeason } from '@/composables/useViewedSeason'
+import { useSeasonPicker } from '@/composables/useSeasonPicker'
 import { useFlags } from '@/composables/useFlags'
 import { dailyPlan } from '@/utils/dailyPlan'
 import { getRankSolidColor } from '@/utils/rankColors'
@@ -569,33 +569,35 @@ const {
 
 const svgHeight = computed(() => height.value + (showPaceGraph.value && !isApp.value ? paceExtra.value : 0))
 
-// Season list (current + historical) for the picker and overlay.
-const { seasons, currentSeasonKey, load: loadSeasons } = useSeasons()
-
-// Which season the graph is centered on, and which (if any) is overlaid for
-// comparison. Not persisted — the graph always opens on the live season.
-const selectedSeasonKey = ref('')
-const overlaySeasonKey = ref('')
+// The season on screen and the one it's compared with (see useViewedSeason).
+const {
+  seasons,
+  currentSeasonKey,
+  selectedSeasonKey,
+  overlaySeasonKey,
+  selectedSeason,
+  overlaySeason,
+  isViewingPastSeason,
+  awaitingNewSeason,
+  seasonGoals,
+  activeGoalOptions,
+  activeDisclaimer,
+  activeUnit,
+  activeYAxisLabel,
+  viewedStart,
+  viewedEnd,
+  overlayStart,
+  overlayEnd,
+  isSeasonValid,
+  displayTitle,
+  openCurrentSeason,
+} = useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle })
 
 // The teleport target (in the aside) is rendered by the parent and may not
 // exist until after this component mounts, so gate the Teleport on a post-mount
 // flag to avoid "failed to locate target" warnings.
 const controlsMounted = ref(false)
 const teleportControls = computed(() => !!props.seasonControlsTo && controlsMounted.value)
-
-const currentSeason = computed(() => seasons.value.find((s) => s.key === currentSeasonKey.value) || null)
-const selectedSeason = computed(() => seasons.value.find((s) => s.key === selectedSeasonKey.value) || null)
-const overlaySeason = computed(() => seasons.value.find((s) => s.key === overlaySeasonKey.value) || null)
-
-// True when looking at any season other than the live one — the graph becomes
-// read-only (a historical look-back, not an editable log).
-const isViewingPastSeason = computed(
-  () => !!selectedSeasonKey.value && !!currentSeasonKey.value && selectedSeasonKey.value !== currentSeasonKey.value,
-)
-
-// True while the new season hasn't been picked up by the server yet (see
-// useSeasons): the live view shows an empty placeholder instead of a chart.
-const awaitingNewSeason = computed(() => !!currentSeason.value?.upcoming && !isViewingPastSeason.value)
 
 // "maintenance" feature flag: toggled from the Admin page, globally or per
 // user. While on, the chart is replaced by a stand-by notice.
@@ -608,98 +610,12 @@ const placeholderMessage = computed(() =>
     : 'Please stand by. We are updating SeasonSprint to track the new season. Reach out if the issue persists.',
 )
 
-// Rank thresholds for the season on screen. Thresholds can change between
-// seasons (Season 12 rescaled World Tour), so a season listed in
-// seasonGoalOptions uses its own table; any other season uses goalOptions.
-// The upcoming-season placeholder has no known thresholds.
-const viewedSeasonKey = computed(() => (isViewingPastSeason.value ? selectedSeasonKey.value : currentSeasonKey.value))
-const seasonGoals = computed(() =>
-  resolveSeasonGoals({
-    bySeason: props.seasonGoalOptions,
-    seasonKey: viewedSeasonKey.value,
-    fallback: props.goalOptions,
-    fallbackNote: props.headerDisclaimer,
-    upcoming: !!currentSeason.value?.upcoming && !isViewingPastSeason.value,
-  }),
-)
-const activeGoalOptions = computed(() => seasonGoals.value.thresholds)
-const activeDisclaimer = computed(() => seasonGoals.value.note)
-// A season entry can rename the unit (Season 12+ World Tour counts fans).
-const activeUnit = computed(() => seasonGoals.value.unit || props.unit)
-const activeYAxisLabel = computed(() => seasonGoals.value.yAxisLabel || props.yAxisLabel)
 // Lets the page swap its side panels (e.g. fans entry) for the season on screen.
 // `resolved` is false until the season list has loaded: before that the
 // table is only the fallback, not the real season's.
 watch([seasonGoals, currentSeasonKey], ([v, key]) => emit('season-goals', { ...v, resolved: !!key }), {
   immediate: true,
 })
-
-// The window the chart actually renders. For the live season this is the
-// persisted seasonStart/seasonEnd (unchanged behavior); for a past season it's
-// that season's fixed window.
-const viewedStart = computed(() =>
-  isViewingPastSeason.value && selectedSeason.value ? selectedSeason.value.start : seasonStart.value,
-)
-const viewedEnd = computed(() =>
-  isViewingPastSeason.value && selectedSeason.value ? selectedSeason.value.end : seasonEnd.value,
-)
-const overlayStart = computed(() => (overlaySeason.value ? overlaySeason.value.start : null))
-const overlayEnd = computed(() => (overlaySeason.value ? overlaySeason.value.end : null))
-
-// Which seasons the user actually has logged data in (≥1 point in the season's
-// date window). Drives the picker so we never offer a previous season that
-// would render an empty graph.
-const dataSeasonKeys = computed(() => seasonsWithDataKeys(points, seasons.value))
-
-// Previous seasons (not the live one) the user has data for. When this is
-// empty there's nothing to explore yet, so the whole module is disabled.
-const pastSeasonsWithData = computed(() =>
-  seasons.value.filter((s) => s.key !== currentSeasonKey.value && dataSeasonKeys.value.has(s.key)),
-)
-const seasonModuleDisabled = computed(() => pastSeasonsWithData.value.length === 0)
-const seasonDisabledMessage = 'Log points across more than the current season to unlock historical comparisons.'
-
-// Season picker option lists (newest first). The current season is always
-// selectable; past seasons appear only once they have data.
-const seasonsDesc = computed(() => [...seasons.value].reverse())
-const seasonOptions = computed(() =>
-  seasonsDesc.value.filter((s) => s.key === currentSeasonKey.value || dataSeasonKeys.value.has(s.key)),
-)
-const overlayOptions = computed(() =>
-  seasonsDesc.value.filter((s) => !s.upcoming && s.key !== selectedSeasonKey.value && dataSeasonKeys.value.has(s.key)),
-)
-
-const displayTitle = computed(() => {
-  if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.name
-  if (awaitingNewSeason.value) return currentSeason.value.name
-  return props.headerTitle || seasonTitle.value || 'Interactive Line Graph'
-})
-
-// Domains
-const isSeasonValid = computed(
-  () => viewedStart.value && viewedEnd.value && dateToMs(viewedStart.value) < dateToMs(viewedEnd.value),
-)
-
-// Clear an overlay that collides with the newly selected season (can't overlay
-// a season on itself).
-watch(selectedSeasonKey, (key) => {
-  if (overlaySeasonKey.value === key) overlaySeasonKey.value = ''
-})
-
-// Keep selection/overlay valid if the available options change (e.g. data
-// loads in): fall back to the current season / no overlay.
-watch(seasonOptions, (opts) => {
-  if (selectedSeasonKey.value && currentSeasonKey.value && !opts.some((s) => s.key === selectedSeasonKey.value)) {
-    selectedSeasonKey.value = currentSeasonKey.value
-  }
-})
-watch(overlayOptions, (opts) => {
-  if (overlaySeasonKey.value && !opts.some((s) => s.key === overlaySeasonKey.value)) {
-    overlaySeasonKey.value = ''
-  }
-})
-
-watch(isViewingPastSeason, (v) => emit('read-only', v), { immediate: true })
 
 // Points data (API-backed CRUD)
 const {
@@ -732,6 +648,17 @@ const {
   onGoal: (badge) => goalSync.receive(badge),
   onConnected: () => goalSync.sync(),
 })
+
+// The seasons to choose from: the ones with scores.
+const { seasonOptions, overlayOptions, seasonModuleDisabled, seasonDisabledMessage } = useSeasonPicker({
+  points,
+  seasons,
+  currentSeasonKey,
+  selectedSeasonKey,
+  overlaySeasonKey,
+})
+
+watch(isViewingPastSeason, (v) => emit('read-only', v), { immediate: true })
 
 // The goal: picking it, keeping it the same on every device (see useGraphGoal).
 const { goalSync, goalSettled, selectedGoal, chartGoal, onSelectGoal, setGoalWinPoints, getGoalWinPoints } =
@@ -932,21 +859,7 @@ watch(currentWinPoints, (v) => emit('win-points', v))
 
 onMounted(async () => {
   loadSettings()
-  try {
-    await loadSeasons()
-    // Default the live season's window to the current season (unchanged
-    // behavior) and open the picker on it.
-    const cur = currentSeason.value
-    // The upcoming-season placeholder has no dates — keep the persisted window.
-    if (cur && !cur.upcoming) {
-      seasonStart.value = cur.start
-      seasonEnd.value = cur.end
-      seasonTitle.value = cur.name
-    }
-    selectedSeasonKey.value = currentSeasonKey.value
-  } catch (e) {
-    // If fetch fails (e.g., CORS), keep existing defaults/state
-  }
+  await openCurrentSeason()
   // Wait for the full tree (incl. the aside teleport target) to render before
   // enabling the teleport.
   await nextTick()
