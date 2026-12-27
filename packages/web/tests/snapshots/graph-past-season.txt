@@ -1,0 +1,122 @@
+<svg viewBox="0 0 600 464" width="600" height="464" role="img" aria-label="Line chart" class="nav-disabled">
+<defs>
+<clipPath id="plot-clip">
+<rect x="40" y="40" width="520" height="320">
+</rect>
+</clipPath>
+</defs>
+<g class="axes">
+<line x1="40" y1="360" x2="560" y2="360">
+</line>
+<line x1="40" y1="40" x2="40" y2="360">
+</line>
+</g>
+<g clip-path="url(#plot-clip)">
+<g transform="translate(0, 0) scale(1)">
+<g class="rank-overlay">
+<rect x="40" width="520" y="359.8709677419355" height="0.12903225806451246" fill="rgba(205, 127, 50, 0.10)">
+</rect>
+<rect x="40" width="520" y="359.6774193548387" height="0.1935483870967687" fill="rgba(192, 192, 192, 0.10)">
+</rect>
+<rect x="40" width="520" y="359.3978494623656" height="0.2795698924730914" fill="rgba(255, 215, 0, 0.10)">
+</rect>
+<rect x="40" width="520" y="359.01075268817203" height="0.38709677419359423" fill="rgba(120, 200, 220, 0.10)">
+</rect>
+<rect x="40" width="520" y="358.4516129032258" height="0.5591397849462396" fill="rgba(185, 242, 255, 0.12)">
+</rect>
+<rect x="40" width="520" y="357.93548387096774" height="0.5161290322580498" fill="rgba(80, 200, 120, 0.10)">
+</rect>
+<line x1="40" x2="560" y1="359.8709677419355" y2="359.8709677419355" stroke="rgba(205, 127, 50, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="359.6774193548387" y2="359.6774193548387" stroke="rgba(192, 192, 192, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="359.3978494623656" y2="359.3978494623656" stroke="rgba(255, 215, 0, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="359.01075268817203" y2="359.01075268817203" stroke="rgba(120, 200, 220, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="358.4516129032258" y2="358.4516129032258" stroke="rgba(185, 242, 255, 0.35)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="40" x2="560" y1="357.93548387096774" y2="357.93548387096774" stroke="rgba(80, 200, 120, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<text x="556" y="371.8709677419355" class="rank-label" text-anchor="end" fill="rgba(205, 127, 50, 0.30)">Bronze</text>
+<text x="556" y="371.6774193548387" class="rank-label" text-anchor="end" fill="rgba(192, 192, 192, 0.30)">Silver</text>
+<text x="556" y="371.3978494623656" class="rank-label" text-anchor="end" fill="rgba(255, 215, 0, 0.30)">Gold</text>
+<text x="556" y="371.01075268817203" class="rank-label" text-anchor="end" fill="rgba(120, 200, 220, 0.30)">Platinum</text>
+<text x="556" y="370.4516129032258" class="rank-label" text-anchor="end" fill="rgba(185, 242, 255, 0.35)">Diamond</text>
+<text x="556" y="369.93548387096774" class="rank-label" text-anchor="end" fill="rgba(80, 200, 120, 0.30)">Emerald</text>
+</g>
+<g class="grid">
+<line x1="40" x2="40" y1="40" y2="360">
+</line>
+<line x1="170" x2="170" y1="40" y2="360">
+</line>
+<line x1="300" x2="300" y1="40" y2="360">
+</line>
+<line x1="430" x2="430" y1="40" y2="360">
+</line>
+<line x1="560" x2="560" y1="40" y2="360">
+</line>
+</g>
+<path d="M40,360 L560,40" class="proj proj-total">
+</path>
+<path d="M509.5145631067961,358.38709677419354 L560,40" class="proj proj-from-last">
+</path>
+<path d="M40,360 L70.29126213592232,359.8709677419355 L252.0388349514563,359.2258064516129 L509.5145631067961,358.38709677419354" class="line">
+</path>
+<g class="point">
+<circle cx="70.29126213592232" cy="359.8709677419355" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="252.0388349514563" cy="359.2258064516129" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="509.5145631067961" cy="358.38709677419354" r="3">
+</circle>
+</g>
+</g>
+</g>
+<g class="pace-area">
+<line class="pace-axis" x1="40" y1="442" x2="560" y2="442">
+</line>
+<line class="pace-axis" x1="40" y1="372" x2="40" y2="442">
+</line>
+<g class="grid">
+<line x1="40" x2="40" y1="372" y2="442">
+</line>
+<line x1="170" x2="170" y1="372" y2="442">
+</line>
+<line x1="300" x2="300" y1="372" y2="442">
+</line>
+<line x1="430" x2="430" y1="372" y2="442">
+</line>
+<line x1="560" x2="560" y1="372" y2="442">
+</line>
+</g>
+<line class="pace-zero-line" x1="40" x2="560" y1="436" y2="436">
+</line>
+<text class="pace-zero-label" x="42" y="433">0</text>
+<path d="M70.29126213592232,429.9927511254557 L252.0388349514563,426.4667563572342 L509.5145631067961,378" class="pace-line pace-line-required">
+</path>
+<line class="pace-line pace-line-required" x1="509.5145631067961" y1="378" x2="560" y2="378">
+</line>
+<rect class="pace-bar-earned" x="68.52427184466019" y="435.7649442755826" width="3.533980582524272" height="0.23505572441740696">
+</rect>
+<rect class="pace-bar-earned" x="250.27184466019415" y="434.82472137791285" width="3.533980582524272" height="1.1752786220871485">
+</rect>
+<rect class="pace-bar-earned" x="507.747572815534" y="434.47213779128674" width="3.533980582524272" height="1.527862208713259">
+</rect>
+<text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Pts / Day</text>
+<text class="pace-legend" x="556" y="382" text-anchor="end">
+<tspan class="pace-legend-required">-- required</tspan>
+</text>
+<text class="pace-legend" x="556" y="394" text-anchor="end">
+<tspan class="pace-legend-earned">▮ earned</tspan>
+</text>
+</g>
+<text class="axis-label" x="22" y="200" text-anchor="middle" transform="rotate(-90 22 200)">Total Win Points</text>
+<text class="axis-label" x="300" y="460" text-anchor="middle">Season Timeline</text>
+<rect class="interaction-overlay" x="40" y="40" width="520" height="320">
+</rect>
+</svg>

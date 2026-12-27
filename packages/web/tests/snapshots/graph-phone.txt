@@ -1,0 +1,92 @@
+<svg viewBox="0 0 600 400" width="600" height="400" role="img" aria-label="Line chart" class="nav-disabled">
+<defs>
+<clipPath id="plot-clip">
+<rect x="24" y="24" width="552" height="352">
+</rect>
+</clipPath>
+</defs>
+<g clip-path="url(#plot-clip)">
+<g transform="translate(0, 0) scale(1)">
+<g class="rank-overlay">
+<rect x="24" width="552" y="347.61290322580646" height="28.387096774193537" fill="rgba(205, 127, 50, 0.10)">
+</rect>
+<rect x="24" width="552" y="290.83870967741933" height="56.77419354838713" fill="rgba(192, 192, 192, 0.10)">
+</rect>
+<rect x="24" width="552" y="205.67741935483872" height="85.16129032258061" fill="rgba(255, 215, 0, 0.10)">
+</rect>
+<rect x="24" width="552" y="114.83870967741936" height="90.83870967741936" fill="rgba(120, 200, 220, 0.10)">
+</rect>
+<rect x="24" width="552" y="24" height="90.83870967741936" fill="rgba(185, 242, 255, 0.12)">
+</rect>
+<rect x="24" width="552" y="-44.12903225806454" height="68.12903225806454" fill="rgba(80, 200, 120, 0.10)">
+</rect>
+<line x1="24" x2="576" y1="347.61290322580646" y2="347.61290322580646" stroke="rgba(205, 127, 50, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="24" x2="576" y1="290.83870967741933" y2="290.83870967741933" stroke="rgba(192, 192, 192, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="24" x2="576" y1="205.67741935483872" y2="205.67741935483872" stroke="rgba(255, 215, 0, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="24" x2="576" y1="114.83870967741936" y2="114.83870967741936" stroke="rgba(120, 200, 220, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="24" x2="576" y1="24" y2="24" stroke="rgba(185, 242, 255, 0.35)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<line x1="24" x2="576" y1="-44.12903225806454" y2="-44.12903225806454" stroke="rgba(80, 200, 120, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
+</line>
+<text x="572" y="359.61290322580646" class="rank-label" text-anchor="end" fill="rgba(205, 127, 50, 1)">Bronze</text>
+<text x="572" y="302.83870967741933" class="rank-label" text-anchor="end" fill="rgba(192, 192, 192, 1)">Silver</text>
+<text x="572" y="217.67741935483872" class="rank-label" text-anchor="end" fill="rgba(255, 215, 0, 1)">Gold</text>
+<text x="572" y="126.83870967741936" class="rank-label" text-anchor="end" fill="rgba(120, 200, 220, 1)">Platinum</text>
+<text x="572" y="36" class="rank-label" text-anchor="end" fill="rgba(185, 242, 255, 1)">Diamond</text>
+<text x="572" y="-32.12903225806454" class="rank-label" text-anchor="end" fill="rgba(80, 200, 120, 1)">Emerald</text>
+</g>
+<g class="grid">
+<line x1="24" x2="24" y1="24" y2="376">
+</line>
+<line x1="162" x2="162" y1="24" y2="376">
+</line>
+<line x1="300" x2="300" y1="24" y2="376">
+</line>
+<line x1="438" x2="438" y1="24" y2="376">
+</line>
+<line x1="576" x2="576" y1="24" y2="376">
+</line>
+</g>
+<g class="app-goal">
+<line x1="24" x2="576" y1="24" y2="24">
+</line>
+<text x="24" y="40">Goal: Emerald 4</text>
+</g>
+<path d="M24,376 L576,24" class="proj proj-total">
+</path>
+<path d="M364.48598130841117,263.3978494623656 L576,24" class="proj proj-from-last">
+</path>
+<path d="M24,376 L65.27102803738318,362.752688172043 L122.01869158878505,336.258064516129 L183.9252336448598,310.7096774193548 L261.30841121495325,283.26881720430106 L364.48598130841117,263.3978494623656" class="line">
+</path>
+<g class="point">
+<circle cx="65.27102803738318" cy="362.752688172043" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="122.01869158878505" cy="336.258064516129" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="183.9252336448598" cy="310.7096774193548" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="261.30841121495325" cy="283.26881720430106" r="3">
+</circle>
+</g>
+<g class="point">
+<circle cx="364.48598130841117" cy="263.3978494623656" r="3">
+</circle>
+</g>
+</g>
+</g>
+<text class="app-date" x="24" y="394" text-anchor="start">Oct 20</text>
+<text class="app-date" x="576" y="394" text-anchor="end">Feb 4</text>
+<text class="app-date" x="369.6448598130841" y="394" text-anchor="middle">Today</text>
+<rect class="interaction-overlay" x="24" y="24" width="552" height="352">
+</rect>
+</svg>
