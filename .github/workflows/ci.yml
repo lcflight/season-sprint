@@ -22,6 +22,8 @@ jobs:
       - name: Lint web
         # Without --no-fix it repairs what it can in the CI copy and passes.
         run: pnpm --filter web run lint --no-fix
+      - name: Check web formatting (fix with pnpm -F web run format)
+        run: pnpm --filter web run format:check
       - name: Lint server
         run: pnpm --filter server run lint
       - name: Type-check server
