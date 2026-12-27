@@ -63,10 +63,10 @@
           :goal-options="activeGoalOptions"
           :selected-goal-index="selectedGoalIndex"
           :goal-win-points="goalWinPoints"
-          :rank-info="rankInfo"
-          :current-win-points="currentWinPoints"
-          :to-next="toNext"
-          :progress-pct="progressPct"
+          :rank-info="viewedRank.rankInfo.value"
+          :current-win-points="plan.total"
+          :to-next="viewedRank.toNext.value"
+          :progress-pct="viewedRank.progressPct.value"
           :unit="activeUnit"
           :fans="seasonGoals.fans"
           @select-goal="onSelectGoal"
@@ -75,7 +75,7 @@
       </div>
 
       <StatsPanel
-        v-if="isSeasonValid && !showPlaceholder"
+        v-if="isSeasonValid && !showPlaceholder && chartGoal !== null"
         :required-per-day-zero="requiredPerDayZero"
         :required-per-day-from-last="requiredPerDayFromLast"
         :is-from-last-defined="isFromLastDefined"
@@ -437,7 +437,7 @@
             :transform="`rotate(-90 ${axisLabelX} ${paceTop + paceHeight / 2})`"
           >{{ seasonGoals.fans ? "Fans" : "Pts" }} / Day</text>
           <!-- Pace legend -->
-          <text class="pace-legend" :x="width - padding - 4" :y="paceTop + 10" text-anchor="end">
+          <text v-if="chartGoal !== null" class="pace-legend" :x="width - padding - 4" :y="paceTop + 10" text-anchor="end">
             <tspan class="pace-legend-required">-- required</tspan>
           </text>
           <text class="pace-legend" :x="width - padding - 4" :y="paceTop + 22" text-anchor="end">
@@ -566,6 +566,8 @@ const emit = defineEmits(["win-points", "read-only", "season-goals", "season-tot
 // eslint-disable-next-line no-undef
 const props = defineProps({
   storageKey: { type: String, default: "" },
+  // Name of the game mode, shown above the season.
+  gamemode: { type: String, default: "" },
   showGoalControl: { type: Boolean, default: true },
   // Optional list of rank thresholds to show a dropdown instead of raw numeric input
   // Expected shape: [{ badge: string, points: number }, ...]
@@ -842,6 +844,13 @@ const {
   onConnected: () => goalSync.sync(),
 });
 
+// The goal the chart is drawn for. This season's goal means nothing in a past
+// season, which may even count something else (win points, not fans), so there
+// it's null unless it's one of that season's own ranks.
+const chartGoal = computed(() =>
+  isViewingPastSeason.value && !activeGoalOptions.value[selectedGoalIndex.value] ? null : goalWinPoints.value
+);
+
 // Modal state
 const showImportModal = ref(false);
 const showPointsModal = ref(false);
@@ -882,16 +891,13 @@ const {
   goalOptions: () => activeGoalOptions.value,
   seasonStart: viewedStart,
   seasonEnd: viewedEnd,
-  goalWinPoints,
+  goalWinPoints: chartGoal,
   isSeasonValid,
   points,
   sortedPoints,
   overlayStart,
   overlayEnd,
 });
-
-// Rank info based on the viewed season's thresholds
-const { rankInfo, toNext, progressPct } = useRankInfo(currentWinPoints, activeGoalOptions);
 
 // ── App layout: main screen ──
 // An installed app can stay open for days, so re-read the date when it returns
@@ -956,9 +962,9 @@ const { celebrating, returnToGraph } = useGoalCelebration({
 // Without a goal these lines would head for zero, and a finished season has
 // nothing left to aim for.
 const showGoalLines = computed(
-  () => !isApp.value || (!!activeGoalOptions.value[selectedGoalIndex.value] && !isViewingPastSeason.value)
+  () => (!isApp.value && chartGoal.value !== null) || (!!activeGoalOptions.value[selectedGoalIndex.value] && !isViewingPastSeason.value)
 );
-// Rank at the total of the season on screen (rankInfo uses the latest record).
+// Rank at the total of the season on screen.
 const viewedRank = useRankInfo(computed(() => plan.value.total), activeGoalOptions);
 
 const shortDate = (dateStr) =>

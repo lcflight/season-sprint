@@ -70,6 +70,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('names the mode above the graph', async () => {
+  await open({ gamemode: 'World Tour' })
+  expect(await graph.html()).toMatch(/<h2 class="lg-gamemode"[^>]*>World Tour</)
+})
+
 describe('goals', () => {
   it('saves a picked goal to the account and shows it on the next visit', async () => {
     let vm = await open()
@@ -145,6 +150,28 @@ describe('seasons', () => {
     await nextTick()
     expect([goal(vm), vm.goalWinPoints, vm.activeUnit]).toEqual(['Platinum 4', 180000, 'fans'])
     expect(vm.scaledPoints).toHaveLength(5)
+  })
+
+  it("scales a past season to its own scores, without this season's goal", async () => {
+    account.goals['world-tour'] = 'Emerald 4'
+    const vm = await open()
+    expect(await graph.html()).toContain('Required/day')
+    await look(vm, 'Season 11')
+    expect(vm.scaledPoints.at(-1).y).toBe(40) // the best score is at the top
+    expect(await graph.html()).not.toMatch(/Required\/day|-- required|class="proj/)
+    await pick(vm, 'Emerald 1') // unless they pick one of its own ranks
+    expect(vm.scaledPoints.at(-1).y).toBeGreaterThan(40)
+    expect(await graph.html()).toContain('Required/day')
+  })
+
+  it("shows the rank a past season ended on, not this season's score", async () => {
+    const vm = await open()
+    expect(await graph.html()).toContain('119,000 fans')
+    await look(vm, 'Season 11')
+    const html = await graph.html()
+    expect(html).toContain('1,875 WP')
+    expect(html).toContain('Diamond 1')
+    expect(html).not.toContain('119,000')
   })
 
   it('compares with another season, never with the one on screen', async () => {
@@ -227,7 +254,6 @@ describe('the drawing', () => {
     vm.overlaySeasonKey = 'Season 11'
     await nextTick()
     await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-compare.txt')
-    // Not how it should look: this season's goal squashes the past season flat.
     await look(vm, 'Season 11')
     await expect(await drawing()).toMatchFileSnapshot('snapshots/graph-past-season.txt')
   })
