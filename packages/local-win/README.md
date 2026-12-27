@@ -1,5 +1,8 @@
 # Season Sprint — Windows tracker
 
+> **Retired.** Replaced by the screen tracker in [`packages/web`](../web). Kept for reference: the web
+> tracker's tests compare against readings from `screen_reader.py`.
+
 The Windows counterpart to [`packages/local-linux`](../local-linux). It watches
 THE FINALS' lobby **MODES** tab and the post-match score panel, reads your
 **World Tour** and **Ranked** scores straight off the display, and pushes changes to your Season Sprint account automatically

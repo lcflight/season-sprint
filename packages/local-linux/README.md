@@ -1,5 +1,7 @@
 # Season Sprint — Linux tracker
 
+> **Retired.** Replaced by the screen tracker in [`packages/web`](../web). Kept for reference.
+
 A local desktop tracker for Linux. It watches THE FINALS' lobby **MODES** tab and
 the post-match score panel, reads your **World Tour** / **Ranked** score
 straight off the display, and

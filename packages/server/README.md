@@ -8,14 +8,34 @@ Hono API server running on Cloudflare Workers with D1 (SQLite) for storage and C
 # Install dependencies (from repo root)
 pnpm install
 
+# Everything below runs in this folder
+cd packages/server
+
 # Generate types and Prisma client
 pnpm run codegen
+
+# Create the local database
+pnpm wrangler d1 migrations apply season-sprint-dev --local
 
 # Start the dev server (runs on http://localhost:8787)
 pnpm run dev
 ```
 
 The dev server uses a **local D1 database** by default — a SQLite file stored in `.wrangler/state/v3/d1/`. No remote database is touched during local development.
+
+To sign in locally, set up `.dev.vars` as described in
+[Testing the API locally](#testing-the-api-locally).
+
+> **`season-sprint-dev` is the live database**, despite its name. Commands with
+> `--local` use the file on your computer; `--remote` changes real users' data.
+
+## Checks
+
+```bash
+pnpm run test        # Vitest, against throwaway databases
+pnpm run lint
+pnpm run typecheck
+```
 
 ## Local D1 Database
 
@@ -65,8 +85,8 @@ DEV_USER_ID=the-dev-user-id
 ```
 
 ```bash
-# Health check
-curl http://localhost:8787/
+# Season list (no sign-in needed)
+curl http://localhost:8787/seasons
 
 # Get records (uses your local DEV_AUTH_TOKEN)
 curl -H "Authorization: $DEV_AUTH_TOKEN" http://localhost:8787/me/records
@@ -96,14 +116,18 @@ pnpm prisma migrate diff \
 # 3. Apply locally
 pnpm wrangler d1 migrations apply season-sprint-dev --local
 
-# 4. Apply to production (when ready)
+# 4. Back up the live database, then apply there
+pnpm wrangler d1 export season-sprint-dev --remote --output <a file outside this repo>
 pnpm wrangler d1 migrations apply season-sprint-dev --remote
 ```
 
+Deploying doesn't run migrations. If new code needs a new table or column, apply
+the migration **before** merging the code. The backup holds users' email
+addresses, so keep it private and never commit it.
+
 ## Deployment
 
-```bash
-pnpm run deploy
-```
+Merging to `main` deploys the server through Cloudflare's Workers Builds.
+`pnpm run deploy` does the same from your computer, for emergencies.
 
-This runs codegen and deploys to Cloudflare Workers. Production env vars (Clerk keys, etc.) should be set in the Cloudflare dashboard under Workers > Settings > Variables.
+Production env vars (Clerk keys, etc.) should be set in the Cloudflare dashboard under Workers > Settings > Variables.
