@@ -478,7 +478,7 @@ import { dailyPlan } from '@/utils/dailyPlan'
 import { getRankSolidColor } from '@/utils/rankColors'
 import { useAppMode } from '@/composables/useAppMode'
 import { useGoalCelebration } from '@/composables/useGoalCelebration'
-import { useGoalSync } from '@/composables/useGoalSync'
+import { useGraphGoal } from '@/composables/useGraphGoal'
 import { useElementSize } from '@/composables/useElementSize'
 import { usePointsData } from '@/composables/usePointsData'
 import { useRecordActions } from '@/composables/useRecordActions'
@@ -492,7 +492,6 @@ import StatsPanel from '@/components/StatsPanel.vue'
 import SeasonControls from '@/components/SeasonControls.vue'
 import ImportModal from '@/components/modals/ImportModal.vue'
 import PointsModal from '@/components/modals/PointsModal.vue'
-import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
 
 // eslint-disable-next-line no-undef
 const emit = defineEmits(['win-points', 'read-only', 'season-goals', 'season-total'])
@@ -734,13 +733,20 @@ const {
   onConnected: () => goalSync.sync(),
 })
 
-// The goal the chart is drawn for: null unless it's one of the ranks of the
-// season on screen. Before a goal is picked the saved number is only a
-// placeholder, and this season's goal means nothing in a past one, which may
-// even count something else (win points, not fans).
-const chartGoal = computed(() =>
-  activeGoalOptions.value.length && !activeGoalOptions.value[selectedGoalIndex.value] ? null : goalWinPoints.value,
-)
+// The goal: picking it, keeping it the same on every device (see useGraphGoal).
+const { goalSync, goalSettled, selectedGoal, chartGoal, onSelectGoal, setGoalWinPoints, getGoalWinPoints } =
+  useGraphGoal({
+    mode: props.mode,
+    seasonGoals,
+    firstGoalOptions: () => props.goalOptions,
+    currentSeasonKey,
+    isViewingPastSeason,
+    goalWinPoints,
+    goalScale,
+    selectedGoalIndex,
+    // Picking a goal that's already passed isn't reaching it.
+    onPicked: () => plan.value.reached && returnToGraph(),
+  })
 
 // The buttons under the graph
 const showPointsModal = ref(false)
@@ -821,23 +827,7 @@ watch(
   { immediate: true },
 )
 
-// ── The goal belongs to the account, so every device shows the same one ──
-const goalSync = useGoalSync({
-  mode: props.mode,
-  ready: computed(() => !!currentSeasonKey.value && !isViewingPastSeason.value && activeGoalOptions.value.length > 0),
-  localBadge: () => activeGoalOptions.value.find((o) => Number(o.points) === Number(goalWinPoints.value))?.badge || '',
-  show(badge, { live }) {
-    const idx = activeGoalOptions.value.findIndex((o) => o.badge === badge)
-    if (idx < 0) return
-    // This is on the current table: nothing to migrate (see the goalScale watch).
-    if (seasonGoals.value.fans) goalScale.value = 'fans4'
-    showGoal(idx, live)
-  },
-})
-const { settled: goalSettled } = goalSync
-
 // ── Goal reached: the badge slam covers the graph until the user returns to it ──
-const selectedGoal = computed(() => activeGoalOptions.value[selectedGoalIndex.value] || null)
 const seasonLabel = computed(() => {
   const n = seasonOrdinal(seasons.value, currentSeasonKey.value)
   return n === null ? '' : `S${n}`
@@ -909,42 +899,6 @@ function onAddFromSheet({ date, y }) {
 const { svgRef, plotTransform, isOutOfDefault, resetView, onWheel, onPointerDown, onPointerMove, onPointerUp } =
   usePanZoom({ width, height, padding }, enableNavigation, navSensitivity)
 
-// Actions
-function setGoalWinPoints(val) {
-  const num = Number(val)
-  if (Number.isFinite(num)) {
-    goalWinPoints.value = num
-  }
-}
-
-function getGoalWinPoints() {
-  return goalWinPoints.value
-}
-
-function applySelectedGoal() {
-  const idx = Number(selectedGoalIndex.value)
-  if (idx >= 0 && idx < activeGoalOptions.value.length) {
-    const pts = Number(activeGoalOptions.value[idx]?.points)
-    if (Number.isFinite(pts)) {
-      goalWinPoints.value = pts
-    }
-  }
-}
-
-/** `picked`: chosen just now, here or on another device, not loaded with the page. */
-function showGoal(idx, picked) {
-  selectedGoalIndex.value = Number(idx)
-  applySelectedGoal()
-  // Picking a goal that's already passed isn't reaching it.
-  if (picked && plan.value.reached) returnToGraph()
-}
-
-function onSelectGoal(idx) {
-  showGoal(idx, true)
-  // A past season's ranks aren't what the account is aiming for.
-  if (selectedGoal.value && !isViewingPastSeason.value) goalSync.pick(selectedGoal.value.badge)
-}
-
 function openPointsModal() {
   showPointsModal.value = true
 }
@@ -965,45 +919,6 @@ defineExpose({
   getGoalWinPoints,
 })
 
-// Keep selectedGoalIndex in sync with goalWinPoints and provided options
-watch(
-  [activeGoalOptions, goalWinPoints],
-  () => {
-    // First time on a fans season (Season 12+): a goal saved on an older
-    // scale moves to the same badge. "" = World Tour win points (e.g.
-    // "Emerald 1" = 2,400 WP); "fans" = the first fans table, which had every
-    // badge one requirement too low; "fans2" = the second, which kept growing
-    // past Gold 2 instead of capping at 24,000; "fans3" = the third, which
-    // left out the 2,000 fans Bronze 4 takes. Done once, keyed on the saved
-    // scale, since a number alone is ambiguous (2,000 is Emerald 3 in points
-    // but Bronze 3 on the first fans table).
-    if (seasonGoals.value.fans && !isViewingPastSeason.value && goalScale.value !== 'fans4') {
-      const from = goalScale.value
-      goalScale.value = 'fans4'
-      const goal = Number(goalWinPoints.value)
-      let old = null
-      const enter = { fans: legacyFansToEnter, fans2: uncappedFansToEnter, fans3: zeroBasedFansToEnter }[from]
-      if (enter) {
-        const n = activeGoalOptions.value.findIndex((_, i) => enter(i + 1) === goal)
-        old = n >= 0 ? activeGoalOptions.value[n] : null
-      } else {
-        old = props.goalOptions.find((o) => Number(o.points) === goal)
-      }
-      const same = old ? activeGoalOptions.value.find((o) => o.badge === old.badge) : null
-      if (same && Number(same.points) !== Number(goalWinPoints.value)) {
-        goalWinPoints.value = Number(same.points)
-        return // the watch re-runs with the new goal
-      }
-    }
-    if (activeGoalOptions.value.length) {
-      const idx = activeGoalOptions.value.findIndex((o) => Number(o.points) === Number(goalWinPoints.value))
-      selectedGoalIndex.value = idx
-    } else {
-      selectedGoalIndex.value = -1
-    }
-  },
-  { deep: true },
-)
 watch(
   points,
   () => {

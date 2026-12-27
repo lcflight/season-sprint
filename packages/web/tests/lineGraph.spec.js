@@ -49,9 +49,12 @@ async function open(props = {}) {
     seasonGoalOptions: WT_RANKS_BY_SEASON,
     ...props,
   })
-  await vi.waitFor(() => {
-    if (!graph.vm.isLoaded || !graph.vm.goalSettled) throw new Error('still loading')
-  })
+  await vi.waitFor(
+    () => {
+      if (!graph.vm.isLoaded || !graph.vm.goalSettled) throw new Error('still loading')
+    },
+    { interval: 5 },
+  )
   await nextTick()
   return graph.vm
 }
@@ -142,6 +145,103 @@ describe('goals', () => {
     const vm = await open()
     expect([goal(vm), vm.goalWinPoints, vm.goalScale]).toEqual(['Emerald 4', 372000, 'fans4'])
     expect(account.goals['world-tour']).toBe('Emerald 4')
+  })
+
+  it.each([
+    ['World Tour points', undefined, (n) => WT_RANKS[n - 1].points],
+    ['the first fans table', 'fans', legacyFansToEnter],
+    ['the second fans table', 'fans2', uncappedFansToEnter],
+    ['the third fans table', 'fans3', zeroBasedFansToEnter],
+  ])('keeps every badge saved on %s', async (_, goalScale, enter) => {
+    const kept = []
+    for (let n = 1; n <= WT_RANKS.length; n++) {
+      account.goals = {}
+      store.set(SETTINGS, JSON.stringify({ goalWinPoints: enter(n), goalScale }))
+      kept.push(goal(await open()))
+    }
+    expect(kept).toEqual(WT_RANKS.map((r) => r.badge))
+  })
+
+  it('converts a goal once: afterwards the same number means the current table', async () => {
+    // 2,000 was Emerald 3 in World Tour points, and is Bronze 4 in fans.
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 2000 }))
+    expect(goal(await open())).toBe('Emerald 3')
+    account.goals = {}
+    store.set(SETTINGS, JSON.stringify({ ...JSON.parse(store.get(SETTINGS)), goalWinPoints: 2000 }))
+    expect(goal(await open())).toBe('Bronze 4')
+  })
+
+  it('keeps an old goal when first opened between seasons, before the new one is known', async () => {
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 2400 }))
+    vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS.slice(0, 2), currentSeason: null })
+    expect((await open()).awaitingNewSeason).toBe(true)
+    expect(account.goals).toEqual({})
+    vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS, currentSeason: SEASONS[2] })
+    expect(goal(await open())).toBe('Emerald 1')
+  })
+
+  it('has no goal when the saved number was never a rank', async () => {
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 1234 }))
+    const vm = await open()
+    expect([goal(vm), vm.chartGoal, vm.goalScale]).toEqual([undefined, null, 'fans4'])
+    expect(account.goals).toEqual({})
+  })
+
+  it("shows the account's goal over one saved here on an older scale", async () => {
+    account.goals['world-tour'] = 'Gold 2'
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 2400 }))
+    const vm = await open()
+    expect([goal(vm), vm.goalWinPoints, vm.goalScale]).toEqual(['Gold 2', 132000, 'fans4'])
+    expect(account.goals['world-tour']).toBe('Gold 2')
+  })
+
+  it("doesn't convert the account's goal, whose number was another badge on an older scale", async () => {
+    account.goals['world-tour'] = 'Gold 2' // 132,000, which was Gold 1 on the first fans table
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 10, goalScale: 'fans' })) // never picked one here
+    const vm = await open()
+    expect([goal(vm), vm.goalWinPoints]).toEqual(['Gold 2', 132000])
+  })
+
+  it('leaves goals alone in ranked, which has one table', async () => {
+    const ranks = [
+      { badge: 'Bronze 4', points: 0 },
+      { badge: 'Bronze 3', points: 2500 },
+    ]
+    store.set(SETTINGS, JSON.stringify({ goalWinPoints: 2500 }))
+    const vm = await open({ mode: 'ranked', goalOptions: ranks, seasonGoalOptions: {} })
+    expect([goal(vm), vm.goalWinPoints, vm.goalScale]).toEqual(['Bronze 3', 2500, ''])
+    expect(account.goals).toEqual({ ranked: 'Bronze 3' })
+  })
+
+  it('stops aiming when the picker goes back to "Select rank…"', async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    const vm = await open()
+    vm.onSelectGoal(-1)
+    await nextTick()
+    expect([goal(vm), vm.chartGoal]).toEqual([undefined, null])
+    expect(account.goals['world-tour']).toBe('Platinum 4')
+  })
+
+  it('follows a goal picked on another device, without celebrating one already passed', async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    // Its own key: another test has already returned to the graph from Silver 1.
+    const vm = await open({ storageKey: 'other-device' })
+    vm.goalSync.receive('Silver 1')
+    await nextTick()
+    expect([goal(vm), vm.celebrating]).toEqual(['Silver 1', false])
+    vm.goalSync.receive('Not a rank')
+    await nextTick()
+    expect(goal(vm)).toBe('Silver 1')
+  })
+
+  it("comes back from a past season's goal without celebrating", async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    const vm = await open()
+    await look(vm, 'Season 11')
+    await pick(vm, 'Emerald 1') // 2,400, far below this season's total
+    await look(vm, 'PRIME TIME')
+    await nextTick()
+    expect([goal(vm), vm.goalWinPoints, vm.celebrating]).toEqual(['Platinum 4', 180000, false])
   })
 })
 
