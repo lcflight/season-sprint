@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import {
-  primeRecords,
-  takeRecords,
-  clearRecordsCache,
-} from '@/services/recordsCache'
+import { primeRecords, takeRecords, clearRecordsCache } from '@/services/recordsCache'
 
 // The onboarding check and the dashboard's first load would otherwise fetch the
 // same records back to back. The cache bridges that one handoff.

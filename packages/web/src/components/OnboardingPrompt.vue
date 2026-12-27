@@ -3,9 +3,8 @@
     <div class="ob-card">
       <h2 id="onboarding-title">Welcome to Season Sprint</h2>
       <p class="ob-lede">
-        Enter where you are now so your graph starts from there. For World Tour,
-        copy the fans shown on the World Tour panel (e.g. 1,250 / 6,000). You
-        can leave a mode blank if you don't play it.
+        Enter where you are now so your graph starts from there. For World Tour, copy the fans shown on the World Tour
+        panel (e.g. 1,250 / 6,000). You can leave a mode blank if you don't play it.
       </p>
 
       <form class="ob-form" @submit.prevent="onSave">
@@ -33,39 +32,28 @@
               aria-label="Fans your current badge needs"
             />
           </span>
-          <select
-            v-if="badgeChoices.length > 1"
-            v-model="worldTourBadge"
-            aria-label="Your current World Tour badge"
-          >
+          <select v-if="badgeChoices.length > 1" v-model="worldTourBadge" aria-label="Your current World Tour badge">
             <option value="">Which badge are you on?</option>
             <option v-for="n in badgeChoices" :key="n" :value="n">{{ FANS_BADGE_NAMES[n - 1] }}</option>
           </select>
           <span v-if="worldTourInvalid" class="ob-error">
-            Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also pick your badge. At Emerald 1, enter 444,000 / 444,000.
+            Enter both numbers. The second must be 2,000, 4,000 … 24,000, and the first can't be bigger. At 24,000, also
+            pick your badge. At Emerald 1, enter 444,000 / 444,000.
           </span>
         </label>
 
         <label class="ob-field" v-if="showRanked">
           <span class="ob-label">Ranked</span>
-          <input
-            v-model="ranked"
-            type="number"
-            step="any"
-            inputmode="numeric"
-            placeholder="e.g. 18000"
-          />
+          <input v-model="ranked" type="number" step="any" inputmode="numeric" placeholder="e.g. 18000" />
         </label>
 
         <p v-if="saveError" class="ob-error" role="alert">{{ saveError }}</p>
 
         <div class="ob-actions">
           <button type="submit" class="btn-primary" :disabled="!canSave || isSaving">
-            {{ isSaving ? "Saving…" : "Get started" }}
+            {{ isSaving ? 'Saving…' : 'Get started' }}
           </button>
-          <button type="button" class="btn-ghost" :disabled="isSaving" @click="skip">
-            Skip for now
-          </button>
+          <button type="button" class="btn-ghost" :disabled="isSaving" @click="skip"> Skip for now </button>
         </div>
       </form>
 
@@ -75,75 +63,69 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from "@/utils/fans";
+import { computed, ref } from 'vue'
+import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from '@/utils/fans'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   // Modes to prompt for; Ranked is omitted when the user lacks the flag.
   modes: { type: Array, required: true },
   isSaving: { type: Boolean, default: false },
-  saveError: { type: String, default: "" },
-});
+  saveError: { type: String, default: '' },
+})
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(["save", "skip"]);
+const emit = defineEmits(['save', 'skip'])
 
 // Kept as strings so a blank field stays blank ("don't record this mode")
 // rather than coercing to 0, which would anchor that mode's graph at zero.
-const worldTour = ref("");
-const worldTourRequired = ref("");
-const worldTourBadge = ref("");
-const ranked = ref("");
+const worldTour = ref('')
+const worldTourRequired = ref('')
+const worldTourBadge = ref('')
+const ranked = ref('')
 
-const blank = (v) => String(v).trim() === "";
+const blank = (v) => String(v).trim() === ''
 // Season-total fans from the "X / Y" pair, or null.
 // Gold 2 onward every badge needs 24,000, so the badge is picked too.
-const badgeChoices = computed(() => fansBadgesFor(Number(worldTourRequired.value)));
+const badgeChoices = computed(() => fansBadgesFor(Number(worldTourRequired.value)))
 const worldTourTotal = computed(() =>
   blank(worldTour.value) || blank(worldTourRequired.value)
     ? null
     : fansTotalFromReadout(
         Number(worldTour.value),
         Number(worldTourRequired.value),
-        badgeChoices.value.length > 1 ? worldTourBadge.value : null
-      )
-);
+        badgeChoices.value.length > 1 ? worldTourBadge.value : null,
+      ),
+)
 // Started (either box filled) but not a usable pair. Blocks saving, so a
 // typo isn't silently dropped while Ranked saves.
-const worldTourStarted = computed(
-  () => !blank(worldTour.value) || !blank(worldTourRequired.value)
-);
-const worldTourInvalid = computed(
-  () => worldTourStarted.value && worldTourTotal.value === null
-);
+const worldTourStarted = computed(() => !blank(worldTour.value) || !blank(worldTourRequired.value))
+const worldTourInvalid = computed(() => worldTourStarted.value && worldTourTotal.value === null)
 
-const showRanked = computed(() => props.modes.includes("ranked"));
+const showRanked = computed(() => props.modes.includes('ranked'))
 
 function entered(mode) {
-  if (mode !== "ranked") return worldTourTotal.value !== null;
-  return !blank(ranked.value) && isFinite(Number(ranked.value));
+  if (mode !== 'ranked') return worldTourTotal.value !== null
+  return !blank(ranked.value) && isFinite(Number(ranked.value))
 }
 
 // At least one total is needed — otherwise "Get started" would do nothing that
 // "Skip for now" doesn't already do.
-const canSave = computed(
-  () => props.modes.some(entered) && !worldTourInvalid.value
-);
+const canSave = computed(() => props.modes.some(entered) && !worldTourInvalid.value)
 
 function onSave() {
-  if (!canSave.value || props.isSaving) return;
-  const values = {};
+  if (!canSave.value || props.isSaving) return
+  const values = {}
   for (const mode of props.modes) {
     if (entered(mode)) {
-      values[mode] = mode === "ranked" ? Number(ranked.value) : worldTourTotal.value;
+      values[mode] = mode === 'ranked' ? Number(ranked.value) : worldTourTotal.value
     }
   }
-  emit("save", values);
+  emit('save', values)
 }
 
 function skip() {
-  emit("skip");
+  emit('skip')
 }
 </script>
 

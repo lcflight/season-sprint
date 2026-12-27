@@ -1,33 +1,31 @@
 <script setup>
-import { useRoute } from "vue-router";
-import { SignedIn } from "@clerk/vue";
-import UserMenu from "@/components/UserMenu.vue";
-import ModeSwitcher from "@/components/ModeSwitcher.vue";
-import { isClerkEnabled } from "@/services/clerk";
-import { useOnboarding } from "@/composables/useOnboarding";
+import { useRoute } from 'vue-router'
+import { SignedIn } from '@clerk/vue'
+import UserMenu from '@/components/UserMenu.vue'
+import ModeSwitcher from '@/components/ModeSwitcher.vue'
+import { isClerkEnabled } from '@/services/clerk'
+import { useOnboarding } from '@/composables/useOnboarding'
 
 // The signed-out redirect is handled in App.vue alongside the content gate.
-const clerkEnabled = isClerkEnabled();
+const clerkEnabled = isClerkEnabled()
 // The mode switcher lives in the title bar, shown only on routes that opt in
 // via `meta.modeSwitcher` (World Tour / Ranked).
-const route = useRoute();
+const route = useRoute()
 // ...and only once the dashboard itself is up. While the onboarding prompt or
 // its preceding check is on screen, switching modes would just change the route
 // underneath the prompt without dismissing it. This also keeps the switcher out
 // of the signed-out view, where the shell never mounts.
-const { isDashboardVisible } = useOnboarding();
+const { isDashboardVisible } = useOnboarding()
 </script>
 
 <template>
   <div class="header-bar">
     <router-link to="/" class="brand" aria-label="Go to home">
       <img src="/logo-transparent.svg" alt="Season Sprint logo" class="brand-logo" />
-      <span class="brand-text"><span class="brand-accent">THE</span>&nbsp;FINALS</span> <span class="brand-sep">|</span> <span class="brand-text">Season Sprint</span>
+      <span class="brand-text"><span class="brand-accent">THE</span>&nbsp;FINALS</span> <span class="brand-sep">|</span>
+      <span class="brand-text">Season Sprint</span>
     </router-link>
-    <ModeSwitcher
-      v-if="route.meta.modeSwitcher && isDashboardVisible"
-      class="header-mode"
-    />
+    <ModeSwitcher v-if="route.meta.modeSwitcher && isDashboardVisible" class="header-mode" />
     <div class="user-actions">
       <template v-if="clerkEnabled">
         <SignedIn>
@@ -50,8 +48,7 @@ const { isDashboardVisible } = useOnboarding();
   padding: 16px 20px;
   background: color-mix(in oklab, var(--surface) 88%, transparent);
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid
-    color-mix(in oklab, var(--primary) 30%, var(--surface));
+  border-bottom: 1px solid color-mix(in oklab, var(--primary) 30%, var(--surface));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
@@ -89,7 +86,7 @@ const { isDashboardVisible } = useOnboarding();
 .brand-logo {
   height: 50px;
   width: auto;
-  background: #CE2C30;
+  background: #ce2c30;
   border-radius: 6px;
   padding: 0;
 }
@@ -157,13 +154,19 @@ const { isDashboardVisible } = useOnboarding();
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-decoration: none;
-  transition: transform 120ms ease, box-shadow 120ms ease,
-    border-color 120ms ease, background 120ms ease, color 120ms ease;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
 }
 
 .actions :deep(.nav-btn:hover) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), 0 0 0 3px var(--ring);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.4),
+    0 0 0 3px var(--ring);
   border-color: color-mix(in oklab, var(--primary) 45%, var(--surface));
 }
 
@@ -175,6 +178,8 @@ const { isDashboardVisible } = useOnboarding();
   );
   color: #111;
   border-color: var(--ring-strong);
-  box-shadow: 0 10px 28px rgba(255, 212, 0, 0.28), 0 0 0 3px var(--ring);
+  box-shadow:
+    0 10px 28px rgba(255, 212, 0, 0.28),
+    0 0 0 3px var(--ring);
 }
 </style>

@@ -15,10 +15,16 @@
     <template v-if="fans">
       <div class="cp-row cp-badge">
         <button type="button" aria-label="Lower badge" :disabled="badge <= 0" @click="picked = badge - 1">‹</button>
-        <select v-model="badge" aria-label="Your current badge" :style="{ color: getRankSolidColor(fansBadgeName(badge)) }">
+        <select
+          v-model="badge"
+          aria-label="Your current badge"
+          :style="{ color: getRankSolidColor(fansBadgeName(badge)) }"
+        >
           <option v-for="n in FANS_BADGES + 1" :key="n" :value="n - 1">{{ fansBadgeName(n - 1) }}</option>
         </select>
-        <button type="button" aria-label="Higher badge" :disabled="badge >= FANS_BADGES" @click="picked = badge + 1">›</button>
+        <button type="button" aria-label="Higher badge" :disabled="badge >= FANS_BADGES" @click="picked = badge + 1"
+          >›</button
+        >
       </div>
       <div class="cp-row">
         <input
@@ -35,91 +41,84 @@
       </div>
     </template>
     <div class="cp-row" v-else>
-      <input
-        type="number"
-        step="any"
-        v-model.number="customY"
-        placeholder="points"
-      />
+      <input type="number" step="any" v-model.number="customY" placeholder="points" />
     </div>
-    <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInRank !== '' && value === null }" aria-live="polite">{{ hint }}</p>
+    <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInRank !== '' && value === null }" aria-live="polite">{{
+      hint
+    }}</p>
     <div class="cp-row">
-      <button
-        class="btn-primary"
-        @click="submit"
-        :disabled="value === null || (useCustomDate && !customDate)"
-      >
-        {{ useCustomDate ? "Add" : "Add for today" }}
+      <button class="btn-primary" @click="submit" :disabled="value === null || (useCustomDate && !customDate)">
+        {{ useCustomDate ? 'Add' : 'Add for today' }}
       </button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from "@/utils/fans";
-import { formatDate } from "@/utils/date";
-import { getRankSolidColor } from "@/utils/rankColors";
+import { computed, ref } from 'vue'
+import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
+import { formatDate } from '@/utils/date'
+import { getRankSolidColor } from '@/utils/rankColors'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  title: { type: String, default: "Set points" },
+  title: { type: String, default: 'Set points' },
   // Season 12+ World Tour: take the badge and fans in it, store the season total.
   fans: { type: Boolean, default: false },
   total: { type: Number, default: 0 }, // saved season total (fans only)
-});
+})
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(["add-at-date", "add-today"]);
+const emit = defineEmits(['add-at-date', 'add-today'])
 
-const useCustomDate = ref(false);
-const customDate = ref(formatDate(new Date()));
-const customY = ref(0);
-const fansInRank = ref("");
+const useCustomDate = ref(false)
+const customDate = ref(formatDate(new Date()))
+const customY = ref(0)
+const fansInRank = ref('')
 
 // Starts on the saved badge and follows it until the user picks another.
-const saved = computed(() => fansReadoutFromTotal(props.total));
-const picked = ref(null);
+const saved = computed(() => fansReadoutFromTotal(props.total))
+const picked = ref(null)
 const badge = computed({
   get: () => picked.value ?? saved.value.badge,
   set: (n) => (picked.value = n),
-});
-const needed = computed(() => fansRequired(badge.value));
+})
+const needed = computed(() => fansRequired(badge.value))
 const fansTotal = computed(() =>
-  fansInRank.value === "" ? null : fansTotalFromReadout(fansInRank.value, needed.value, badge.value)
-);
+  fansInRank.value === '' ? null : fansTotalFromReadout(fansInRank.value, needed.value, badge.value),
+)
 const hint = computed(() => {
-  const name = fansBadgeName(badge.value);
-  const need = needed.value.toLocaleString();
-  if (fansInRank.value === "") return "Pick your badge, then type the first number from the World Tour panel.";
+  const name = fansBadgeName(badge.value)
+  const need = needed.value.toLocaleString()
+  if (fansInRank.value === '') return 'Pick your badge, then type the first number from the World Tour panel.'
   if (fansTotal.value === null) {
-    if (badge.value === FANS_BADGES) return `${name} is the top badge: enter ${need}.`;
+    if (badge.value === FANS_BADGES) return `${name} is the top badge: enter ${need}.`
     return fansInRank.value > needed.value
       ? `${name} only needs ${need}. Ranked up? Pick your new badge.`
-      : "Enter a whole number, 0 or more.";
+      : 'Enter a whole number, 0 or more.'
   }
   // Fans never go down, so a lower total nearly always means a new badge.
   if (!useCustomDate.value && fansTotal.value < props.total)
-    return "That's below your saved total. Ranked up? Pick your new badge.";
-  return `= ${fansTotal.value.toLocaleString()} fans this season`;
-});
+    return "That's below your saved total. Ranked up? Pick your new badge."
+  return `= ${fansTotal.value.toLocaleString()} fans this season`
+})
 
 // The season total to save, or null when the input isn't usable yet.
 const value = computed(() => {
-  if (props.fans) return fansTotal.value;
-  return isFinite(customY.value) && customY.value !== "" ? Number(customY.value) : null;
-});
+  if (props.fans) return fansTotal.value
+  return isFinite(customY.value) && customY.value !== '' ? Number(customY.value) : null
+})
 
 function submit() {
-  if (value.value === null) return;
+  if (value.value === null) return
   if (useCustomDate.value) {
-    if (!customDate.value) return;
-    emit("add-at-date", { date: customDate.value, y: value.value });
+    if (!customDate.value) return
+    emit('add-at-date', { date: customDate.value, y: value.value })
   } else {
-    emit("add-today", { y: value.value });
+    emit('add-today', { y: value.value })
   }
-  fansInRank.value = "";
-  picked.value = null;
+  fansInRank.value = ''
+  picked.value = null
 }
 </script>
 
@@ -145,8 +144,8 @@ function submit() {
   margin-top: 8px;
   flex-wrap: wrap;
 }
-.cp-row input[type="date"],
-.cp-row input[type="number"],
+.cp-row input[type='date'],
+.cp-row input[type='number'],
 .cp-row select {
   flex: 1 1 110px;
   min-width: 0;

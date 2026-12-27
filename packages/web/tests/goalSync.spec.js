@@ -27,7 +27,9 @@ describe('useGoalSync', () => {
     account = {}
     api.getAuthorizationHeader.mockReset().mockResolvedValue('Bearer t')
     api.getGoals.mockReset().mockImplementation(async () => ({ ...account }))
-    api.setGoal.mockReset().mockImplementation(async (mode, badge) => { account[mode] = badge })
+    api.setGoal.mockReset().mockImplementation(async (mode, badge) => {
+      account[mode] = badge
+    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
@@ -57,7 +59,10 @@ describe('useGoalSync', () => {
     await d.sync()
     d.receive('Gold 1')
     d.receive('Gold 1')
-    expect(d.shown).toEqual([['Gold 2', false], ['Gold 1', true]])
+    expect(d.shown).toEqual([
+      ['Gold 2', false],
+      ['Gold 1', true],
+    ])
   })
 
   it('keeps a pick made offline and sends it on the next visit', async () => {

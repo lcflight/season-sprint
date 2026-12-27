@@ -89,7 +89,10 @@ describe('useGoalCelebration', () => {
 })
 
 describe('GoalSlam', () => {
-  const render = (props) => renderToString(createSSRApp(GoalSlam, { badge: 'Gold 2', total: 132500, unit: 'fans', seasonLabel: 'S12', ...props }))
+  const render = (props) =>
+    renderToString(
+      createSSRApp(GoalSlam, { badge: 'Gold 2', total: 132500, unit: 'fans', seasonLabel: 'S12', ...props }),
+    )
 
   it('shows the badge, total and next goal', async () => {
     const html = await render({ nextBadge: 'Gold 1' })

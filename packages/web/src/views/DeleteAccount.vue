@@ -1,43 +1,43 @@
 <script>
-export default { name: "DeleteAccountView" };
+export default { name: 'DeleteAccountView' }
 </script>
 
 <script setup>
-import { onMounted, ref } from "vue";
-import { requestAccountDeletion, getAuthorizationHeader } from "@/services/api";
-import { getClerkUser } from "@/services/clerk";
+import { onMounted, ref } from 'vue'
+import { requestAccountDeletion, getAuthorizationHeader } from '@/services/api'
+import { getClerkUser } from '@/services/clerk'
 
-const checking = ref(true);
-const authHeader = ref("");
-const accountEmail = ref("");
-const reason = ref("");
-const submitting = ref(false);
-const submitted = ref(false);
-const error = ref("");
+const checking = ref(true)
+const authHeader = ref('')
+const accountEmail = ref('')
+const reason = ref('')
+const submitting = ref(false)
+const submitted = ref(false)
+const error = ref('')
 
 onMounted(async () => {
-  authHeader.value = (await getAuthorizationHeader()) || "";
+  authHeader.value = (await getAuthorizationHeader()) || ''
   if (authHeader.value) {
     // Best-effort — only resolves for a real Clerk session, not the local
     // dev-token bypass. Purely cosmetic (confirms which account you're
     // about to delete); the server derives the real email from the session
     // regardless of what's shown here.
-    const user = await getClerkUser({ waitForLoad: false });
-    accountEmail.value = user?.email || "";
+    const user = await getClerkUser({ waitForLoad: false })
+    accountEmail.value = user?.email || ''
   }
-  checking.value = false;
-});
+  checking.value = false
+})
 
 async function submit() {
-  error.value = "";
-  submitting.value = true;
+  error.value = ''
+  submitting.value = true
   try {
-    await requestAccountDeletion(reason.value.trim(), authHeader.value);
-    submitted.value = true;
+    await requestAccountDeletion(reason.value.trim(), authHeader.value)
+    submitted.value = true
   } catch (e) {
-    error.value = e?.message || "Something went wrong — try again.";
+    error.value = e?.message || 'Something went wrong — try again.'
   } finally {
-    submitting.value = false;
+    submitting.value = false
   }
 }
 </script>
@@ -56,25 +56,24 @@ async function submit() {
 
       <template v-else-if="submitted">
         <p class="confirm">
-          Request received. We'll confirm by email and permanently delete
-          your account, season records, and API keys within 30 days.
+          Request received. We'll confirm by email and permanently delete your account, season records, and API keys
+          within 30 days.
         </p>
       </template>
 
       <template v-else-if="!authHeader">
         <p>
-          Sign in to request deletion of your own account — this confirms
-          it's really you asking, not someone typing in your email address.
+          Sign in to request deletion of your own account — this confirms it's really you asking, not someone typing in
+          your email address.
         </p>
         <router-link class="btn-primary sign-in-link" to="/">Sign in</router-link>
       </template>
 
       <template v-else>
         <p>
-          Requesting deletion of your Season Sprint account and all
-          associated data — season records and API keys. This can't be
-          undone. Individual records can be deleted anytime from within the
-          app without deleting your whole account.
+          Requesting deletion of your Season Sprint account and all associated data — season records and API keys. This
+          can't be undone. Individual records can be deleted anytime from within the app without deleting your whole
+          account.
         </p>
 
         <form class="delete-form" @submit.prevent="submit">
@@ -85,17 +84,13 @@ async function submit() {
 
           <label class="field">
             <span>Reason (optional)</span>
-            <textarea
-              v-model="reason"
-              rows="3"
-              placeholder="Optional — helps us improve"
-            ></textarea>
+            <textarea v-model="reason" rows="3" placeholder="Optional — helps us improve"></textarea>
           </label>
 
           <p v-if="error" class="error">{{ error }}</p>
 
           <button class="btn-primary" type="submit" :disabled="submitting">
-            {{ submitting ? "Submitting…" : "Request deletion" }}
+            {{ submitting ? 'Submitting…' : 'Request deletion' }}
           </button>
         </form>
       </template>
@@ -104,8 +99,8 @@ async function submit() {
     <p class="fallback">
       Can't sign in anymore? Email
       <a href="mailto:larthur.creations@gmail.com">larthur.creations@gmail.com</a>
-      directly and we'll verify it's your account before deleting anything.
-      See the <router-link to="/privacy#data-deletion">privacy policy</router-link>
+      directly and we'll verify it's your account before deleting anything. See the
+      <router-link to="/privacy#data-deletion">privacy policy</router-link>
       for details on what's deleted and what's retained.
     </p>
   </div>

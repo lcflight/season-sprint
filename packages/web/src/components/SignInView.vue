@@ -1,19 +1,19 @@
 <script setup>
-import { SignIn } from "@clerk/vue";
+import { SignIn } from '@clerk/vue'
 
 // Brand-matched theming layered on the global dark Clerk theme (set in main.js).
 // Kept light-touch so Clerk's component stays intact — we just align the accent
 // and font, and hide Clerk's own header since our branding above is the title.
 const appearance = {
   variables: {
-    colorPrimary: "#ffd400", // --primary (THE FINALS gold)
-    fontFamily: "var(--font-sans)",
-    borderRadius: "10px",
+    colorPrimary: '#ffd400', // --primary (THE FINALS gold)
+    fontFamily: 'var(--font-sans)',
+    borderRadius: '10px',
   },
   elements: {
-    header: { display: "none" },
+    header: { display: 'none' },
   },
-};
+}
 </script>
 
 <template>
@@ -21,9 +21,7 @@ const appearance = {
     <div class="signin-brand">
       <img src="/logo-transparent.svg" alt="" class="signin-logo" />
       <h1 class="signin-title">Welcome to Season Sprint</h1>
-      <p class="signin-tagline">
-        Track your World Tour points and sync across all your devices.
-      </p>
+      <p class="signin-tagline"> Track your World Tour points and sync across all your devices. </p>
     </div>
     <div class="signin-widget">
       <!-- routing="hash" keeps the whole flow on app.seasonsprint.com without a

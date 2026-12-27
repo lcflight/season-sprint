@@ -30,7 +30,7 @@ export function useGoalCelebration({ storageKey, goalKey, reached, visible }) {
       if (!isReached) returned.delete(id(goal))
       else if (isVisible && !returned.has(id(goal))) celebrating.value = true
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   /** Back to the graph: this goal stays quiet until the next page load. */

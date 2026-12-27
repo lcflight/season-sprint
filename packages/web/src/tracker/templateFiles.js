@@ -12,7 +12,7 @@ export async function loadTemplateFiles() {
       const res = await fetch(ctx(key))
       if (!res.ok) throw new Error(`template ${key}: HTTP ${res.status}`)
       return [key.replace(/^\.\//, ''), await res.arrayBuffer()]
-    })
+    }),
   )
   return Object.fromEntries(entries)
 }

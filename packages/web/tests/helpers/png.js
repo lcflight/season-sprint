@@ -4,7 +4,9 @@ import zlib from 'zlib'
 /** Minimal decoder for 8-bit RGB / RGBA PNGs (what PIL writes). Returns RGBA. */
 export function decodePng(buf) {
   let pos = 8
-  let w = 0, h = 0, colorType = 0
+  let w = 0,
+    h = 0,
+    colorType = 0
   const idat = []
   while (pos < buf.length) {
     const len = buf.readUInt32BE(pos)
@@ -36,7 +38,9 @@ export function decodePng(buf) {
       else if (f === 3) v += (a + b) >> 1
       else if (f === 4) {
         const p = a + b - c
-        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
+        const pa = Math.abs(p - a),
+          pb = Math.abs(p - b),
+          pc = Math.abs(p - c)
         v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c
       }
       px[dst + x] = v & 255

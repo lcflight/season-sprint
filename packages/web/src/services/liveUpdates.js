@@ -1,28 +1,25 @@
-import { getAuthorizationHeader } from "./api.js";
+import { getAuthorizationHeader } from './api.js'
 
 const isLocalDevHost =
-  typeof window !== "undefined" &&
-  (window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1");
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 
-const BASE =
-  process.env.VUE_APP_API_BASE_URL ||
-  (isLocalDevHost ? "http://localhost:8787" : "");
+const BASE = process.env.VUE_APP_API_BASE_URL || (isLocalDevHost ? 'http://localhost:8787' : '')
 
 /**
  * Fetch a short-lived stream token (5 min TTL) from the server.
  * Uses the normal Clerk auth header.
  */
 async function getStreamToken() {
-  const authHeader = await getAuthorizationHeader();
-  if (!authHeader) return null;
+  const authHeader = await getAuthorizationHeader()
+  if (!authHeader) return null
   const res = await fetch(`${BASE}/me/stream/token`, {
-    method: "POST",
+    method: 'POST',
     headers: { Authorization: authHeader },
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return data.token;
+  })
+  if (!res.ok) return null
+  const data = await res.json()
+  return data.token
 }
 
 /**
@@ -39,105 +36,105 @@ async function getStreamToken() {
  * @returns {Promise<{close: () => void}>}
  */
 export async function connectLiveUpdates(handlers) {
-  if (!BASE) return { close() {} };
+  if (!BASE) return { close() {} }
 
   // http -> ws, https -> wss
-  const wsBase = BASE.replace(/^http/, "ws");
+  const wsBase = BASE.replace(/^http/, 'ws')
 
-  let ws = null;
-  let closed = false;
-  let pingTimer = null;
-  let reconnectTimer = null;
+  let ws = null
+  let closed = false
+  let pingTimer = null
+  let reconnectTimer = null
 
   function dispatch(message) {
-    let parsed;
+    let parsed
     try {
-      parsed = JSON.parse(message);
+      parsed = JSON.parse(message)
     } catch {
-      return; // e.g. "pong" keepalive
+      return // e.g. "pong" keepalive
     }
-    const { event, data } = parsed || {};
+    const { event, data } = parsed || {}
     switch (event) {
-      case "record:upsert":
-        handlers.onUpsert?.(data);
-        break;
-      case "record:delete":
-        handlers.onDelete?.(data);
-        break;
-      case "record:delete-all":
-        handlers.onDeleteAll?.(data);
-        break;
-      case "record:bulk-upsert":
-        handlers.onBulkUpsert?.(data);
-        break;
-      case "goal:update":
-        handlers.onGoal?.(data);
-        break;
+      case 'record:upsert':
+        handlers.onUpsert?.(data)
+        break
+      case 'record:delete':
+        handlers.onDelete?.(data)
+        break
+      case 'record:delete-all':
+        handlers.onDeleteAll?.(data)
+        break
+      case 'record:bulk-upsert':
+        handlers.onBulkUpsert?.(data)
+        break
+      case 'goal:update':
+        handlers.onGoal?.(data)
+        break
     }
   }
 
   function scheduleReconnect() {
     // We immediately retry, so the link is "connecting", not gone.
-    handlers.onStatus?.("connecting");
+    handlers.onStatus?.('connecting')
     if (pingTimer) {
-      clearInterval(pingTimer);
-      pingTimer = null;
+      clearInterval(pingTimer)
+      pingTimer = null
     }
-    ws = null;
-    if (!closed) reconnectTimer = setTimeout(open, 2000);
+    ws = null
+    if (!closed) reconnectTimer = setTimeout(open, 2000)
   }
 
   async function open() {
-    if (closed) return;
-    handlers.onStatus?.("connecting");
+    if (closed) return
+    handlers.onStatus?.('connecting')
 
-    const token = await getStreamToken();
+    const token = await getStreamToken()
     if (!token) {
-      reconnectTimer = setTimeout(open, 5000);
-      return;
+      reconnectTimer = setTimeout(open, 5000)
+      return
     }
 
-    ws = new WebSocket(`${wsBase}/me/stream?token=${encodeURIComponent(token)}`);
+    ws = new WebSocket(`${wsBase}/me/stream?token=${encodeURIComponent(token)}`)
 
     ws.onopen = () => {
-      handlers.onStatus?.("connected");
+      handlers.onStatus?.('connected')
       // Keep the socket warm; the server auto-responds "pong".
       pingTimer = setInterval(() => {
         try {
-          ws?.send("ping");
+          ws?.send('ping')
         } catch {
           // ignore
         }
-      }, 25000);
-    };
+      }, 25000)
+    }
 
-    ws.onmessage = (e) => dispatch(e.data);
-    ws.onclose = scheduleReconnect;
+    ws.onmessage = (e) => dispatch(e.data)
+    ws.onclose = scheduleReconnect
     ws.onerror = () => {
       try {
-        ws?.close();
+        ws?.close()
       } catch {
         // onclose will handle reconnect
       }
-    };
+    }
   }
 
-  await open();
+  await open()
 
   return {
     close() {
-      closed = true;
-      handlers.onStatus?.("disconnected");
-      if (pingTimer) clearInterval(pingTimer);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
+      closed = true
+      handlers.onStatus?.('disconnected')
+      if (pingTimer) clearInterval(pingTimer)
+      if (reconnectTimer) clearTimeout(reconnectTimer)
       if (ws) {
         try {
-          ws.close();
+          ws.close()
         } catch {
           // ignore
         }
-        ws = null;
+        ws = null
       }
     },
-  };
+  }
 }

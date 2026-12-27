@@ -10,15 +10,10 @@
     <div class="stat stat-from-last" :class="{ active: isFromLastDefined }">
       <div class="stat-label">Required/day (last → goal)</div>
       <div class="sample-row" aria-hidden="true">
-        <span
-          class="sample-line sample-from-last"
-          :class="{ inactive: !isFromLastDefined }"
-        ></span>
+        <span class="sample-line sample-from-last" :class="{ inactive: !isFromLastDefined }"></span>
       </div>
       <div class="stat-value">
-        <template v-if="isFromLastDefined">{{
-          requiredPerDayFromLast.toFixed(2)
-        }}</template>
+        <template v-if="isFromLastDefined">{{ requiredPerDayFromLast.toFixed(2) }}</template>
         <template v-else>—</template>
       </div>
     </div>
@@ -31,7 +26,7 @@ defineProps({
   requiredPerDayZero: { type: Number, required: true },
   requiredPerDayFromLast: { type: Number, required: true },
   isFromLastDefined: { type: Boolean, required: true },
-});
+})
 </script>
 
 <style scoped>
@@ -54,7 +49,7 @@ defineProps({
 /* Secondary dashed outlines to visually match projection lines */
 .stat-zero::after,
 .stat-from-last::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -101,11 +96,7 @@ defineProps({
   opacity: 0.8;
 }
 .sample-zero {
-  border-top-color: color-mix(
-    in oklab,
-    var(--primary) 45%,
-    #9ca3af
-  ); /* same as .proj */
+  border-top-color: color-mix(in oklab, var(--primary) 45%, #9ca3af); /* same as .proj */
 }
 .sample-from-last {
   border-top-color: var(--success); /* same as .proj-from-last */

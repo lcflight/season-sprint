@@ -1,20 +1,20 @@
 <script>
-export default { name: "SettingsView" };
+export default { name: 'SettingsView' }
 </script>
 
 <script setup>
-import { computed } from "vue";
-import GraphSettingsSection from "@/components/GraphSettingsSection.vue";
-import ApiKeysPanel from "@/components/ApiKeysPanel.vue";
-import { useFlags } from "@/composables/useFlags";
-import { useAppMode } from "@/composables/useAppMode";
+import { computed } from 'vue'
+import GraphSettingsSection from '@/components/GraphSettingsSection.vue'
+import ApiKeysPanel from '@/components/ApiKeysPanel.vue'
+import { useFlags } from '@/composables/useFlags'
+import { useAppMode } from '@/composables/useAppMode'
 
-const { isApp } = useAppMode();
+const { isApp } = useAppMode()
 
 // Ranked graph settings are only relevant when the ranked feature is enabled.
-const { flags, loaded, loadFlags } = useFlags();
-if (!loaded.value) loadFlags();
-const rankedEnabled = computed(() => !!flags.ranked);
+const { flags, loaded, loadFlags } = useFlags()
+if (!loaded.value) loadFlags()
+const rankedEnabled = computed(() => !!flags.ranked)
 </script>
 
 <template>
@@ -26,20 +26,9 @@ const rankedEnabled = computed(() => !!flags.ranked);
 
     <section class="settings-card">
       <h2 class="card-title">Graph</h2>
-      <p class="card-desc">
-        Display options for each mode's chart. Saved per mode.
-      </p>
-      <GraphSettingsSection
-        storage-key="world-tour"
-        title="World Tour"
-        :has-goal-options="true"
-      />
-      <GraphSettingsSection
-        v-if="rankedEnabled"
-        storage-key="ranked"
-        title="Ranked"
-        :has-goal-options="true"
-      />
+      <p class="card-desc"> Display options for each mode's chart. Saved per mode. </p>
+      <GraphSettingsSection storage-key="world-tour" title="World Tour" :has-goal-options="true" />
+      <GraphSettingsSection v-if="rankedEnabled" storage-key="ranked" title="Ranked" :has-goal-options="true" />
     </section>
 
     <section class="settings-card">

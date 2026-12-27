@@ -9,7 +9,10 @@ export function detectDelimiter(lines) {
   let best = -1
   for (const d of delims) {
     const score = sample.reduce((acc, s) => acc + (s.split(d).length - 1), 0)
-    if (score > best) { best = score; delim = d }
+    if (score > best) {
+      best = score
+      delim = d
+    }
   }
   return delim
 }
@@ -21,7 +24,11 @@ export function splitCSVLine(s, delim) {
   for (let i = 0; i < s.length; i++) {
     const ch = s[i]
     if (ch === '"') {
-      if (inQuotes && s[i + 1] === '"') { cur += '"'; i++; continue }
+      if (inQuotes && s[i + 1] === '"') {
+        cur += '"'
+        i++
+        continue
+      }
       inQuotes = !inQuotes
       continue
     }
@@ -33,14 +40,14 @@ export function splitCSVLine(s, delim) {
     }
   }
   out.push(cur)
-  return out.map(x => x.trim())
+  return out.map((x) => x.trim())
 }
 
 export function parseCSVText(text) {
   let t = text || ''
-  if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1) // strip BOM
+  if (t.charCodeAt(0) === 0xfeff) t = t.slice(1) // strip BOM
   const rawLines = t.split(/\r?\n/)
-  const lines = rawLines.map(l => l.trim()).filter(l => l.length > 0 && !l.startsWith('#'))
+  const lines = rawLines.map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith('#'))
   if (lines.length === 0) return []
   const delim = detectDelimiter(lines)
 
@@ -64,7 +71,6 @@ export function parseCSVText(text) {
 
 export function buildCSV(points) {
   const header = 'date,y\n'
-  const rows = points.map(p => `${p.date},${p.y}`).join('\n')
+  const rows = points.map((p) => `${p.date},${p.y}`).join('\n')
   return header + rows + '\n'
 }
-

@@ -58,9 +58,7 @@ export function useSeasons() {
     error.value = ''
     try {
       const data = await loadSeasonJson(signal)
-      const list = Array.isArray(data?.seasons)
-        ? data.seasons.map(normalize).filter(Boolean)
-        : []
+      const list = Array.isArray(data?.seasons) ? data.seasons.map(normalize).filter(Boolean) : []
       list.sort((a, b) => a.startMs - b.startMs)
       seasons.value = list
 

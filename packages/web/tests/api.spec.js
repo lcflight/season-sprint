@@ -17,14 +17,8 @@ process.env.VUE_APP_API_BASE_URL = ''
 process.env.VUE_APP_DEV_AUTH_TOKEN = 'test-dev-token'
 
 // Import after mocks are set up
-const {
-  getRecords,
-  upsertRecord,
-  deleteRecord,
-  deleteAllRecords,
-  bulkUpsertRecords,
-  getAuthorizationHeader,
-} = await import('@/services/api')
+const { getRecords, upsertRecord, deleteRecord, deleteAllRecords, bulkUpsertRecords, getAuthorizationHeader } =
+  await import('@/services/api')
 
 describe('api service', () => {
   beforeEach(() => {
@@ -43,7 +37,7 @@ describe('api service', () => {
         'http://localhost:8787/me/records?mode=world-tour',
         expect.objectContaining({
           headers: expect.objectContaining({ Authorization: 'Bearer token123' }),
-        })
+        }),
       )
       expect(result).toEqual([{ id: '1', date: '2026-03-01', winPoints: 100 }])
     })
@@ -66,7 +60,7 @@ describe('api service', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ date: '2026-03-01', winPoints: 100, mode: 'world-tour' }),
-        })
+        }),
       )
     })
   })
@@ -84,7 +78,7 @@ describe('api service', () => {
         expect.objectContaining({
           method: 'DELETE',
           headers: expect.objectContaining({ Authorization: 'Bearer token123' }),
-        })
+        }),
       )
     })
 
@@ -111,7 +105,7 @@ describe('api service', () => {
         expect.objectContaining({
           method: 'DELETE',
           headers: expect.objectContaining({ Authorization: 'Bearer token123' }),
-        })
+        }),
       )
       expect(result).toEqual({ deleted: 3 })
     })
@@ -138,7 +132,7 @@ describe('api service', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ records: input, mode: 'world-tour' }),
-        })
+        }),
       )
       expect(result).toEqual({ records: input })
     })

@@ -87,7 +87,9 @@ describe.each([
     return { seasons: s.seasons.value, current: s.currentSeasonKey.value }
   }
 
-  beforeEach(() => { process.env.TZ = zone })
+  beforeEach(() => {
+    process.env.TZ = zone
+  })
   afterEach(() => {
     vi.useRealTimers()
     process.env.TZ = 'UTC'

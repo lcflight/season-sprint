@@ -16,20 +16,11 @@
                 </label>
                 <label>
                   points
-                  <input
-                    v-model.number="editY"
-                    type="number"
-                    step="any"
-                    required
-                  />
+                  <input v-model.number="editY" type="number" step="any" required />
                 </label>
               </div>
               <div class="row-actions">
-                <button
-                  class="btn-primary"
-                  @click="onSaveEdit(getOriginalIndex(pt))"
-                  :disabled="!canSaveEdit"
-                >
+                <button class="btn-primary" @click="onSaveEdit(getOriginalIndex(pt))" :disabled="!canSaveEdit">
                   save
                 </button>
                 <button class="btn-ghost" @click="cancelEdit">cancel</button>
@@ -38,18 +29,8 @@
             <template v-else>
               <span>({{ pt.date }} , {{ pt.y }} pts)</span>
               <div class="row-actions" v-if="!readOnly">
-                <button
-                  class="btn-primary"
-                  @click="openEdit(getOriginalIndex(pt))"
-                >
-                  edit
-                </button>
-                <button
-                  class="btn-ghost"
-                  @click="$emit('remove-point', getOriginalIndex(pt))"
-                >
-                  remove
-                </button>
+                <button class="btn-primary" @click="openEdit(getOriginalIndex(pt))"> edit </button>
+                <button class="btn-ghost" @click="$emit('remove-point', getOriginalIndex(pt))"> remove </button>
               </div>
             </template>
           </li>
@@ -81,9 +62,7 @@ const editIndex = ref(-1)
 const editDate = ref('')
 const editY = ref(0)
 
-const canSaveEdit = computed(
-  () => isValidDateStr(editDate.value) && isFinite(editY.value)
-)
+const canSaveEdit = computed(() => isValidDateStr(editDate.value) && isFinite(editY.value))
 
 function getOriginalIndex(point) {
   return props.points.findIndex((p) => p.date === point.date && p.y === point.y)

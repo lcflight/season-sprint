@@ -13,9 +13,9 @@
 // Shared two-column layout (chart + aside) used by both game-mode views so the
 // grid lives in exactly one place. In the app layout it is a single column and
 // data-view lets app-mode.css arrange it for the current screen.
-import { useAppMode } from "@/composables/useAppMode";
+import { useAppMode } from '@/composables/useAppMode'
 
-const { isApp, activeView } = useAppMode();
+const { isApp, activeView } = useAppMode()
 </script>
 
 <style scoped>

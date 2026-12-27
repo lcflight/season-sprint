@@ -1,13 +1,15 @@
 <template>
   <section class="app-home">
     <div>
-      <h1 v-if="readOnly || !goal" class="ah-number">{{ fmt(plan.total) }} <small>{{ unit }}</small></h1>
+      <h1 v-if="readOnly || !goal" class="ah-number"
+        >{{ fmt(plan.total) }} <small>{{ unit }}</small></h1
+      >
       <h1 v-else-if="plan.reached" class="ah-number ah-reached">Goal reached</h1>
       <h1 v-else class="ah-number">{{ fmt(plan.perDay) }} <small>a day</small></h1>
 
       <p v-if="readOnly" class="ah-goal">Final total, {{ seasonName }}</p>
       <p v-else class="ah-goal">
-        <template v-if="goal">{{ plan.reached ? "Next goal after" : `${unit} needed for` }}&nbsp;</template>
+        <template v-if="goal">{{ plan.reached ? 'Next goal after' : `${unit} needed for` }}&nbsp;</template>
         <AppPicker
           :model-value="goal ? String(goalIndex) : ''"
           :options="goalChoices"
@@ -15,15 +17,15 @@
           placeholder="Choose a goal"
           @update:model-value="$emit('select-goal', Number($event))"
         >
-          <strong>{{ goal ? goal.badge : "Choose a goal for a daily target" }}</strong>
+          <strong>{{ goal ? goal.badge : 'Choose a goal for a daily target' }}</strong>
         </AppPicker>
       </p>
 
       <template v-if="!readOnly && goal && !plan.reached">
         <div class="ah-bar" aria-hidden="true"><div :style="{ width: todayPct + '%' }"></div></div>
         <p class="ah-row">
-          <span>{{ plan.gained < 0 ? "" : "+" }}{{ fmt(plan.gained) }} today</span>
-          <span>{{ plan.toGo > 0 ? `${fmt(plan.toGo)} to go` : "Done for today" }}</span>
+          <span>{{ plan.gained < 0 ? '' : '+' }}{{ fmt(plan.gained) }} today</span>
+          <span>{{ plan.toGo > 0 ? `${fmt(plan.toGo)} to go` : 'Done for today' }}</span>
         </p>
       </template>
     </div>
@@ -43,9 +45,9 @@
 <script setup>
 // Top of the app layout's main screen, above the graph: the daily target,
 // today's progress towards it, the current badge and where the pace leads.
-import { computed } from "vue";
-import AppPicker from "@/components/AppPicker.vue";
-import { getRankSolidColor } from "@/utils/rankColors";
+import { computed } from 'vue'
+import AppPicker from '@/components/AppPicker.vue'
+import { getRankSolidColor } from '@/utils/rankColors'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -54,40 +56,36 @@ const props = defineProps({
   goalIndex: { type: Number, default: -1 },
   rankInfo: { type: Object, required: true },
   progressPct: { type: Number, default: 0 },
-  unit: { type: String, default: "" },
-  seasonName: { type: String, default: "" },
+  unit: { type: String, default: '' },
+  seasonName: { type: String, default: '' },
   readOnly: { type: Boolean, default: false },
   // Fans seasons show "fans in this badge / fans it needs", as the game does.
   fans: { type: Boolean, default: false },
-});
+})
 // eslint-disable-next-line no-undef
-defineEmits(["select-goal"]);
+defineEmits(['select-goal'])
 
-const fmt = (n) => (Number(n) || 0).toLocaleString();
-const goal = computed(() => props.thresholds[props.goalIndex] || null);
+const fmt = (n) => (Number(n) || 0).toLocaleString()
+const goal = computed(() => props.thresholds[props.goalIndex] || null)
 const goalChoices = computed(() =>
-  props.thresholds
-    .map((t, i) => ({ value: String(i), label: `${t.badge} (${fmt(t.points)})` }))
-    .reverse()
-);
-const todayPct = computed(() =>
-  Math.max(0, Math.min(100, (props.plan.gained / Math.max(1, props.plan.perDay)) * 100))
-);
-const tierColor = computed(() => getRankSolidColor(props.rankInfo.badge));
+  props.thresholds.map((t, i) => ({ value: String(i), label: `${t.badge} (${fmt(t.points)})` })).reverse(),
+)
+const todayPct = computed(() => Math.max(0, Math.min(100, (props.plan.gained / Math.max(1, props.plan.perDay)) * 100)))
+const tierColor = computed(() => getRankSolidColor(props.rankInfo.badge))
 const readout = computed(() => {
-  const { currentFloor, nextTarget } = props.rankInfo;
-  if (nextTarget === null) return "Max rank";
-  if (!props.fans) return `${fmt(props.plan.total)} / ${fmt(nextTarget)}`;
-  return `${fmt(props.plan.total - currentFloor)} / ${fmt(nextTarget - currentFloor)}`;
-});
+  const { currentFloor, nextTarget } = props.rankInfo
+  if (nextTarget === null) return 'Max rank'
+  if (!props.fans) return `${fmt(props.plan.total)} / ${fmt(nextTarget)}`
+  return `${fmt(props.plan.total - currentFloor)} / ${fmt(nextTarget - currentFloor)}`
+})
 const paceLine = computed(() => {
-  const end = props.plan.projected;
-  if (props.readOnly || end === null || !goal.value || props.plan.reached) return "";
-  const gap = Number(goal.value.points) - end;
-  if (gap <= 0) return `On pace for ${goal.value.badge}, ${fmt(-gap)} to spare`;
-  const finish = props.thresholds.filter((t) => Number(t.points) <= end).pop();
-  return `On pace for ${finish ? finish.badge : "no badge yet"}, ${fmt(gap)} short`;
-});
+  const end = props.plan.projected
+  if (props.readOnly || end === null || !goal.value || props.plan.reached) return ''
+  const gap = Number(goal.value.points) - end
+  if (gap <= 0) return `On pace for ${goal.value.badge}, ${fmt(-gap)} to spare`
+  const finish = props.thresholds.filter((t) => Number(t.points) <= end).pop()
+  return `On pace for ${finish ? finish.badge : 'no badge yet'}, ${fmt(gap)} short`
+})
 </script>
 
 <style scoped>

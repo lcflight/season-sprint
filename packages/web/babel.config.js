@@ -1,16 +1,13 @@
 module.exports = {
   presets: [
-    "@babel/preset-typescript",
+    '@babel/preset-typescript',
     [
-      "@vue/cli-plugin-babel/preset",
+      '@vue/cli-plugin-babel/preset',
       {
-        useBuiltIns: "entry",
+        useBuiltIns: 'entry',
         corejs: 3,
       },
     ],
   ],
-  plugins: [
-    "@babel/plugin-proposal-class-properties",
-    "@babel/plugin-proposal-object-rest-spread",
-  ],
-};
+  plugins: ['@babel/plugin-proposal-class-properties', '@babel/plugin-proposal-object-rest-spread'],
+}

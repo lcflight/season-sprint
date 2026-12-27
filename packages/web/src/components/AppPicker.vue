@@ -1,8 +1,17 @@
 <template>
   <span class="app-picker">
     <slot />
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-      stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
       <path d="M6 9l6 6 6-6" />
     </svg>
     <!-- An invisible native select on top: tapping opens the phone's own picker. -->
@@ -16,13 +25,13 @@
 <script setup>
 // eslint-disable-next-line no-undef
 defineProps({
-  modelValue: { type: String, default: "" },
+  modelValue: { type: String, default: '' },
   options: { type: Array, required: true }, // [{ value, label, disabled? }]
   label: { type: String, required: true },
-  placeholder: { type: String, default: "" },
-});
+  placeholder: { type: String, default: '' },
+})
 // eslint-disable-next-line no-undef
-defineEmits(["update:modelValue"]);
+defineEmits(['update:modelValue'])
 </script>
 
 <style scoped>

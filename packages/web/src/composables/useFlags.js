@@ -12,8 +12,7 @@ let inflight = null
 // treat the dev user as an admin with every feature flag on, so the Ranked and
 // Admin tabs are testable without touching the DB. Never applies to a
 // production build (NODE_ENV === 'production'), even if Clerk is misconfigured.
-const DEV_FLAG_OVERRIDE =
-  !isClerkEnabled() && process.env.NODE_ENV !== 'production'
+const DEV_FLAG_OVERRIDE = !isClerkEnabled() && process.env.NODE_ENV !== 'production'
 
 function applyDevOverride() {
   if (!DEV_FLAG_OVERRIDE) return

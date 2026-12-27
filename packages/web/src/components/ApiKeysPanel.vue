@@ -1,8 +1,8 @@
 <template>
   <div class="api-keys-panel">
     <p class="muted key-intro">
-      Generate a key to use with the local tracker script.
-      Keys are shown once on creation — copy it before leaving this page.
+      Generate a key to use with the local tracker script. Keys are shown once on creation — copy it before leaving this
+      page.
     </p>
 
     <!-- Create form -->

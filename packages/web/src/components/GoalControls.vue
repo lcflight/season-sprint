@@ -65,7 +65,7 @@ const onNumericInput = (e) => {
 }
 
 const reversedGoalOptions = computed(() =>
-  [...props.goalOptions].map((opt, i) => ({ ...opt, originalIndex: i })).reverse()
+  [...props.goalOptions].map((opt, i) => ({ ...opt, originalIndex: i })).reverse(),
 )
 
 // The selected goal rank (if any). Used to celebrate reaching the goal rather
@@ -85,9 +85,15 @@ const goalAchieved = computed(() => {
 
 const goalLabel = computed(() => selectedGoal.value?.badge || '')
 
-const pointsLabel = computed(() => `${(props.currentWinPoints?.toLocaleString?.() || props.currentWinPoints)} ${props.unit}`)
-const floorLabel = computed(() => `${(props.rankInfo.currentFloor?.toLocaleString?.() || props.rankInfo.currentFloor)} ${props.unit}`)
-const nextTargetLabel = computed(() => `${(props.rankInfo.nextTarget?.toLocaleString?.() || props.rankInfo.nextTarget)} ${props.unit}`)
+const pointsLabel = computed(
+  () => `${props.currentWinPoints?.toLocaleString?.() || props.currentWinPoints} ${props.unit}`,
+)
+const floorLabel = computed(
+  () => `${props.rankInfo.currentFloor?.toLocaleString?.() || props.rankInfo.currentFloor} ${props.unit}`,
+)
+const nextTargetLabel = computed(
+  () => `${props.rankInfo.nextTarget?.toLocaleString?.() || props.rankInfo.nextTarget} ${props.unit}`,
+)
 // What the game shows: fans since entering this badge / fans the badge needs.
 const readoutLabel = computed(() => {
   const { currentFloor, nextTarget } = props.rankInfo
@@ -95,7 +101,7 @@ const readoutLabel = computed(() => {
   const inRank = Math.max(0, Math.floor(Number(props.currentWinPoints) || 0) - currentFloor)
   return `In game: ${inRank.toLocaleString()} / ${(nextTarget - currentFloor).toLocaleString()}`
 })
-const toNextLabel = computed(() => `${(props.toNext?.toLocaleString?.() || props.toNext)}`)
+const toNextLabel = computed(() => `${props.toNext?.toLocaleString?.() || props.toNext}`)
 </script>
 
 <style scoped>
@@ -120,4 +126,3 @@ const toNextLabel = computed(() => `${(props.toNext?.toLocaleString?.() || props
   }
 }
 </style>
-

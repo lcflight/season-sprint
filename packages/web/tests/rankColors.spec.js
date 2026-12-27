@@ -45,7 +45,7 @@ describe('buildRankBands', () => {
   it('groups sub-tiers into one band per major tier', () => {
     const bands = buildRankBands(WORLD_TOUR_SAMPLE)
     expect(bands).toHaveLength(3)
-    expect(bands.map(b => b.tier)).toEqual(['Bronze', 'Silver', 'Gold'])
+    expect(bands.map((b) => b.tier)).toEqual(['Bronze', 'Silver', 'Gold'])
   })
 
   it('sets correct floor and ceil for each band', () => {

@@ -14,7 +14,21 @@ vi.mock('@/tracker/templateFiles', () => ({ loadTemplateFiles: async () => ({}) 
 
 // What the reader makes of "value / maxValue" on the MODES tab.
 const read = (mode, value, maxValue, anchor = null) =>
-  finish({ screen: 'modes', header: mode, mode, value, maxValue, tier: null, total: null, needsBadge: false, badge: null, verdict: mode }, anchor)
+  finish(
+    {
+      screen: 'modes',
+      header: mode,
+      mode,
+      value,
+      maxValue,
+      tier: null,
+      total: null,
+      needsBadge: false,
+      badge: null,
+      verdict: mode,
+    },
+    anchor,
+  )
 const nothing = () => ({ screen: '', mode: null, total: null, shown: null, needsBadge: false, verdict: '' })
 
 describe('unknownFormat', () => {
@@ -63,14 +77,24 @@ describe('the tracker', () => {
 
   it('warns, keeps the warning after leaving the screen, and clears it on a good read', async () => {
     let worker
-    vi.stubGlobal('MediaStreamTrackProcessor', class { readable = {} })
-    vi.stubGlobal('Worker', class {
-      constructor() { worker = this }
-      postMessage(m) {
-        if (m.type === 'init') setTimeout(() => this.onmessage({ data: { type: 'ready' } }))
-      }
-      terminate() {}
-    })
+    vi.stubGlobal(
+      'MediaStreamTrackProcessor',
+      class {
+        readable = {}
+      },
+    )
+    vi.stubGlobal(
+      'Worker',
+      class {
+        constructor() {
+          worker = this
+        }
+        postMessage(m) {
+          if (m.type === 'init') setTimeout(() => this.onmessage({ data: { type: 'ready' } }))
+        }
+        terminate() {}
+      },
+    )
     const { start, stop, useScreenTracker } = await import('@/composables/useScreenTracker')
     // After the import: Vue looks for a real document as it loads.
     vi.stubGlobal('document', { hidden: false, title: '' })

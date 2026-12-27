@@ -7,9 +7,7 @@ import { dateToMs } from '@/utils/date'
 // drew nothing for Ranked whenever the overlay season had only one logged
 // point (buildPathD needs >=2 points, and ranked never stitched a lead-in).
 function makeGeometry({ mode, points, seasonStart, seasonEnd, overlayStart, overlayEnd }) {
-  const sortedPoints = computed(() =>
-    [...points].sort((a, b) => dateToMs(a.date) - dateToMs(b.date))
-  )
+  const sortedPoints = computed(() => [...points].sort((a, b) => dateToMs(a.date) - dateToMs(b.date)))
   return useChartGeometry({
     width: 600,
     height: 400,

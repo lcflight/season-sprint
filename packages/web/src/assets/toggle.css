@@ -8,11 +8,13 @@
   background: color-mix(in oklab, var(--surface) 85%, #000);
   position: relative;
   cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease,
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
     box-shadow 140ms ease;
 }
 .toggle::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 2px;
   left: 2px;

@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
-import { useClerk, useUser } from "@clerk/vue";
-import { useFlags } from "@/composables/useFlags";
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useClerk, useUser } from '@clerk/vue'
+import { useFlags } from '@/composables/useFlags'
 
 // Fully custom replacement for Clerk's <UserButton>: we own the markup and
 // styling, and call Clerk only for user data (useUser) and actions (useClerk).
@@ -12,109 +12,107 @@ import { useFlags } from "@/composables/useFlags";
 // eslint-disable-next-line no-undef
 const props = defineProps({
   dev: { type: Boolean, default: false },
-});
+})
 
-let user = ref(null);
-let clerk = ref(null);
+let user = ref(null)
+let clerk = ref(null)
 if (!props.dev) {
-  ({ user } = useUser());
-  clerk = useClerk();
+  ;({ user } = useUser())
+  clerk = useClerk()
 }
 
-const router = useRouter();
+const router = useRouter()
 
 // Admin entry is shown only to admins (resolved server-side; dev override
 // grants it locally). See useFlags.
-const { isAdmin } = useFlags();
+const { isAdmin } = useFlags()
 
-const open = ref(false);
-const rootEl = ref(null);
+const open = ref(false)
+const rootEl = ref(null)
 
 const DEV_USER = {
-  firstName: "Dev",
-  lastName: "User",
-  username: "dev",
-  primaryEmailAddress: { emailAddress: "dev auth mode" },
-  imageUrl: "",
-};
+  firstName: 'Dev',
+  lastName: 'User',
+  username: 'dev',
+  primaryEmailAddress: { emailAddress: 'dev auth mode' },
+  imageUrl: '',
+}
 
-const currentUser = computed(() => (props.dev ? DEV_USER : user.value));
+const currentUser = computed(() => (props.dev ? DEV_USER : user.value))
 
 const displayName = computed(() => {
-  const u = currentUser.value;
-  if (!u) return "";
-  const full = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return full || u.username || u.primaryEmailAddress?.emailAddress || "Account";
-});
+  const u = currentUser.value
+  if (!u) return ''
+  const full = [u.firstName, u.lastName].filter(Boolean).join(' ').trim()
+  return full || u.username || u.primaryEmailAddress?.emailAddress || 'Account'
+})
 
-const email = computed(
-  () => currentUser.value?.primaryEmailAddress?.emailAddress || ""
-);
+const email = computed(() => currentUser.value?.primaryEmailAddress?.emailAddress || '')
 
-const imageUrl = computed(() => currentUser.value?.imageUrl || "");
+const imageUrl = computed(() => currentUser.value?.imageUrl || '')
 
 const initials = computed(() => {
-  const u = currentUser.value;
-  if (!u) return "?";
-  const a = (u.firstName?.[0] || "").toUpperCase();
-  const b = (u.lastName?.[0] || "").toUpperCase();
-  if (a || b) return (a + b) || a || b;
-  const src = u.username || u.primaryEmailAddress?.emailAddress || "?";
-  return src.slice(0, 1).toUpperCase();
-});
+  const u = currentUser.value
+  if (!u) return '?'
+  const a = (u.firstName?.[0] || '').toUpperCase()
+  const b = (u.lastName?.[0] || '').toUpperCase()
+  if (a || b) return a + b || a || b
+  const src = u.username || u.primaryEmailAddress?.emailAddress || '?'
+  return src.slice(0, 1).toUpperCase()
+})
 
-const imageFailed = ref(false);
+const imageFailed = ref(false)
 
 function toggle() {
-  open.value = !open.value;
+  open.value = !open.value
 }
 
 function close() {
-  open.value = false;
+  open.value = false
 }
 
 function openSettings() {
-  close();
-  router.push("/settings");
+  close()
+  router.push('/settings')
 }
 
 function openAdmin() {
-  close();
-  router.push("/admin");
+  close()
+  router.push('/admin')
 }
 
 function manageAccount() {
-  close();
-  if (props.dev) return;
-  clerk.value?.openUserProfile();
+  close()
+  if (props.dev) return
+  clerk.value?.openUserProfile()
 }
 
 function signOut() {
-  close();
-  if (props.dev) return;
+  close()
+  if (props.dev) return
   // App.vue's <SignedOut> gate handles redirecting to the sign-in view.
-  clerk.value?.signOut();
+  clerk.value?.signOut()
 }
 
 function onDocPointer(e) {
   if (open.value && rootEl.value && !rootEl.value.contains(e.target)) {
-    close();
+    close()
   }
 }
 
 function onKeydown(e) {
-  if (e.key === "Escape") close();
+  if (e.key === 'Escape') close()
 }
 
 onMounted(() => {
-  document.addEventListener("pointerdown", onDocPointer);
-  document.addEventListener("keydown", onKeydown);
-});
+  document.addEventListener('pointerdown', onDocPointer)
+  document.addEventListener('keydown', onKeydown)
+})
 
 onBeforeUnmount(() => {
-  document.removeEventListener("pointerdown", onDocPointer);
-  document.removeEventListener("keydown", onKeydown);
-});
+  document.removeEventListener('pointerdown', onDocPointer)
+  document.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
@@ -143,12 +141,7 @@ onBeforeUnmount(() => {
     <Transition name="menu-fade">
       <div v-if="open" id="user-menu-panel" class="menu-panel" role="menu">
         <div class="menu-header">
-          <img
-            v-if="imageUrl && !imageFailed"
-            :src="imageUrl"
-            :alt="displayName"
-            class="menu-avatar"
-          />
+          <img v-if="imageUrl && !imageFailed" :src="imageUrl" :alt="displayName" class="menu-avatar" />
           <span v-else class="menu-avatar menu-avatar--fallback">{{ initials }}</span>
           <div class="menu-identity">
             <span class="menu-name">{{ displayName }}</span>
@@ -158,34 +151,15 @@ onBeforeUnmount(() => {
 
         <div class="menu-divider" />
 
-        <button class="menu-item" type="button" role="menuitem" @click="openSettings">
-          Settings
-        </button>
+        <button class="menu-item" type="button" role="menuitem" @click="openSettings"> Settings </button>
 
-        <button
-          v-if="isAdmin"
-          class="menu-item"
-          type="button"
-          role="menuitem"
-          @click="openAdmin"
-        >
-          Admin
-        </button>
+        <button v-if="isAdmin" class="menu-item" type="button" role="menuitem" @click="openAdmin"> Admin </button>
 
-        <button class="menu-item" type="button" role="menuitem" @click="manageAccount">
-          Manage account
-        </button>
+        <button class="menu-item" type="button" role="menuitem" @click="manageAccount"> Manage account </button>
 
         <div class="menu-divider" />
 
-        <button
-          class="menu-item menu-item--danger"
-          type="button"
-          role="menuitem"
-          @click="signOut"
-        >
-          Sign out
-        </button>
+        <button class="menu-item menu-item--danger" type="button" role="menuitem" @click="signOut"> Sign out </button>
       </div>
     </Transition>
   </div>
@@ -209,7 +183,9 @@ onBeforeUnmount(() => {
   background: var(--surface);
   cursor: pointer;
   overflow: hidden;
-  transition: box-shadow 120ms ease, border-color 120ms ease,
+  transition:
+    box-shadow 120ms ease,
+    border-color 120ms ease,
     transform 120ms ease;
 }
 
@@ -319,7 +295,9 @@ onBeforeUnmount(() => {
   font-weight: 700;
   text-align: left;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 }
 
 .menu-item:hover {
@@ -338,7 +316,9 @@ onBeforeUnmount(() => {
 
 .menu-fade-enter-active,
 .menu-fade-leave-active {
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
 }
 
 .menu-fade-enter-from,

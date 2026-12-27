@@ -21,8 +21,12 @@ let scope
 async function open({ mode = 'world-tour', ...options } = {}) {
   scope = effectScope()
   const opts = {
-    isSeasonValid: ref(true), seasonStart: ref('2026-10-20'), seasonEnd: ref('2027-02-04'),
-    autoSetSeasonFromImport: ref(false), isReadOnly: ref(false), ...options,
+    isSeasonValid: ref(true),
+    seasonStart: ref('2026-10-20'),
+    seasonEnd: ref('2027-02-04'),
+    autoSetSeasonFromImport: ref(false),
+    isReadOnly: ref(false),
+    ...options,
   }
   const data = scope.run(() => usePointsData({ mode, ...opts }))
   await data.loadPointsFromAPI()
@@ -157,7 +161,10 @@ describe('changing scores', () => {
     expect(account.saved()).toEqual(page.shown())
   })
 
-  it.each([['world-tour', 'ranked'], ['ranked', 'world-tour']])('clears %s and leaves %s alone', async (mode, other) => {
+  it.each([
+    ['world-tour', 'ranked'],
+    ['ranked', 'world-tour'],
+  ])('clears %s and leaves %s alone', async (mode, other) => {
     account.reset()
     account.give(SAVED, mode)
     account.give({ '2026-12-20': 21000 }, other)
@@ -170,7 +177,11 @@ describe('changing scores', () => {
 
   it('adds imported rows to the saved scores; the file wins on a day in both', async () => {
     const page = await open()
-    await page.onImportedRows([{ date: '2026-12-05', y: 98500 }, { date: '2026-12-10', y: 100000 }, { date: '2026-12-10', y: 101000 }])
+    await page.onImportedRows([
+      { date: '2026-12-05', y: 98500 },
+      { date: '2026-12-10', y: 100000 },
+      { date: '2026-12-10', y: 101000 },
+    ])
     expect(page.points).toHaveLength(4)
     expect(page.shown()).toEqual({ ...SAVED, '2026-12-05': 98500, '2026-12-10': 101000 })
     expect(account.saved()).toEqual(page.shown())
@@ -181,7 +192,10 @@ describe('changing scores', () => {
 
   it('can widen the season to fit the imported rows, but never narrows it', async () => {
     const page = await open({ autoSetSeasonFromImport: ref(true) })
-    await page.onImportedRows([{ date: '2026-12-10', y: 2 }, { date: '2026-12-01', y: 1 }])
+    await page.onImportedRows([
+      { date: '2026-12-10', y: 2 },
+      { date: '2026-12-01', y: 1 },
+    ])
     expect([page.seasonStart.value, page.seasonEnd.value]).toEqual(['2026-10-20', '2027-02-04'])
     await page.onImportedRows([{ date: '2026-10-01', y: 1 }])
     expect([page.seasonStart.value, page.seasonEnd.value]).toEqual(['2026-10-01', '2027-02-04'])
@@ -222,7 +236,13 @@ describe('changes made on another device', () => {
     account.give(SAVED)
     const onGoal = vi.fn()
     const page = await open({ onGoal })
-    const record = (date, winPoints, more) => ({ id: date, date: `${date}T00:00:00.000Z`, winPoints, mode: 'world-tour', ...more })
+    const record = (date, winPoints, more) => ({
+      id: date,
+      date: `${date}T00:00:00.000Z`,
+      winPoints,
+      mode: 'world-tour',
+      ...more,
+    })
 
     live.onUpsert(record('2026-12-26', 130000))
     live.onUpsert(record('2026-12-25', 118000))

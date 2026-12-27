@@ -20,4 +20,3 @@ describe('csv utils', () => {
     expect(csv).toContain('2025-01-01,7')
   })
 })
-

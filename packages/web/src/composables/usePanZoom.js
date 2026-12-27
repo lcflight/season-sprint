@@ -20,12 +20,8 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
   const maxScale = 2
   const translate = reactive({ x: 0, y: 0 })
 
-  const plotTransform = computed(
-    () => `translate(${translate.x}, ${translate.y}) scale(${zoomScale.value})`
-  )
-  const isOutOfDefault = computed(
-    () => zoomScale.value !== 1 || translate.x !== 0 || translate.y !== 0
-  )
+  const plotTransform = computed(() => `translate(${translate.x}, ${translate.y}) scale(${zoomScale.value})`)
+  const isOutOfDefault = computed(() => zoomScale.value !== 1 || translate.x !== 0 || translate.y !== 0)
 
   function resetView() {
     zoomScale.value = 1
@@ -41,9 +37,9 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     const { width, height, padding } = size()
     const s = zoomScale.value
     const maxTx = padding - padding * s
-    const minTx = (width - padding) - (width - padding) * s
+    const minTx = width - padding - (width - padding) * s
     const maxTy = padding - padding * s
-    const minTy = (height - padding) - (height - padding) * s
+    const minTy = height - padding - (height - padding) * s
     translate.x = clamp(translate.x, minTx, maxTx)
     translate.y = clamp(translate.y, minTy, maxTy)
   }
@@ -109,8 +105,7 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     const { width, height, padding } = size()
     if (!enableNavigation.value) return
     const { x, y } = svgPointFromEvent(evt)
-    if (x < padding || x > width - padding || y < padding || y > height - padding)
-      return
+    if (x < padding || x > width - padding || y < padding || y > height - padding) return
     evt.currentTarget.setPointerCapture?.(evt.pointerId)
     updatePointer(evt)
     if (pointers.size === 1) {
@@ -127,14 +122,8 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     if (pointers.size === 1 && isDragging) {
       const dx = evt.clientX - lastPos.x
       const dy = evt.clientY - lastPos.y
-      translate.x +=
-        dx *
-        (width / svgRef.value.getBoundingClientRect().width) *
-        navSensitivity.value
-      translate.y +=
-        dy *
-        (height / svgRef.value.getBoundingClientRect().height) *
-        navSensitivity.value
+      translate.x += dx * (width / svgRef.value.getBoundingClientRect().width) * navSensitivity.value
+      translate.y += dy * (height / svgRef.value.getBoundingClientRect().height) * navSensitivity.value
       clampTranslate()
       lastPos = { x: evt.clientX, y: evt.clientY }
     } else if (pointers.size === 2) {

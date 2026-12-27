@@ -30,7 +30,7 @@
   font-size: 0.9em;
 }
 .rank-readout::before {
-  content: "· ";
+  content: '· ';
 }
 .rank-progress .bar {
   width: 100%;
@@ -42,11 +42,7 @@
 }
 .rank-progress .fill {
   height: 100%;
-  background: linear-gradient(
-    90deg,
-    var(--primary),
-    color-mix(in oklab, var(--accent) 50%, var(--primary))
-  );
+  background: linear-gradient(90deg, var(--primary), color-mix(in oklab, var(--accent) 50%, var(--primary)));
 }
 .rank-progress .fill.achieved {
   background: linear-gradient(90deg, #f5c542, #e8a317);

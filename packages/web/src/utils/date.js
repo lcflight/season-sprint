@@ -3,8 +3,19 @@
 
 function monthNameToNum(name) {
   const map = {
-    jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
-    jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
+    jan: 0,
+    feb: 1,
+    mar: 2,
+    apr: 3,
+    may: 4,
+    jun: 5,
+    jul: 6,
+    aug: 7,
+    sep: 8,
+    sept: 8,
+    oct: 9,
+    nov: 10,
+    dec: 11,
   }
   return map[name?.toLowerCase?.()] ?? -1
 }
@@ -16,31 +27,44 @@ export function parseFlexibleDate(str) {
   // 1) YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)
   if (m) {
-    const y = +m[1], mo = +m[2], da = +m[3]
+    const y = +m[1],
+      mo = +m[2],
+      da = +m[3]
     return new Date(y, mo - 1, da)
   }
   // 2) DD-MM-YYYY or MM-DD-YYYY (disambiguate by values)
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/)
   if (m) {
-    let a = +m[1], b = +m[2], y = +m[3]
+    let a = +m[1],
+      b = +m[2],
+      y = +m[3]
     if (y < 100) y += 2000
     // if a > 12, it's definitely day-first
     // else if b > 12, it's month-first
     // else ambiguous: default to month-first
     let mo, da
-    if (a > 12 && b <= 12) { da = a; mo = b }
-    else { mo = a; da = b }
+    if (a > 12 && b <= 12) {
+      da = a
+      mo = b
+    } else {
+      mo = a
+      da = b
+    }
     return new Date(y, mo - 1, da)
   }
   // 3) 'DD Mon YYYY' or 'Mon DD YYYY' (comma optional)
   m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s*,?\s*(\d{4})$/)
   if (m) {
-    const da = +m[1], mo = monthNameToNum(m[2]), y = +m[3]
+    const da = +m[1],
+      mo = monthNameToNum(m[2]),
+      y = +m[3]
     return new Date(y, mo, da)
   }
   m = s.match(/^([A-Za-z]{3,})\s+(\d{1,2}),?\s*(\d{4})$/)
   if (m) {
-    const mo = monthNameToNum(m[1]), da = +m[2], y = +m[3]
+    const mo = monthNameToNum(m[1]),
+      da = +m[2],
+      y = +m[3]
     return new Date(y, mo, da)
   }
   return new Date(NaN)
@@ -93,4 +117,3 @@ export function addDays(d, n) {
 export function clamp(n, min, max) {
   return Math.min(Math.max(n, min), max)
 }
-

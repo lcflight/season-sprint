@@ -21,20 +21,12 @@
           <div class="season-card-header">Seasons</div>
           <div id="season-controls-ranked"></div>
         </div>
-        <ScreenTrackerCard
-          v-if="showTracker"
-          v-show="inView('records')"
-          mode="ranked" />
+        <ScreenTrackerCard v-if="showTracker" v-show="inView('records')" mode="ranked" />
         <!-- The app layout has its own add sheet, in LineGraph. -->
         <template v-if="isApp"></template>
-        <SetPointsCard
-          v-else-if="!readOnly"
-          @add-at-date="addCustom"
-          @add-today="addToday"
-        />
+        <SetPointsCard v-else-if="!readOnly" @add-at-date="addCustom" @add-today="addToday" />
         <p v-else class="past-season-note">
-          Viewing a past season — read-only. Switch back to the current season to
-          log points.
+          Viewing a past season — read-only. Switch back to the current season to log points.
         </p>
       </template>
     </ModeLayout>
@@ -90,9 +82,7 @@ export default {
     // Phones can't share their screen, so the app layout leaves the card out.
     const { isApp, inView } = useAppMode()
     const { isSupported } = useScreenTracker()
-    const showTracker = computed(
-      () => !!flags.screenTracker && (!isApp.value || isSupported())
-    )
+    const showTracker = computed(() => !!flags.screenTracker && (!isApp.value || isSupported()))
     return { rankScore, rankedThresholds: RANKED_THRESHOLDS, rankInfo, toNext, progressPct, showTracker, isApp, inView }
   },
   data() {

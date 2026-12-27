@@ -24,9 +24,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k) => store.delete(k),
 })
 
-const { useOnboarding, resetOnboardingStateForTests } = await import(
-  '@/composables/useOnboarding'
-)
+const { useOnboarding, resetOnboardingStateForTests } = await import('@/composables/useOnboarding')
 const { takeRecords, clearRecordsCache } = await import('@/services/recordsCache')
 
 const WT = 'world-tour'
@@ -59,7 +57,7 @@ describe('useOnboarding', () => {
 
     it('does not prompt when any prompted mode already has records', async () => {
       getRecords.mockImplementation((_auth, mode) =>
-        Promise.resolve(mode === 'ranked' ? [{ id: 'r1', winPoints: 18000 }] : [])
+        Promise.resolve(mode === 'ranked' ? [{ id: 'r1', winPoints: 18000 }] : []),
       )
       const { needed, check } = useOnboarding()
       await check(BOTH)
@@ -224,7 +222,10 @@ describe('useOnboarding', () => {
       // Account A's slow probe must not overwrite account B's newer result.
       let resolveSlow
       getRecords.mockImplementationOnce(
-        () => new Promise((r) => { resolveSlow = () => r([{ id: 'r1' }]) })
+        () =>
+          new Promise((r) => {
+            resolveSlow = () => r([{ id: 'r1' }])
+          }),
       )
       const { check, needed } = useOnboarding()
       const slow = check([WT])
@@ -246,9 +247,7 @@ describe('useOnboarding', () => {
     it('hands the fetched records to the dashboard instead of making it refetch', async () => {
       const wtRecords = [{ id: 'r1', winPoints: 100 }]
       const rkRecords = [{ id: 'r2', winPoints: 18000 }]
-      getRecords.mockImplementation((_auth, mode) =>
-        Promise.resolve(mode === 'ranked' ? rkRecords : wtRecords)
-      )
+      getRecords.mockImplementation((_auth, mode) => Promise.resolve(mode === 'ranked' ? rkRecords : wtRecords))
       const { check } = useOnboarding()
       await check(BOTH)
 
