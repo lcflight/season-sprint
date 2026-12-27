@@ -282,7 +282,7 @@ export function useChartGeometry({
   const paceEarnedPath = computed(() => buildPathD(scaledPaceEarned.value));
 
   // Bar variant of the "points earned per day" series: a rect per day, grown
-  // from the zero line up (gain) or down (loss). Matches the mobile apps. Width
+  // from the zero line up (gain) or down (loss). Width
   // tracks one day of the season axis (with a fill gap) so bars stay proportional
   // — thinner on long seasons, wider on short ones — clamped to stay visible
   // without overlapping.

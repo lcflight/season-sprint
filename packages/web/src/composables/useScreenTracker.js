@@ -1,9 +1,9 @@
 // In-browser screen tracker (test build, behind the "screenTracker" flag).
 //
 // The user shares their screen (getDisplayMedia); a worker reads THE FINALS'
-// MODES tab and post-match panel from it with the same template matching as
-// the desktop trackers (src/tracker/screenReader.js), and confirmed changes
-// are saved like a manual entry. Frames stay in the browser: only the score
+// MODES tab and post-match panel from it by template matching
+// (src/tracker/screenReader.js), and confirmed changes are saved like a manual
+// entry. Frames stay in the browser: only the score
 // read from them is sent to the server, plus, if the user opts in, small
 // pictures of their World Tour badge (see tracker/badgeSharing.js).
 //
@@ -29,7 +29,7 @@ import {
 } from '@/tracker/badgeMemory'
 import { loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
 
-// Confirm rules, as in packages/local-win/season_tracker.py.
+// Confirm rules.
 const CONFIRM_READS = 2 // MODES: identical reads in a row
 const POST_CONFIRM_READS = 3 // post-match: more, so a counting-up value never confirms
 const COOLDOWN_MS = 5 * 60 * 1000 // MODES: rest per mode after a confirmed read

@@ -4,7 +4,7 @@ Build the screen-tracker test fixtures for packages/web/tests/screenReader.spec.
 For each screenshot it keeps only the parts of the frame the reader looks at
 (the MODES-tab gate zone plus the score panel, or the post-match zone), blacks
 out the rest, and saves it as a PNG next to what the Python reader
-(packages/local-win/screen_reader.py) reads from it. The JS port must read the
+(packages/tracker-templates/screen_reader.py) reads from it. The JS port must read the
 same thing.
 
     python3 -I make-tracker-fixtures.py OUT_DIR name=shot.png [name=shot.png@1080 ...]
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "local-win"))
+sys.path.insert(0, str(ROOT / "tracker-templates"))
 
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402

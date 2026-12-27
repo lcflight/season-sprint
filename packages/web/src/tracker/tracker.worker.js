@@ -11,7 +11,7 @@
 
 import { buildTemplates, readFrame } from './screenReader'
 
-// Same cadence as the desktop trackers: once a second, every 0.2s while the
+// Once a second, every 0.2s while the
 // post-match panel is up (it lasts ~2s and the value counts up first).
 const POLL_MS = 1000
 const FAST_POLL_MS = 200

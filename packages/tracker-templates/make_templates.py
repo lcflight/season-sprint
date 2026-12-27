@@ -3,7 +3,7 @@
 make_templates.py — cut tracker templates out of THE FINALS screenshots.
 
 Use full-monitor screenshots of the MODES tab. Any 16:9-ish resolution works;
-masks are rescaled to the 1440p reference the trackers expect.
+masks are rescaled to the 1440p reference the tracker expects.
 
   # Yellow MODES tab (nav bar)
   python make_templates.py modes  shot.png
@@ -29,7 +29,7 @@ masks are rescaled to the 1440p reference the trackers expect.
   # Ranked needs the last saved ranked score to place the read:
   python make_templates.py check shot.png --anchor 25000
 
-Needs numpy + Pillow. Reuses the tracker's reader from ../local-win.
+Needs numpy + Pillow. Reuses the reader in screen_reader.py.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "local-win"))
+sys.path.insert(0, str(HERE))
 
 import screen_reader as sr  # noqa: E402
 

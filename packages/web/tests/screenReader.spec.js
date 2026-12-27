@@ -1,5 +1,5 @@
-// The browser screen tracker's reader must read exactly what the desktop
-// trackers' Python reader does. Fixtures and expected.json come from
+// The browser screen tracker's reader must read exactly what the
+// Python one (packages/tracker-templates/screen_reader.py) does. Fixtures and expected.json come from
 // scripts/make-tracker-fixtures.py (real screenshots, cropped to the regions
 // the reader looks at).
 import { describe, it, expect, beforeAll } from 'vitest'

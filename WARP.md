@@ -8,8 +8,7 @@ Repository overview
   - packages/web: Vue 3 app (Vue CLI 5), Vitest for tests, ESLint via vue-cli-service
   - packages/server: Cloudflare Worker using Hono (TypeScript), built/run via Wrangler
   - packages/shared: zod schemas for request bodies, used by web and server
-  - packages/ios, packages/landing: the iPhone app and the marketing site
-  - packages/android, packages/local-win, packages/local-linux: retired, don't change
+  - packages/landing: the marketing site
 
 Conventions
 - Use pnpm for all operations (installation, scripts, adding deps)
