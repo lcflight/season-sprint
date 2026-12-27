@@ -48,28 +48,23 @@
 </template>
 
 <script>
-import { computed, nextTick, ref, watch } from "vue";
-import { useRoute } from "vue-router";
-import { useAuth } from "@clerk/vue";
-import HeaderBar from "./components/HeaderBar.vue";
-import AppTopBar from "./components/AppTopBar.vue";
-import AppActionBar from "./components/AppActionBar.vue";
-import SignInView from "./components/SignInView.vue";
-import AppBody from "./components/AppBody.vue";
-import {
-  ClerkLoading,
-  ClerkLoaded,
-  SignedIn,
-  SignedOut,
-} from "@clerk/vue";
-import { loadSeasonJson } from "@/utils/season";
-import { isClerkEnabled } from "@/services/clerk";
-import { useFlags } from "@/composables/useFlags";
-import { useAppMode } from "@/composables/useAppMode";
-import { useOnboarding } from "@/composables/useOnboarding";
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAuth } from '@clerk/vue'
+import HeaderBar from './components/HeaderBar.vue'
+import AppTopBar from './components/AppTopBar.vue'
+import AppActionBar from './components/AppActionBar.vue'
+import SignInView from './components/SignInView.vue'
+import AppBody from './components/AppBody.vue'
+import { ClerkLoading, ClerkLoaded, SignedIn, SignedOut } from '@clerk/vue'
+import { loadSeasonJson } from '@/utils/season'
+import { isClerkEnabled } from '@/services/clerk'
+import { useFlags } from '@/composables/useFlags'
+import { useAppMode } from '@/composables/useAppMode'
+import { useOnboarding } from '@/composables/useOnboarding'
 
 export default {
-  name: "App",
+  name: 'App',
   components: {
     HeaderBar,
     AppTopBar,
@@ -82,73 +77,67 @@ export default {
     SignedOut,
   },
   setup() {
-    const { loadFlags } = useFlags();
+    const { loadFlags } = useFlags()
     // Flags depend on auth — load now, and reload when Clerk sign-in changes.
-    loadFlags();
+    loadFlags()
     try {
-      const { isSignedIn } = useAuth();
-      watch(isSignedIn, () => loadFlags());
+      const { isSignedIn } = useAuth()
+      watch(isSignedIn, () => loadFlags())
     } catch (e) {
       // Clerk not available (e.g. dev mode) — initial load above is enough.
     }
 
-    const route = useRoute();
-    const { isApp, setView } = useAppMode();
-    const { isDashboardVisible } = useOnboarding();
+    const route = useRoute()
+    const { isApp, setView } = useAppMode()
+    const { isDashboardVisible } = useOnboarding()
     // Same condition as the mode switcher: only on a dashboard that is up.
-    const showBar = computed(
-      () => isApp.value && !!route.meta.modeSwitcher && isDashboardVisible.value
-    );
+    const showBar = computed(() => isApp.value && !!route.meta.modeSwitcher && isDashboardVisible.value)
 
-    watch(() => route.query.view, setView, { immediate: true });
+    watch(() => route.query.view, setView, { immediate: true })
 
     // The app layout scrolls a pane instead of the window, so the router's
     // scrollBehavior doesn't reach it: start each screen at the top, or at the
     // URL's #anchor.
-    const scroller = ref(null);
+    const scroller = ref(null)
     watch(
       () => route.fullPath,
       async () => {
-        await nextTick();
-        if (!isApp.value || !scroller.value) return;
-        const anchor = route.hash && document.getElementById(route.hash.slice(1));
-        if (anchor) anchor.scrollIntoView();
-        else scroller.value.scrollTop = 0;
-      }
-    );
+        await nextTick()
+        if (!isApp.value || !scroller.value) return
+        const anchor = route.hash && document.getElementById(route.hash.slice(1))
+        if (anchor) anchor.scrollIntoView()
+        else scroller.value.scrollTop = 0
+      },
+    )
 
-    return { isApp, showBar, scroller };
+    return { isApp, showBar, scroller }
   },
   data() {
-    return { seasonInfo: null, clerkEnabled: isClerkEnabled() };
+    return { seasonInfo: null, clerkEnabled: isClerkEnabled() }
   },
   computed: {
     isPublicRoute() {
-      return !!this.$route.meta?.public;
+      return !!this.$route.meta?.public
     },
     seasonName() {
-      return this.seasonInfo?.name || "";
+      return this.seasonInfo?.name || ''
     },
     startDate() {
-      return this.seasonInfo
-        ? new Date(this.seasonInfo.start).toLocaleDateString()
-        : "";
+      return this.seasonInfo ? new Date(this.seasonInfo.start).toLocaleDateString() : ''
     },
     endDate() {
-      return this.seasonInfo
-        ? new Date(this.seasonInfo.end).toLocaleDateString()
-        : "";
+      return this.seasonInfo ? new Date(this.seasonInfo.end).toLocaleDateString() : ''
     },
   },
   async created() {
     try {
-      const data = await loadSeasonJson();
-      this.seasonInfo = data?.currentSeason || null;
+      const data = await loadSeasonJson()
+      this.seasonInfo = data?.currentSeason || null
     } catch (e) {
       // ignore; banner will just not show
     }
   },
-};
+}
 </script>
 
 <style>
@@ -177,19 +166,27 @@ button,
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: transform 120ms ease, box-shadow 120ms ease,
-    border-color 120ms ease, background 120ms ease, color 120ms ease;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
 }
 button:hover,
 .button:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 0 3px var(--ring);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.45),
+    0 0 0 3px var(--ring);
   border-color: color-mix(in oklab, var(--primary) 52%, var(--surface));
 }
 button:focus-visible,
 .button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--ring), 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 3px var(--ring),
+    0 10px 28px rgba(0, 0, 0, 0.5);
 }
 button:disabled,
 .button:disabled {
@@ -204,12 +201,15 @@ button:disabled,
   background: linear-gradient(180deg, #ffd400 0%, #ffea00 100%);
   color: #0b0d12;
   border-color: var(--ring-strong);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06),
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06),
     0 10px 30px rgba(255, 212, 0, 0.35);
 }
 .btn-primary:hover {
   filter: saturate(1.05);
-  box-shadow: 0 12px 34px rgba(255, 212, 0, 0.45), 0 0 0 3px var(--ring);
+  box-shadow:
+    0 12px 34px rgba(255, 212, 0, 0.45),
+    0 0 0 3px var(--ring);
 }
 
 .btn-ghost {

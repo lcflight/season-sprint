@@ -22,7 +22,16 @@ import { takeRecords } from '@/services/recordsCache'
  * @param {(badge: string) => void} [opts.onGoal]  another device changed this mode's goal
  * @param {() => void} [opts.onConnected]  live updates (re)connected: changes may have been missed
  */
-export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSeasonFromImport, mode = 'world-tour', isReadOnly, onGoal, onConnected }) {
+export function usePointsData({
+  isSeasonValid,
+  seasonStart,
+  seasonEnd,
+  autoSetSeasonFromImport,
+  mode = 'world-tour',
+  isReadOnly,
+  onGoal,
+  onConnected,
+}) {
   // When viewing a previous (read-only) season, all mutations are inert — the
   // graph still shows that season's data, but nothing can be edited or saved.
   const readOnly = () => !!(isReadOnly && isReadOnly.value)
@@ -38,13 +47,9 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
   // 'disconnected' | 'connecting' | 'connected'
   const liveStatus = ref('disconnected')
 
-  const sortedPoints = computed(() =>
-    [...points].sort((a, b) => dateToMs(a.date) - dateToMs(b.date))
-  )
+  const sortedPoints = computed(() => [...points].sort((a, b) => dateToMs(a.date) - dateToMs(b.date)))
 
-  const sortedPointsReverse = computed(() =>
-    [...points].sort((a, b) => dateToMs(b.date) - dateToMs(a.date))
-  )
+  const sortedPointsReverse = computed(() => [...points].sort((a, b) => dateToMs(b.date) - dateToMs(a.date)))
 
   const currentWinPoints = computed(() => {
     const pts = sortedPoints.value
@@ -69,7 +74,7 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
     // In ranked the first point is the placement rank, not earned progress, so
     // when there's no prior point treat the placement as the baseline (0 gain)
     // rather than a jump from 0. World Tour genuinely starts at 0.
-    const prevY = prev ? prev.y : (mode === 'ranked' ? todayPoint.value.y : 0)
+    const prevY = prev ? prev.y : mode === 'ranked' ? todayPoint.value.y : 0
     return Math.round((todayPoint.value.y - prevY) * 100) / 100
   })
 
@@ -293,9 +298,7 @@ export function usePointsData({ isSeasonValid, seasonStart, seasonEnd, autoSetSe
     const val = Number(value)
     if (!isFinite(val)) return
     const today = formatDate(new Date())
-    const idxToday = points.findIndex(
-      (p) => dateToMs(p.date) === dateToMs(today)
-    )
+    const idxToday = points.findIndex((p) => dateToMs(p.date) === dateToMs(today))
     if (idxToday !== -1) {
       points[idxToday] = { ...points[idxToday], date: today, y: val }
     } else {

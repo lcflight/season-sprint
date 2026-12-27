@@ -1,25 +1,16 @@
 <template>
   <div class="tracker-card">
-    <div class="tc-header">
-      Screen tracker <span class="tc-beta">Beta</span>
-    </div>
+    <div class="tc-header"> Screen tracker <span class="tc-beta">Beta</span> </div>
 
-    <p
-      v-for="(w, m) in state.formatWarnings"
-      :key="m"
-      class="tc-warn"
-      role="alert"
-    >
+    <p v-for="(w, m) in state.formatWarnings" :key="m" class="tc-warn" role="alert">
       <strong>Your {{ MODE_NAMES[m] }} score isn't being saved.</strong>
-      The game shows {{ readout(w) }}, which the tracker doesn't recognise. The
-      game may have changed how it shows scores. Enter your score by hand until
-      the tracker is updated.
+      The game shows {{ readout(w) }}, which the tracker doesn't recognise. The game may have changed how it shows
+      scores. Enter your score by hand until the tracker is updated.
     </p>
 
     <template v-if="!supported">
       <p class="tc-text">
-        This browser can't share its screen with a web page. Try Chrome or Edge
-        on a desktop computer.
+        This browser can't share its screen with a web page. Try Chrome or Edge on a desktop computer.
       </p>
     </template>
 
@@ -31,55 +22,43 @@
       <p v-if="state.lastSaved" class="tc-text">
         Last saved: {{ state.lastSaved.value.toLocaleString() }}
         {{ UNITS[state.lastSaved.mode] }}
-        <template v-if="state.lastSaved.mode !== mode">
-          ({{ MODE_NAMES[state.lastSaved.mode] }})
-        </template>
+        <template v-if="state.lastSaved.mode !== mode"> ({{ MODE_NAMES[state.lastSaved.mode] }}) </template>
         at {{ timeOf(state.lastSaved.at) }}
       </p>
       <p v-if="mode === 'ranked' && state.rankedAnchor === null" class="tc-text">
-        No ranked score saved this season yet. Open the MODES tab with
-        Ranked selected and the tracker will save it.
+        No ranked score saved this season yet. Open the MODES tab with Ranked selected and the tracker will save it.
       </p>
       <p v-else-if="mode === 'ranked'" class="tc-text">
         Your saved ranked score:
         {{ state.rankedAnchor.toLocaleString() }} RS.
       </p>
       <p v-if="state.path === 'fallback'" class="tc-warn">
-        This browser may pause reading while this tab is in the background.
-        Chrome or Edge keep reading.
+        This browser may pause reading while this tab is in the background. Chrome or Edge keep reading.
       </p>
       <div class="tc-row">
         <button class="btn-ghost" @click="stop">Stop</button>
         <button class="btn-ghost" @click="showDetails = !showDetails">
-          {{ showDetails ? "Hide details" : "Details" }}
+          {{ showDetails ? 'Hide details' : 'Details' }}
         </button>
       </div>
     </template>
 
     <template v-else>
       <p v-if="mode === 'ranked'" class="tc-text">
-        Reads your rank score from the lobby <strong>MODES</strong> tab while
-        you play, so you don't have to enter it. No app to install.
+        Reads your rank score from the lobby <strong>MODES</strong> tab while you play, so you don't have to enter it.
+        No app to install.
       </p>
       <p v-else class="tc-text">
-        Reads your World Tour score from the lobby and post-match screens while
-        you play, so you don't have to enter it. No app to install.
+        Reads your World Tour score from the lobby and post-match screens while you play, so you don't have to enter it.
+        No app to install.
       </p>
       <p v-if="state.status === 'error'" class="tc-warn">{{ state.error }}</p>
       <div class="tc-row">
-        <button
-          class="btn-primary"
-          :disabled="state.status === 'starting'"
-          @click="showNotice = true"
-        >
-          {{ state.status === "starting" ? "Starting…" : "Start screen tracker" }}
+        <button class="btn-primary" :disabled="state.status === 'starting'" @click="showNotice = true">
+          {{ state.status === 'starting' ? 'Starting…' : 'Start screen tracker' }}
         </button>
-        <button
-          v-if="state.log.length"
-          class="btn-ghost"
-          @click="showDetails = !showDetails"
-        >
-          {{ showDetails ? "Hide details" : "Details" }}
+        <button v-if="state.log.length" class="btn-ghost" @click="showDetails = !showDetails">
+          {{ showDetails ? 'Hide details' : 'Details' }}
         </button>
       </div>
     </template>
@@ -87,10 +66,10 @@
     <details class="tc-launch">
       <summary>Start it with the game (Steam)</summary>
       <p class="tc-hint">
-        Add this to THE FINALS' launch options and Season Sprint opens when the
-        game starts, asking whether to start the tracker. You still click
-        <strong>Start tracking</strong> and pick your screen, since browsers
-        don't let a site share your screen by itself.
+        Add this to THE FINALS' launch options and Season Sprint opens when the game starts, asking whether to start the
+        tracker. You still click
+        <strong>Start tracking</strong> and pick your screen, since browsers don't let a site share your screen by
+        itself.
       </p>
       <div class="tc-os" role="group" aria-label="Your system">
         <button
@@ -107,7 +86,7 @@
       <div class="tc-code">
         <code>{{ launchOption }}</code>
         <button class="btn-ghost" @click="copyLaunchOption">
-          {{ copied ? "Copied" : "Copy" }}
+          {{ copied ? 'Copied' : 'Copy' }}
         </button>
       </div>
       <ol class="tc-steps">
@@ -115,40 +94,25 @@
         <li>On <strong>General</strong>, paste it into <strong>Launch Options</strong>.</li>
         <li>
           Already have launch options? Keep them: put the part before
-          <code>%command%</code> in front of yours, or after them if they
-          don't use <code>%command%</code>.
+          <code>%command%</code> in front of yours, or after them if they don't use <code>%command%</code>.
         </li>
       </ol>
-      <p class="tc-hint">
-        If the game stops starting, clear the launch option and tell us your
-        setup.
-      </p>
+      <p class="tc-hint"> If the game stops starting, clear the launch option and tell us your setup. </p>
     </details>
 
     <div class="tc-share">
       <label class="tc-share-toggle">
-        <input
-          type="checkbox"
-          :checked="state.shareBadges"
-          @change="setShareBadges($event.target.checked)"
-        />
+        <input type="checkbox" :checked="state.shareBadges" @change="setShareBadges($event.target.checked)" />
         <span>Share badge pictures to help improve badge reading</span>
       </label>
       <p class="tc-hint">
-        Off by default. When on, the tracker sends a small picture of your
-        World Tour or ranked badge (nothing else from your screen), what it read and
-        the badge you pick when it asks. Only the developer sees them.
-        <template v-if="state.sharedCount !== null">
-          You've shared {{ state.sharedCount }}.
-        </template>
+        Off by default. When on, the tracker sends a small picture of your World Tour or ranked badge (nothing else from
+        your screen), what it read and the badge you pick when it asks. Only the developer sees them.
+        <template v-if="state.sharedCount !== null"> You've shared {{ state.sharedCount }}. </template>
       </p>
       <div v-if="state.shareBadges || state.sharedCount" class="tc-row">
-        <button
-          class="btn-ghost"
-          :disabled="deletingShared || state.sharedCount === 0"
-          @click="deleteShared"
-        >
-          {{ deletingShared ? "Deleting…" : "Delete my shared pictures" }}
+        <button class="btn-ghost" :disabled="deletingShared || state.sharedCount === 0" @click="deleteShared">
+          {{ deletingShared ? 'Deleting…' : 'Delete my shared pictures' }}
         </button>
       </div>
     </div>
@@ -163,42 +127,40 @@
           aria-label="What the tracker sees"
         ></canvas>
         <p v-if="previewDark" class="tc-warn">
-          The captured picture is almost black. Try borderless or windowed
-          mode, or share a different screen.
+          The captured picture is almost black. Try borderless or windowed mode, or share a different screen.
         </p>
         <div class="tc-row">
           <button class="btn-ghost" :disabled="saving" @click="saveSnapshot">
-            {{ saving ? "Saving…" : "Save snapshot" }}
+            {{ saving ? 'Saving…' : 'Save snapshot' }}
           </button>
         </div>
         <p class="tc-hint">
-          Saves the captured frame to your computer only, so you can share it
-          when reporting a problem.
+          Saves the captured frame to your computer only, so you can share it when reporting a problem.
         </p>
       </template>
       <dl>
         <dt>Capture</dt>
         <dd>
-          {{ state.width ? `${state.width}×${state.height}` : "—" }}
-          {{ state.surface ? `(${state.surface})` : "" }}
+          {{ state.width ? `${state.width}×${state.height}` : '—' }}
+          {{ state.surface ? `(${state.surface})` : '' }}
         </dd>
         <dt>Reader</dt>
         <dd>
-          {{ state.path === "stream" ? "worker stream" : state.path || "—" }},
-          {{ state.reads }} reads, {{ state.readMs }} ms each
+          {{ state.path === 'stream' ? 'worker stream' : state.path || '—' }}, {{ state.reads }} reads,
+          {{ state.readMs }} ms each
         </dd>
         <dt>HDR display</dt>
-        <dd>{{ state.hdr ? "yes" : "no" }}</dd>
+        <dd>{{ state.hdr ? 'yes' : 'no' }}</dd>
         <dt>Background gap</dt>
         <dd>
-          {{ state.maxHiddenGapMs ? `${(state.maxHiddenGapMs / 1000).toFixed(1)} s` : "—" }}
+          {{ state.maxHiddenGapMs ? `${(state.maxHiddenGapMs / 1000).toFixed(1)} s` : '—' }}
         </dd>
         <dt>Ranked from</dt>
         <dd>
-          {{ state.rankedAnchor !== null ? `${state.rankedAnchor.toLocaleString()} RS (last saved)` : "none saved" }}
+          {{ state.rankedAnchor !== null ? `${state.rankedAnchor.toLocaleString()} RS (last saved)` : 'none saved' }}
         </dd>
         <dt>Last read</dt>
-        <dd>{{ state.verdict || "—" }}</dd>
+        <dd>{{ state.verdict || '—' }}</dd>
       </dl>
       <ul class="tc-log">
         <li v-for="(l, i) in state.log" :key="i">
@@ -207,49 +169,34 @@
       </ul>
     </div>
 
-    <div
-      v-if="state.badgePrompt"
-      class="modal-backdrop"
-    >
-      <div
-        class="modal tc-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tc-badge-title"
-      >
+    <div v-if="state.badgePrompt" class="modal-backdrop">
+      <div class="modal tc-modal" role="dialog" aria-modal="true" aria-labelledby="tc-badge-title">
         <header class="modal-header">
           <h3 id="tc-badge-title">
-            Which {{ state.badgePrompt.mode === "ranked" ? "ranked" : "World Tour" }} badge is this?
+            Which {{ state.badgePrompt.mode === 'ranked' ? 'ranked' : 'World Tour' }} badge is this?
           </h3>
         </header>
         <section class="modal-body tc-badge">
           <div class="tc-badge-top">
-            <canvas
-              ref="badgeCanvas"
-              class="tc-badge-img"
-              aria-label="Your badge, as the tracker sees it"
-            ></canvas>
+            <canvas ref="badgeCanvas" class="tc-badge-img" aria-label="Your badge, as the tracker sees it"></canvas>
             <p v-if="state.badgePrompt.mode === 'ranked'" class="tc-text">
               The game shows
-              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 2,499</strong>,
-              your score within the tier, so the tracker needs your league and
-              tier to save it. Pick the badge on the left of the Rank Score
-              panel.
+              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 2,499</strong>, your score within the tier, so
+              the tracker needs your league and tier to save it. Pick the badge on the left of the Rank Score panel.
             </p>
             <p v-else class="tc-text">
-              From Gold 2 up every badge needs 24,000 fans, so the tracker has
-              to know your badge to save
-              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 24,000</strong>.
-              Pick the badge on the left of the World Tour panel.
+              From Gold 2 up every badge needs 24,000 fans, so the tracker has to know your badge to save
+              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 24,000</strong>. Pick the badge on the left of
+              the World Tour panel.
             </p>
           </div>
           <p class="tc-sub">
             <template v-if="state.badgePrompt.confirmations">
-              You've named this badge on {{ state.badgePrompt.confirmations }}
-              earlier run{{ state.badgePrompt.confirmations === 1 ? "" : "s" }}.
+              You've named this badge on {{ state.badgePrompt.confirmations }} earlier run{{
+                state.badgePrompt.confirmations === 1 ? '' : 's'
+              }}.
             </template>
-            After the same answer on {{ CONFIRM_RUNS }} different runs, the
-            tracker recognises it by itself.
+            After the same answer on {{ CONFIRM_RUNS }} different runs, the tracker recognises it by itself.
           </p>
           <div v-for="g in badgeGroups" :key="g.metal" class="tc-badge-row">
             <span class="tc-badge-metal">{{ g.metal }}</span>
@@ -264,24 +211,13 @@
           </div>
         </section>
         <footer class="modal-footer">
-          <button class="btn-ghost" @click="answerBadgePrompt(null)">
-            Not sure — skip
-          </button>
+          <button class="btn-ghost" @click="answerBadgePrompt(null)"> Not sure — skip </button>
         </footer>
       </div>
     </div>
 
-    <div
-      v-if="showNotice"
-      class="modal-backdrop"
-      @click.self="showNotice = false"
-    >
-      <div
-        class="modal tc-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tc-notice-title"
-      >
+    <div v-if="showNotice" class="modal-backdrop" @click.self="showNotice = false">
+      <div class="modal tc-modal" role="dialog" aria-modal="true" aria-labelledby="tc-notice-title">
         <header class="modal-header">
           <h3 id="tc-notice-title">Before you share your screen</h3>
         </header>
@@ -289,55 +225,42 @@
           <h4>Privacy</h4>
           <ul>
             <li>
-              Your browser will ask which screen to share. Season Sprint only
-              uses it to read your World Tour and ranked scores from the lobby
+              Your browser will ask which screen to share. Season Sprint only uses it to read your World Tour and ranked
+              scores from the lobby
               <strong>MODES</strong> tab and the post-match score screen.
             </li>
             <li>
-              The reading happens in this browser tab, on your computer. Your
-              screen is <strong>never recorded, uploaded or sent anywhere</strong>.
-              Only the score it reads is saved to your account, the same as
-              entering it yourself. (If you turn on
-              <em>Share badge pictures</em>, small pictures of your World Tour
-              or ranked badge are sent too. It's off unless you turn it on.)
+              The reading happens in this browser tab, on your computer. Your screen is
+              <strong>never recorded, uploaded or sent anywhere</strong>. Only the score it reads is saved to your
+              account, the same as entering it yourself. (If you turn on <em>Share badge pictures</em>, small pictures
+              of your World Tour or ranked badge are sent too. It's off unless you turn it on.)
             </li>
             <li>
-              Stop at any time with <strong>Stop</strong> here or your
-              browser's <strong>Stop sharing</strong> button. Closing or
-              reloading this tab stops it too.
+              Stop at any time with <strong>Stop</strong> here or your browser's <strong>Stop sharing</strong> button.
+              Closing or reloading this tab stops it too.
             </li>
           </ul>
 
           <h4>It may not work on every setup</h4>
           <p class="tc-sub">
-            This is an early test, and screen sharing behaves differently
-            across browsers, systems and game settings.
+            This is an early test, and screen sharing behaves differently across browsers, systems and game settings.
           </p>
           <ul>
             <li>
-              Works best in <strong>Chrome or Edge</strong> on a desktop
-              computer. Other browsers may pause reading while this tab is in
-              the background.
+              Works best in <strong>Chrome or Edge</strong> on a desktop computer. Other browsers may pause reading
+              while this tab is in the background.
+            </li>
+            <li> Share your <strong>entire screen</strong> (the monitor the game is on), not a single window. </li>
+            <li>
+              Run the game in <strong>borderless or windowed</strong> mode. In exclusive fullscreen some computers share
+              a black screen.
             </li>
             <li>
-              Share your <strong>entire screen</strong> (the monitor the game
-              is on), not a single window.
+              Needs a game resolution of 1600×900 or higher. Ranked is read from the <strong>MODES</strong> tab only,
+              not the post-match screen.
             </li>
-            <li>
-              Run the game in <strong>borderless or windowed</strong> mode. In
-              exclusive fullscreen some computers share a black screen.
-            </li>
-            <li>
-              Needs a game resolution of 1600×900 or higher. Ranked is read
-              from the <strong>MODES</strong> tab only, not the post-match
-              screen.
-            </li>
-            <li>
-              Keep this tab open while you play. It can stay in the background.
-            </li>
-            <li>
-              If it doesn't work for you, you can always enter scores by hand.
-            </li>
+            <li> Keep this tab open while you play. It can stay in the background. </li>
+            <li> If it doesn't work for you, you can always enter scores by hand. </li>
           </ul>
         </section>
         <footer class="modal-footer">
@@ -350,9 +273,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useScreenTracker } from "@/composables/useScreenTracker";
-import { CONFIRM_RUNS } from "@/tracker/badgeMemory";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useScreenTracker } from '@/composables/useScreenTracker'
+import { CONFIRM_RUNS } from '@/tracker/badgeMemory'
 
 // Which tab the card is on. The tracker itself reads both modes either way;
 // this only picks the wording.
@@ -360,173 +283,178 @@ import { CONFIRM_RUNS } from "@/tracker/badgeMemory";
 const props = defineProps({
   mode: {
     type: String,
-    default: "world-tour",
-    validator: (m) => ["world-tour", "ranked"].includes(m),
+    default: 'world-tour',
+    validator: (m) => ['world-tour', 'ranked'].includes(m),
   },
-});
-const mode = computed(() => props.mode);
-const UNITS = { "world-tour": "fans", ranked: "RS" };
-const MODE_NAMES = { "world-tour": "World Tour", ranked: "Ranked" };
+})
+const mode = computed(() => props.mode)
+const UNITS = { 'world-tour': 'fans', ranked: 'RS' }
+const MODE_NAMES = { 'world-tour': 'World Tour', ranked: 'Ranked' }
 
 const {
-  state, start, stop, isSupported, onPreview, requestPreview, snapshot,
-  answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges,
-} = useScreenTracker();
+  state,
+  start,
+  stop,
+  isSupported,
+  onPreview,
+  requestPreview,
+  snapshot,
+  answerBadgePrompt,
+  setShareBadges,
+  refreshSharedCount,
+  deleteSharedBadges,
+} = useScreenTracker()
 
 // The prompt's badge buttons, one row per metal: Gold 2, Gold 1, Platinum 4 …
 const badgeGroups = computed(() => {
-  const groups = [];
+  const groups = []
   for (const label of state.badgePrompt?.choices || []) {
-    const metal = label.split(" ")[0];
-    if (!groups.length || groups[groups.length - 1].metal !== metal) groups.push({ metal, labels: [] });
-    groups[groups.length - 1].labels.push(label);
+    const metal = label.split(' ')[0]
+    if (!groups.length || groups[groups.length - 1].metal !== metal) groups.push({ metal, labels: [] })
+    groups[groups.length - 1].labels.push(label)
   }
-  return groups;
-});
+  return groups
+})
 
-const badgeCanvas = ref(null);
+const badgeCanvas = ref(null)
 watch(
   () => state.badgePrompt?.thumb,
   async (thumb) => {
-    if (!thumb) return;
-    await nextTick();
-    const c = badgeCanvas.value;
-    if (!c) return;
-    c.width = thumb.w;
-    c.height = thumb.h;
-    c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(thumb.data), thumb.w, thumb.h), 0, 0);
+    if (!thumb) return
+    await nextTick()
+    const c = badgeCanvas.value
+    if (!c) return
+    c.width = thumb.w
+    c.height = thumb.h
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(thumb.data), thumb.w, thumb.h), 0, 0)
   },
-  { immediate: true }
-);
+  { immediate: true },
+)
 
 // Steam launch option that opens the app with ?track (see TrackerLaunchPrompt).
 const LAUNCH_OS = [
-  { id: "windows", label: "Windows" },
-  { id: "linux", label: "Linux" },
-];
-const launchOs = ref(/linux|x11|cros/i.test(navigator.userAgent) ? "linux" : "windows");
-const launchUrl = `${window.location.origin}/?track`;
+  { id: 'windows', label: 'Windows' },
+  { id: 'linux', label: 'Linux' },
+]
+const launchOs = ref(/linux|x11|cros/i.test(navigator.userAgent) ? 'linux' : 'windows')
+const launchUrl = `${window.location.origin}/?track`
 const launchOption = computed(() =>
-  launchOs.value === "linux"
-    ? `xdg-open "${launchUrl}" & %command%`
-    : `cmd /c start "" "${launchUrl}" & %command%`
-);
-const copied = ref(false);
-let copiedTimer = null;
+  launchOs.value === 'linux' ? `xdg-open "${launchUrl}" & %command%` : `cmd /c start "" "${launchUrl}" & %command%`,
+)
+const copied = ref(false)
+let copiedTimer = null
 async function copyLaunchOption() {
   try {
-    await navigator.clipboard.writeText(launchOption.value);
+    await navigator.clipboard.writeText(launchOption.value)
   } catch {
     // Clipboard blocked: select the text so it can be copied by hand.
-    const code = document.querySelector(".tc-code code");
-    if (code) window.getSelection()?.selectAllChildren(code);
-    return;
+    const code = document.querySelector('.tc-code code')
+    if (code) window.getSelection()?.selectAllChildren(code)
+    return
   }
-  copied.value = true;
-  clearTimeout(copiedTimer);
-  copiedTimer = setTimeout(() => (copied.value = false), 2000);
+  copied.value = true
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => (copied.value = false), 2000)
 }
 
-const deletingShared = ref(false);
+const deletingShared = ref(false)
 async function deleteShared() {
-  deletingShared.value = true;
+  deletingShared.value = true
   try {
-    await deleteSharedBadges();
+    await deleteSharedBadges()
   } catch {
     // Logged by the tracker.
   } finally {
-    deletingShared.value = false;
+    deletingShared.value = false
   }
 }
 onMounted(() => {
-  refreshSharedCount().catch(() => {});
-});
-const supported = isSupported();
-const showNotice = ref(false);
-const showDetails = ref(false);
+  refreshSharedCount().catch(() => {})
+})
+const supported = isSupported()
+const showNotice = ref(false)
+const showDetails = ref(false)
 
 // Live preview in Details: what the tracker is capturing, refreshed every 2s.
-const PREVIEW_MS = 2000;
-const previewCanvas = ref(null);
-const previewDark = ref(false);
-let previewTimer = null;
+const PREVIEW_MS = 2000
+const previewCanvas = ref(null)
+const previewDark = ref(false)
+let previewTimer = null
 const offPreview = onPreview((bitmap, meanLuma) => {
-  const c = previewCanvas.value;
+  const c = previewCanvas.value
   if (c) {
-    c.width = bitmap.width;
-    c.height = bitmap.height;
-    c.getContext("2d").drawImage(bitmap, 0, 0);
+    c.width = bitmap.width
+    c.height = bitmap.height
+    c.getContext('2d').drawImage(bitmap, 0, 0)
   }
-  bitmap.close();
+  bitmap.close()
   // A failed capture (exclusive fullscreen, wrong GPU) is solid black, ~0.
-  previewDark.value = meanLuma < 3;
-});
+  previewDark.value = meanLuma < 3
+})
 
 watch(
-  () => showDetails.value && state.status === "running",
+  () => showDetails.value && state.status === 'running',
   (on) => {
-    clearInterval(previewTimer);
-    previewTimer = null;
-    previewDark.value = false;
-    if (!on) return;
-    requestPreview();
-    previewTimer = setInterval(requestPreview, PREVIEW_MS);
+    clearInterval(previewTimer)
+    previewTimer = null
+    previewDark.value = false
+    if (!on) return
+    requestPreview()
+    previewTimer = setInterval(requestPreview, PREVIEW_MS)
   },
-  { immediate: true }
-);
+  { immediate: true },
+)
 
 onBeforeUnmount(() => {
-  clearInterval(previewTimer);
-  offPreview();
-});
+  clearInterval(previewTimer)
+  offPreview()
+})
 
-const saving = ref(false);
+const saving = ref(false)
 async function saveSnapshot() {
-  saving.value = true;
+  saving.value = true
   try {
-    const blob = await snapshot();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    a.href = url;
-    a.download = `season-sprint-capture-${stamp}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const blob = await snapshot()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+    a.href = url
+    a.download = `season-sprint-capture-${stamp}.png`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
   } catch {
     // Stopped while waiting for a frame; nothing to save.
   } finally {
-    saving.value = false;
+    saving.value = false
   }
 }
 
 const statusText = computed(() => {
-  const v = state.verdict || "";
-  if (!state.reads) return "Starting…";
-  if (v.startsWith("not on the MODES tab"))
-    return "Watching for the MODES tab or a post-match score";
-  if (v.includes("too low")) return "Game resolution too low to read";
-  if (state.badgePrompt) return "Waiting for you to name your badge";
-  if (v.includes("fans this season")) return "Reading your World Tour score";
-  if (v.startsWith("ranked:") && v.includes("not saving"))
-    return "Read your ranked score, but couldn't place it";
-  if (v.startsWith("ranked:")) return "Reading your ranked score";
-  return "Watching";
-});
+  const v = state.verdict || ''
+  if (!state.reads) return 'Starting…'
+  if (v.startsWith('not on the MODES tab')) return 'Watching for the MODES tab or a post-match score'
+  if (v.includes('too low')) return 'Game resolution too low to read'
+  if (state.badgePrompt) return 'Waiting for you to name your badge'
+  if (v.includes('fans this season')) return 'Reading your World Tour score'
+  if (v.startsWith('ranked:') && v.includes('not saving')) return "Read your ranked score, but couldn't place it"
+  if (v.startsWith('ranked:')) return 'Reading your ranked score'
+  return 'Watching'
+})
 
 function readout({ value, maxValue }) {
-  const x = value.toLocaleString();
-  return maxValue === null ? x : `${x} / ${maxValue.toLocaleString()}`;
+  const x = value.toLocaleString()
+  return maxValue === null ? x : `${x} / ${maxValue.toLocaleString()}`
 }
 
 function timeOf(ms) {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 function begin() {
-  showNotice.value = false;
+  showNotice.value = false
   // Must run straight from the click: browsers only allow screen sharing in
   // response to a user gesture.
-  start();
+  start()
 }
 </script>
 

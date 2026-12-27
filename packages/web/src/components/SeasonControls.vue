@@ -4,21 +4,15 @@
     <template v-else>
       <label class="season-select">
         <span>Season</span>
-        <select
-          :value="selected"
-          @change="$emit('update:selected', $event.target.value)"
-        >
+        <select :value="selected" @change="$emit('update:selected', $event.target.value)">
           <option v-for="s in seasonOptions" :key="s.key" :value="s.key">
-            {{ s.name }}{{ s.key === currentSeasonKey ? " (current)" : "" }}
+            {{ s.name }}{{ s.key === currentSeasonKey ? ' (current)' : '' }}
           </option>
         </select>
       </label>
       <label class="season-select">
         <span>Compare</span>
-        <select
-          :value="overlay"
-          @change="$emit('update:overlay', $event.target.value)"
-        >
+        <select :value="overlay" @change="$emit('update:overlay', $event.target.value)">
           <option value="">None</option>
           <option v-for="s in overlayOptions" :key="s.key" :value="s.key">
             {{ s.name }}
@@ -26,8 +20,7 @@
         </select>
       </label>
       <span v-if="overlaySeason" class="overlay-legend">
-        <span class="overlay-swatch"></span>{{ overlaySeason.name }} (overlay,
-        aligned by day)
+        <span class="overlay-swatch"></span>{{ overlaySeason.name }} (overlay, aligned by day)
       </span>
     </template>
   </div>
@@ -46,16 +39,16 @@ defineProps({
   seasons: { type: Array, default: () => [] },
   seasonOptions: { type: Array, default: () => [] },
   overlayOptions: { type: Array, default: () => [] },
-  currentSeasonKey: { type: String, default: "" },
-  selected: { type: String, default: "" },
-  overlay: { type: String, default: "" },
+  currentSeasonKey: { type: String, default: '' },
+  selected: { type: String, default: '' },
+  overlay: { type: String, default: '' },
   overlaySeason: { type: Object, default: null },
   disabled: { type: Boolean, default: false },
-  disabledMessage: { type: String, default: "" },
+  disabledMessage: { type: String, default: '' },
 })
 
 // eslint-disable-next-line no-undef
-defineEmits(["update:selected", "update:overlay"])
+defineEmits(['update:selected', 'update:overlay'])
 </script>
 
 <style scoped>

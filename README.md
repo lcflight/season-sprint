@@ -69,7 +69,7 @@ Every pull request must pass these before it can merge into `main`:
 
 | Check | What it runs |
 |-------|--------------|
-| `lint` | `pnpm -F web run lint --no-fix`, `pnpm -F server run lint`, `pnpm -F server run typecheck` |
+| `lint` | `pnpm -F web run lint --no-fix`, `pnpm -F web run format:check`, `pnpm -F server run lint`, `pnpm -F server run typecheck` |
 | `test` | `pnpm -F web run test`, `pnpm -F server run test` |
 | `build` | `pnpm -F web run build` |
 | `Workers Builds` | Cloudflare builds the server |

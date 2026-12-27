@@ -3,9 +3,16 @@ import { renderToString } from 'vue/server-renderer'
 
 const nothing = () => {}
 const { createApp } = createRenderer({
-  insert: nothing, remove: nothing, patchProp: nothing, setText: nothing, setElementText: nothing,
-  parentNode: () => null, nextSibling: () => null,
-  createElement: () => ({}), createText: () => ({}), createComment: () => ({}),
+  insert: nothing,
+  remove: nothing,
+  patchProp: nothing,
+  setText: nothing,
+  setElementText: nothing,
+  parentNode: () => null,
+  nextSibling: () => null,
+  createElement: () => ({}),
+  createText: () => ({}),
+  createComment: () => ({}),
 })
 
 /**
@@ -19,15 +26,18 @@ const { createApp } = createRenderer({
 export function start(component, props = {}) {
   const emitted = []
   let state
-  const app = createApp({
-    ...component,
-    components: {},
-    render: () => null,
-    setup(p, { attrs, slots, expose }) {
-      state = component.setup(p, { attrs, slots, expose, emit: (...event) => emitted.push(event) })
-      return state
+  const app = createApp(
+    {
+      ...component,
+      components: {},
+      render: () => null,
+      setup(p, { attrs, slots, expose }) {
+        state = component.setup(p, { attrs, slots, expose, emit: (...event) => emitted.push(event) })
+        return state
+      },
     },
-  }, props)
+    props,
+  )
   app.provide(ssrContextKey, {})
   app.mount({})
   return {

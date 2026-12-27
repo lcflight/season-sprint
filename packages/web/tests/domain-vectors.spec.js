@@ -34,10 +34,7 @@ describe('required-per-day math golden vectors (web chart.js)', () => {
   for (const v of vectors.requiredPerDay) {
     it(`goal=${v.goal} baseline=${v.baselineY} over ${v.days}d → ${v.expected}/day`, () => {
       const endMs = v.days * MS_PER_DAY // baselineMs = 0
-      expect(requiredPerDayFromBaseline(v.goal, v.baselineY, 0, endMs)).toBeCloseTo(
-        v.expected,
-        6
-      )
+      expect(requiredPerDayFromBaseline(v.goal, v.baselineY, 0, endMs)).toBeCloseTo(v.expected, 6)
     })
   }
 })

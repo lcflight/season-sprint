@@ -1,6 +1,6 @@
-import { useUser, useAuth } from "@clerk/vue";
+import { useUser, useAuth } from '@clerk/vue'
 
-const w = typeof window !== "undefined" ? window : undefined;
+const w = typeof window !== 'undefined' ? window : undefined
 
 /**
  * Whether the Clerk auth plugin is active in this environment. Mirrors the
@@ -9,20 +9,19 @@ const w = typeof window !== "undefined" ? window : undefined;
  * When disabled the app runs in dev-auth mode and isn't gated behind sign-in.
  */
 export function isClerkEnabled() {
-  const key = process.env.VUE_APP_CLERK_PUBLISHABLE_KEY;
-  const host = w?.location?.hostname;
-  const isLocalDevHost = host === "localhost" || host === "127.0.0.1";
-  const isLiveClerkKey = typeof key === "string" && key.startsWith("pk_live_");
-  return Boolean(key) && !(isLocalDevHost && isLiveClerkKey);
+  const key = process.env.VUE_APP_CLERK_PUBLISHABLE_KEY
+  const host = w?.location?.hostname
+  const isLocalDevHost = host === 'localhost' || host === '127.0.0.1'
+  const isLiveClerkKey = typeof key === 'string' && key.startsWith('pk_live_')
+  return Boolean(key) && !(isLocalDevHost && isLiveClerkKey)
 }
 
 /**
  * Normalizes a Clerk user into a lightweight POJO for app-wide use.
  */
 function normalizeUser(u) {
-  if (!u) return null;
-  const primaryEmail =
-    u.primaryEmailAddress?.emailAddress ?? u.emailAddresses?.[0]?.emailAddress ?? null;
+  if (!u) return null
+  const primaryEmail = u.primaryEmailAddress?.emailAddress ?? u.emailAddresses?.[0]?.emailAddress ?? null
 
   return {
     id: u.id,
@@ -33,26 +32,26 @@ function normalizeUser(u) {
     imageUrl: u.imageUrl ?? null,
     // Keep the raw user available if you need additional fields
     _raw: u,
-  };
+  }
 }
 
 async function waitForClerk(timeoutMs = 8000) {
-  const start = Date.now();
+  const start = Date.now()
   return new Promise((resolve) => {
     const check = () => {
-      const clerk = w?.Clerk;
+      const clerk = w?.Clerk
       if (clerk && (clerk.loaded === true || clerk.user || clerk.session)) {
-        resolve(clerk);
-        return;
+        resolve(clerk)
+        return
       }
       if (timeoutMs && timeoutMs > 0 && Date.now() - start > timeoutMs) {
-        resolve(undefined);
-        return;
+        resolve(undefined)
+        return
       }
-      setTimeout(check, 50);
-    };
-    check();
-  });
+      setTimeout(check, 50)
+    }
+    check()
+  })
 }
 
 /**
@@ -61,15 +60,15 @@ async function waitForClerk(timeoutMs = 8000) {
  */
 export function getClerkUserSync() {
   try {
-    const { isLoaded, isSignedIn, user } = useUser();
+    const { isLoaded, isSignedIn, user } = useUser()
     if (isLoaded?.value && isSignedIn?.value && user?.value) {
-      return normalizeUser(user.value);
+      return normalizeUser(user.value)
     }
   } catch (_) {
     // Using Clerk composable outside of component setup; fall back to window.Clerk
   }
-  const clerkUser = w?.Clerk?.user;
-  return clerkUser ? normalizeUser(clerkUser) : null;
+  const clerkUser = w?.Clerk?.user
+  return clerkUser ? normalizeUser(clerkUser) : null
 }
 
 /**
@@ -81,42 +80,42 @@ export function getClerkUserSync() {
  *  - timeoutMs: maximum time to wait before resolving null (default 8000ms). Set to 0/undefined to wait indefinitely.
  */
 export async function getClerkUser(options = {}) {
-  const { waitForLoad = true, timeoutMs = 8000 } = options;
+  const { waitForLoad = true, timeoutMs = 8000 } = options
 
   // Try via composable first (works within component setup)
   try {
-    const { isLoaded, isSignedIn, user } = useUser();
+    const { isLoaded, isSignedIn, user } = useUser()
     if (isLoaded?.value) {
-      return isSignedIn?.value ? normalizeUser(user?.value) : null;
+      return isSignedIn?.value ? normalizeUser(user?.value) : null
     }
-    if (!waitForLoad) return null;
+    if (!waitForLoad) return null
 
     // Wait reactively for composable to load
     return await new Promise((resolve) => {
-      const start = Date.now();
+      const start = Date.now()
       const check = () => {
         if (isLoaded?.value) {
-          resolve(isSignedIn?.value ? normalizeUser(user?.value) : null);
-          return;
+          resolve(isSignedIn?.value ? normalizeUser(user?.value) : null)
+          return
         }
         if (timeoutMs && timeoutMs > 0 && Date.now() - start > timeoutMs) {
-          resolve(null);
-          return;
+          resolve(null)
+          return
         }
-        setTimeout(check, 50);
-      };
-      check();
-    });
+        setTimeout(check, 50)
+      }
+      check()
+    })
   } catch (_) {
     // Probably outside component setup; fall back to window.Clerk
   }
 
   if (!waitForLoad) {
-    return w?.Clerk?.user ? normalizeUser(w.Clerk.user) : null;
+    return w?.Clerk?.user ? normalizeUser(w.Clerk.user) : null
   }
 
-  await waitForClerk(timeoutMs);
-  return w?.Clerk?.user ? normalizeUser(w.Clerk.user) : null;
+  await waitForClerk(timeoutMs)
+  return w?.Clerk?.user ? normalizeUser(w.Clerk.user) : null
 }
 
 /**
@@ -126,19 +125,19 @@ export async function getClerkUser(options = {}) {
 export async function getAuthToken(getTokenOptions) {
   // Try composable first (inside component setup)
   try {
-    const { getToken } = useAuth();
-    if (typeof getToken === "function") {
-      return await getToken(getTokenOptions);
+    const { getToken } = useAuth()
+    if (typeof getToken === 'function') {
+      return await getToken(getTokenOptions)
     }
   } catch (_) {
     // Using Clerk composable outside of setup; fall back to window.Clerk
   }
 
   // Fallback to ClerkJS global
-  const clerk = w?.Clerk ?? (await waitForClerk(8000));
-  const session = clerk?.session;
-  if (session && typeof session.getToken === "function") {
-    return await session.getToken(getTokenOptions);
+  const clerk = w?.Clerk ?? (await waitForClerk(8000))
+  const session = clerk?.session
+  if (session && typeof session.getToken === 'function') {
+    return await session.getToken(getTokenOptions)
   }
-  return null;
+  return null
 }

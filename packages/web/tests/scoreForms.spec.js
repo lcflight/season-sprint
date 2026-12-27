@@ -60,7 +60,8 @@ describe('SetPointsCard (computer)', () => {
 })
 
 describe('AppAddSheet (phone keypad)', () => {
-  const open = (props) => start(AppAddSheet, { fans: true, unit: 'fans', total: TOTAL, startOfToday: TOTAL, today: '2026-12-26', ...props })
+  const open = (props) =>
+    start(AppAddSheet, { fans: true, unit: 'fans', total: TOTAL, startOfToday: TOTAL, today: '2026-12-26', ...props })
   const type = (vm, digits) => [...digits].forEach(vm.press)
 
   it("saves today's score", () => {
@@ -118,7 +119,11 @@ describe('AppAddSheet (phone keypad)', () => {
 
 describe('the lists of saved scores', () => {
   // Kept in the order they were added; both lists show the newest first.
-  const points = [{ date: '2026-12-25', y: 119000 }, { date: '2026-11-20', y: 69000 }, { date: '2026-12-05', y: 98000 }]
+  const points = [
+    { date: '2026-12-25', y: 119000 },
+    { date: '2026-11-20', y: 69000 },
+    { date: '2026-12-05', y: 98000 },
+  ]
   const props = { points, sortedPointsReverse: [points[0], points[2], points[1]] }
 
   it('computer: edits the right score', () => {
@@ -153,21 +158,33 @@ describe('the lists of saved scores', () => {
     vm.save(points[2])
     vm.open(points[1])
     vm.remove(points[1])
-    expect(emitted).toEqual([['save-edit', { index: 2, date: '2026-12-05', y: 99000 }], ['remove-point', 1]])
+    expect(emitted).toEqual([
+      ['save-edit', { index: 2, date: '2026-12-05', y: 99000 }],
+      ['remove-point', 1],
+    ])
     expect(vm.editing).toBe('')
   })
 })
 
 describe('ImportModal', () => {
-  beforeEach(() => vi.stubGlobal('FileReader', class {
-    readAsText(file) {
-      this.result = file.text
-      file.broken ? this.onerror() : this.onload()
-    }
-  }))
+  beforeEach(() =>
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        readAsText(file) {
+          this.result = file.text
+          file.broken ? this.onerror() : this.onload()
+        }
+      },
+    ),
+  )
   afterEach(() => vi.unstubAllGlobals())
   const text = 'date,y\n2026-10-28,15000\n11/20/2026,"69,000"\nnot a date,5\n2026-12-05,69000\n'
-  const rows = [{ date: '2026-10-28', y: 15000 }, { date: '2026-11-20', y: 69000 }, { date: '2026-12-05', y: 69000 }]
+  const rows = [
+    { date: '2026-10-28', y: 15000 },
+    { date: '2026-11-20', y: 69000 },
+    { date: '2026-12-05', y: 69000 },
+  ]
 
   it('sends the usable rows of a picked or dropped file, then closes', () => {
     const { vm, emitted } = start(ImportModal)
@@ -195,18 +212,32 @@ describe('ImportModal', () => {
 })
 
 describe('GoalControls', () => {
-  const goalOptions = [{ badge: 'Gold 2', points: 132000 }, { badge: 'Gold 1', points: 156000 }]
+  const goalOptions = [
+    { badge: 'Gold 2', points: 132000 },
+    { badge: 'Gold 1', points: 156000 },
+  ]
 
   it('lists the highest rank first but sends its place in the table', () => {
     const { vm, emitted } = start(GoalControls, { goalOptions })
-    expect(vm.reversedGoalOptions.map((o) => [o.badge, o.originalIndex])).toEqual([['Gold 1', 1], ['Gold 2', 0]])
+    expect(vm.reversedGoalOptions.map((o) => [o.badge, o.originalIndex])).toEqual([
+      ['Gold 1', 1],
+      ['Gold 2', 0],
+    ])
     vm.onSelectChange({ target: { value: '1' } })
     vm.onNumericInput({ target: { value: '500' } })
-    expect(emitted).toEqual([['select-goal', 1], ['set-goal-win-points', 500]])
+    expect(emitted).toEqual([
+      ['select-goal', 1],
+      ['set-goal-win-points', 500],
+    ])
   })
 
   it('knows when the goal is reached and what the game shows', () => {
-    const props = { goalOptions, selectedGoalIndex: 0, fans: true, rankInfo: { badge: 'Gold 3', currentFloor: 110000, nextTarget: 132000 } }
+    const props = {
+      goalOptions,
+      selectedGoalIndex: 0,
+      fans: true,
+      rankInfo: { badge: 'Gold 3', currentFloor: 110000, nextTarget: 132000 },
+    }
     const below = start(GoalControls, { ...props, currentWinPoints: 131999 }).vm
     expect([below.goalAchieved, below.readoutLabel]).toEqual([false, 'In game: 21,999 / 22,000'])
     expect(start(GoalControls, { ...props, currentWinPoints: 132000 }).vm.goalAchieved).toBe(true)

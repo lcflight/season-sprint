@@ -5,7 +5,10 @@ import WORLD_TOUR from '@/data/worldTourRanks.json'
 // THE FINALS changes these most seasons, so catch a slip when they're edited.
 // Season 12's World Tour table is checked in seasonGoals.spec.js.
 const rankedVue = readFileSync(new URL('../src/views/Ranked.vue', import.meta.url), 'utf8')
-const RANKED = [...rankedVue.matchAll(/badge:\s*'([^']+)',\s*points:\s*(\d+)/g)].map((m) => ({ badge: m[1], points: Number(m[2]) }))
+const RANKED = [...rankedVue.matchAll(/badge:\s*'([^']+)',\s*points:\s*(\d+)/g)].map((m) => ({
+  badge: m[1],
+  points: Number(m[2]),
+}))
 
 const badges = (metals) => metals.flatMap((metal) => [4, 3, 2, 1].map((tier) => `${metal} ${tier}`))
 const METALS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond']

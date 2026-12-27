@@ -22,10 +22,7 @@
           <div class="season-card-header">Seasons</div>
           <div id="season-controls-world-tour"></div>
         </div>
-        <ScreenTrackerCard
-          v-if="showTracker"
-          v-show="inView('records')"
-          mode="world-tour" />
+        <ScreenTrackerCard v-if="showTracker" v-show="inView('records')" mode="world-tour" />
         <!-- The app layout has its own add sheet, in LineGraph. -->
         <template v-if="isApp"></template>
         <template v-else-if="!readOnly">
@@ -38,45 +35,42 @@
           />
         </template>
         <p v-else class="past-season-note">
-          Viewing a past season — read-only. Switch back to the current season to
-          log points.
+          Viewing a past season — read-only. Switch back to the current season to log points.
         </p>
       </template>
     </ModeLayout>
   </section>
 </template>
 <script>
-import { ref, computed } from "vue";
-import LineGraph from "@/components/LineGraph.vue";
-import SetPointsCard from "@/components/SetPointsCard.vue";
-import ScreenTrackerCard from "@/components/ScreenTrackerCard.vue";
-import { useFlags } from "@/composables/useFlags";
-import { useAppMode } from "@/composables/useAppMode";
-import { useScreenTracker } from "@/composables/useScreenTracker";
-import ModeLayout from "@/components/ModeLayout.vue";
-import { useRankInfo } from "@/composables/useRankInfo";
+import { ref, computed } from 'vue'
+import LineGraph from '@/components/LineGraph.vue'
+import SetPointsCard from '@/components/SetPointsCard.vue'
+import ScreenTrackerCard from '@/components/ScreenTrackerCard.vue'
+import { useFlags } from '@/composables/useFlags'
+import { useAppMode } from '@/composables/useAppMode'
+import { useScreenTracker } from '@/composables/useScreenTracker'
+import ModeLayout from '@/components/ModeLayout.vue'
+import { useRankInfo } from '@/composables/useRankInfo'
 // worldTourRanks.json is the table for Season 11 and earlier; seasons whose
 // thresholds changed are listed in worldTourRanksBySeason.json.
-import WT_THRESHOLDS from "@/data/worldTourRanks.json";
-import WT_THRESHOLDS_BY_SEASON from "@/data/worldTourRanksBySeason.json";
+import WT_THRESHOLDS from '@/data/worldTourRanks.json'
+import WT_THRESHOLDS_BY_SEASON from '@/data/worldTourRanksBySeason.json'
 
 export default {
-  name: "WorldTourView",
+  name: 'WorldTourView',
   components: { LineGraph, SetPointsCard, ScreenTrackerCard, ModeLayout },
   setup() {
-    const winPoints = ref(0);
-    const thresholds = computed(() => WT_THRESHOLDS);
-    const seasonThresholds = WT_THRESHOLDS_BY_SEASON;
-    const { rankInfo, toNext, progressPct } = useRankInfo(winPoints, thresholds);
+    const winPoints = ref(0)
+    const thresholds = computed(() => WT_THRESHOLDS)
+    const seasonThresholds = WT_THRESHOLDS_BY_SEASON
+    const { rankInfo, toNext, progressPct } = useRankInfo(winPoints, thresholds)
     // Screen tracker test build: shown only to users with the flag on.
-    const { flags } = useFlags();
+    const { flags } = useFlags()
     // Phones can't share their screen, so the app layout leaves the card out.
-    const { isApp, inView } = useAppMode();
-    const { isSupported } = useScreenTracker();
-    const showTracker = computed(
-      () => !!flags.screenTracker && (!isApp.value || isSupported())
-    );
-    return { winPoints, thresholds, seasonThresholds, rankInfo, toNext, progressPct, showTracker, isApp, inView };
+    const { isApp, inView } = useAppMode()
+    const { isSupported } = useScreenTracker()
+    const showTracker = computed(() => !!flags.screenTracker && (!isApp.value || isSupported()))
+    return { winPoints, thresholds, seasonThresholds, rankInfo, toNext, progressPct, showTracker, isApp, inView }
   },
   data() {
     return {
@@ -84,33 +78,33 @@ export default {
       seasonTotal: 0, // this season's only, unlike winPoints
       // Season 12+ counts fans (see utils/fans.js); set from the viewed season.
       fans: true,
-    };
+    }
   },
   methods: {
     onWinPoints(v) {
-      this.winPoints = Number(v) || 0;
+      this.winPoints = Number(v) || 0
     },
     onReadOnly(v) {
-      this.readOnly = !!v;
+      this.readOnly = !!v
     },
     onSeasonGoals(goals) {
       // Ignore the fallback table shown before the season list loads.
-      if (goals?.resolved) this.fans = !!goals.fans;
+      if (goals?.resolved) this.fans = !!goals.fans
     },
     addCustom({ date, y }) {
-      const graph = this.$refs.graphRef;
-      if (graph && typeof graph.addPointAtDate === "function") {
-        graph.addPointAtDate(date, y);
+      const graph = this.$refs.graphRef
+      if (graph && typeof graph.addPointAtDate === 'function') {
+        graph.addPointAtDate(date, y)
       }
     },
     addToday({ y }) {
-      const graph = this.$refs.graphRef;
-      if (graph && typeof graph.addWinPoints === "function") {
-        graph.addWinPoints(y);
+      const graph = this.$refs.graphRef
+      if (graph && typeof graph.addWinPoints === 'function') {
+        graph.addWinPoints(y)
       }
     },
   },
-};
+}
 </script>
 
 <style scoped>

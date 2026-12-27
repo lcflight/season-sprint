@@ -6,9 +6,15 @@ import { ref, computed } from 'vue'
 const store = {}
 global.localStorage = {
   getItem: (k) => (k in store ? store[k] : null),
-  setItem: (k, v) => { store[k] = String(v) },
-  removeItem: (k) => { delete store[k] },
-  clear: () => { for (const k of Object.keys(store)) delete store[k] },
+  setItem: (k, v) => {
+    store[k] = String(v)
+  },
+  removeItem: (k) => {
+    delete store[k]
+  },
+  clear: () => {
+    for (const k of Object.keys(store)) delete store[k]
+  },
 }
 
 import { useGraphSettings } from '@/composables/useGraphSettings'
@@ -68,8 +74,12 @@ describe('pace "points earned" bar geometry', () => {
   function geometryFor(points, { start = '2025-01-01', end = '2025-01-31' } = {}) {
     const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date))
     return useChartGeometry({
-      width: 600, height: 400, padding: 40,
-      paceTop: 372, paceHeight: 70, pacePadY: 6,
+      width: 600,
+      height: 400,
+      padding: 40,
+      paceTop: 372,
+      paceHeight: 70,
+      pacePadY: 6,
       today: new Date('2025-01-15T00:00:00Z'),
       mode: 'world-tour',
       goalOptions: () => [],
@@ -83,7 +93,10 @@ describe('pace "points earned" bar geometry', () => {
   }
 
   it('emits one bar per earned point, uniform width, centered on the line points and zero baseline', () => {
-    const g = geometryFor([{ date: '2025-01-05', y: 100 }, { date: '2025-01-10', y: 120 }])
+    const g = geometryFor([
+      { date: '2025-01-05', y: 100 },
+      { date: '2025-01-10', y: 120 },
+    ])
     const bars = g.scaledPaceEarnedBars.value
     const line = g.scaledPaceEarned.value
     const zeroY = g.paceScaleY(0)
@@ -103,10 +116,8 @@ describe('pace "points earned" bar geometry', () => {
 
   it('scales bar width to the season length: longer season → narrower bars', () => {
     const pts = [{ date: '2025-01-05', y: 100 }]
-    const short = geometryFor(pts, { start: '2025-01-01', end: '2025-01-09' })
-      .scaledPaceEarnedBars.value[0].width
-    const long = geometryFor(pts, { start: '2025-01-01', end: '2025-04-30' })
-      .scaledPaceEarnedBars.value[0].width
+    const short = geometryFor(pts, { start: '2025-01-01', end: '2025-01-09' }).scaledPaceEarnedBars.value[0].width
+    const long = geometryFor(pts, { start: '2025-01-01', end: '2025-04-30' }).scaledPaceEarnedBars.value[0].width
 
     expect(long).toBeLessThan(short)
     expect(long).toBeGreaterThanOrEqual(2)
@@ -115,7 +126,10 @@ describe('pace "points earned" bar geometry', () => {
 
   it('grows a positive daily gain upward from the zero line', () => {
     // First in-season point is a +100 gain from the World Tour baseline of 0.
-    const g = geometryFor([{ date: '2025-01-05', y: 100 }, { date: '2025-01-10', y: 120 }])
+    const g = geometryFor([
+      { date: '2025-01-05', y: 100 },
+      { date: '2025-01-10', y: 120 },
+    ])
     const zeroY = g.paceScaleY(0)
     const firstBar = g.scaledPaceEarnedBars.value[0]
     expect(firstBar.y).toBeLessThan(zeroY) // top of the bar is above the zero line

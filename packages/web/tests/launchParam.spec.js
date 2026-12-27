@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { wantsTracker, withoutTrackParam, captureTrackerLaunch, trackerLaunchPending, clearTrackerLaunch } from '@/tracker/launchParam'
+import {
+  wantsTracker,
+  withoutTrackParam,
+  captureTrackerLaunch,
+  trackerLaunchPending,
+  clearTrackerLaunch,
+} from '@/tracker/launchParam'
 
 function fakeWindow(href) {
   const store = new Map()
@@ -12,7 +18,9 @@ function fakeWindow(href) {
     },
     history: {
       state: null,
-      replaceState: (_s, _t, url) => { win.location = new URL(url, win.location.origin) },
+      replaceState: (_s, _t, url) => {
+        win.location = new URL(url, win.location.origin)
+      },
     },
   }
   return win

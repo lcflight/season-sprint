@@ -90,7 +90,9 @@ describe('fans math', () => {
   })
 
   it('round-trips through the readout', () => {
-    for (const total of [0, 1999, 2000, 5999, 6000, 14726, 75053, 131999, 132000, 155999, 156000, 186450, 443999, 444000]) {
+    for (const total of [
+      0, 1999, 2000, 5999, 6000, 14726, 75053, 131999, 132000, 155999, 156000, 186450, 443999, 444000,
+    ]) {
       const { inRank, required, badge } = fansReadoutFromTotal(total)
       expect(fansTotalFromReadout(inRank, required, badge)).toBe(total)
     }

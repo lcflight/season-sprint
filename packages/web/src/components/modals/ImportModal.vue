@@ -5,19 +5,19 @@
         <h3>Import CSV</h3>
       </header>
       <section class="modal-body">
-        <p>Provide a CSV with columns: <strong>date,y</strong> (y = points). Supported date formats include YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional. Delimiters supported: comma, semicolon, colon, or tab.</p>
+        <p
+          >Provide a CSV with columns: <strong>date,y</strong> (y = points). Supported date formats include YYYY-MM-DD,
+          YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional. Delimiters supported:
+          comma, semicolon, colon, or tab.</p
+        >
         <p>Imported points are added to the ones you have. If a date is in both, the file's points are used.</p>
-        <pre class="example">date,y
+        <pre class="example">
+date,y
 2025-03-01,2
 2025-03-07,5.5
 2025-03-15,7
 </pre>
-        <div
-          class="dropzone"
-          @dragover.prevent
-          @dragenter.prevent
-          @drop.prevent="onDropCSV"
-        >
+        <div class="dropzone" @dragover.prevent @dragenter.prevent @drop.prevent="onDropCSV">
           <p>Drag and drop a CSV file here</p>
           <p>or</p>
           <input ref="fileInput" type="file" accept=".csv,text/csv" @change="onFilePick" />
@@ -30,7 +30,10 @@
           <input type="checkbox" :checked="simplifyImport" @change="onToggleSimplify" />
           Simplify consecutive duplicates
         </label>
-        <div class="import-hint">If enabled, consecutive rows with the same y value are collapsed into a single point (keeps the first, skips the rest).</div>
+        <div class="import-hint"
+          >If enabled, consecutive rows with the same y value are collapsed into a single point (keeps the first, skips
+          the rest).</div
+        >
         <p v-if="importError" class="error">{{ importError }}</p>
       </section>
       <footer class="modal-footer">
@@ -135,4 +138,3 @@ function readCSVFile(file) {
   margin: 4px 0 8px;
 }
 </style>
-

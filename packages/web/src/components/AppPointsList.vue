@@ -7,7 +7,14 @@
         <form v-if="editing === pt.date" class="ap-edit" @submit.prevent="save(pt)">
           <div class="ap-fields">
             <input v-model="editDate" type="date" required aria-label="Date" />
-            <input v-model.number="editY" type="number" step="any" inputmode="decimal" required aria-label="Season total" />
+            <input
+              v-model.number="editY"
+              type="number"
+              step="any"
+              inputmode="decimal"
+              required
+              aria-label="Season total"
+            />
           </div>
           <div class="ap-fields">
             <button type="submit" class="btn-primary" :disabled="!canSave">Save</button>
@@ -27,49 +34,53 @@
 <script setup>
 // The Log tab's record list: tap a row to edit or delete it. The browser layout
 // uses PointsModal; both emit the same events.
-import { computed, ref } from "vue";
-import { isValidDateStr } from "@/utils/date";
+import { computed, ref } from 'vue'
+import { isValidDateStr } from '@/utils/date'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   points: { type: Array, required: true },
   sortedPointsReverse: { type: Array, required: true },
   readOnly: { type: Boolean, default: false },
-});
+})
 // eslint-disable-next-line no-undef
-const emit = defineEmits(["save-edit", "remove-point"]);
+const emit = defineEmits(['save-edit', 'remove-point'])
 
-const editing = ref("");
-const editDate = ref("");
-const editY = ref(0);
+const editing = ref('')
+const editDate = ref('')
+const editY = ref(0)
 const canSave = computed(
-  () => isValidDateStr(editDate.value) && editY.value !== "" && Number.isFinite(Number(editY.value))
-);
+  () => isValidDateStr(editDate.value) && editY.value !== '' && Number.isFinite(Number(editY.value)),
+)
 
 // Dates are plain YYYY-MM-DD days, so format them in UTC to avoid shifting a day.
 const dayFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
-});
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 function label(date) {
-  const d = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? date : dayFormat.format(d);
+  const d = new Date(`${date}T00:00:00Z`)
+  return Number.isNaN(d.getTime()) ? date : dayFormat.format(d)
 }
 
-const indexOf = (pt) => props.points.findIndex((p) => p.date === pt.date && p.y === pt.y);
+const indexOf = (pt) => props.points.findIndex((p) => p.date === pt.date && p.y === pt.y)
 
 function open(pt) {
-  editing.value = pt.date;
-  editDate.value = pt.date;
-  editY.value = pt.y;
+  editing.value = pt.date
+  editDate.value = pt.date
+  editY.value = pt.y
 }
 function save(pt) {
-  if (!canSave.value) return;
-  emit("save-edit", { index: indexOf(pt), date: editDate.value, y: Number(editY.value) });
-  editing.value = "";
+  if (!canSave.value) return
+  emit('save-edit', { index: indexOf(pt), date: editDate.value, y: Number(editY.value) })
+  editing.value = ''
 }
 function remove(pt) {
-  emit("remove-point", indexOf(pt));
-  editing.value = "";
+  emit('remove-point', indexOf(pt))
+  editing.value = ''
 }
 </script>
 

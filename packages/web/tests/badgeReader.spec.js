@@ -6,11 +6,28 @@ import path from 'path'
 import { decodePng, sourceOf } from './helpers/png'
 import { buildTemplates, readFrame } from '@/tracker/screenReader'
 import {
-  badgeNumber, badgeLabel, parseBadgeLabel, badgeSimilarity, DESCRIPTOR_LEN, THUMB_W, THUMB_H,
+  badgeNumber,
+  badgeLabel,
+  parseBadgeLabel,
+  badgeSimilarity,
+  DESCRIPTOR_LEN,
+  THUMB_W,
+  THUMB_H,
 } from '@/tracker/badgeReader'
 import {
-  emptyMemory, loadMemory, learnKnown, identify, recordAnswer, resolveCapRead, resolvePostCapRead,
-  pendingConfirmations, CONFIRM_RUNS, bankFor, rankedTotalFromBadge, rankedLabel, resolveRankedRead,
+  emptyMemory,
+  loadMemory,
+  learnKnown,
+  identify,
+  recordAnswer,
+  resolveCapRead,
+  resolvePostCapRead,
+  pendingConfirmations,
+  CONFIRM_RUNS,
+  bankFor,
+  rankedTotalFromBadge,
+  rankedLabel,
+  resolveRankedRead,
 } from '@/tracker/badgeMemory'
 
 const TEMPLATES = path.resolve(__dirname, '../../tracker-templates')
@@ -21,13 +38,18 @@ let t
 const reads = {}
 beforeAll(() => {
   const files = {}
-  for (const f of fs.readdirSync(TEMPLATES)) if (f.endsWith('.pgm')) files[f] = new Uint8Array(fs.readFileSync(path.join(TEMPLATES, f)))
+  for (const f of fs.readdirSync(TEMPLATES))
+    if (f.endsWith('.pgm')) files[f] = new Uint8Array(fs.readFileSync(path.join(TEMPLATES, f)))
   t = buildTemplates(files)
   for (const name of ['wt_platinum4_6450', 'wt_platinum4_6450_1080']) {
-    reads[name] = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(FIXTURES, `${name}.png`)))), t, { chromaSafe: true })
+    reads[name] = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(FIXTURES, `${name}.png`)))), t, {
+      chromaSafe: true,
+    })
   }
   // Ranked Gold 2, "189 / 2,499", read without a saved score.
-  reads.ranked = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(TRACKER_FIXTURES, 'ranked_189.png')))), t, { chromaSafe: true })
+  reads.ranked = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(TRACKER_FIXTURES, 'ranked_189.png')))), t, {
+    chromaSafe: true,
+  })
 })
 
 describe('badge labels', () => {
@@ -80,7 +102,9 @@ describe('reading the badge from a real screen (Platinum 4, 6,450 / 24,000)', ()
   })
 
   it('describes the badge the same way at 1080p and 1440p', () => {
-    expect(badgeSimilarity(reads.wt_platinum4_6450.badge.desc, reads.wt_platinum4_6450_1080.badge.desc)).toBeGreaterThan(0.95)
+    expect(
+      badgeSimilarity(reads.wt_platinum4_6450.badge.desc, reads.wt_platinum4_6450_1080.badge.desc),
+    ).toBeGreaterThan(0.95)
   })
 })
 
@@ -102,7 +126,10 @@ describe('learning and naming badges', () => {
     expect(pendingConfirmations(mem, plat().desc)).toBe(1)
     expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run2')).toEqual({ event: 'confirmed', confirmations: 2 })
     expect(identify(mem, plat().desc).metal).toBe(null)
-    expect(recordAnswer(mem, plat().desc, 'Platinum 3', 'run3')).toEqual({ event: 'promoted', confirmations: CONFIRM_RUNS })
+    expect(recordAnswer(mem, plat().desc, 'Platinum 3', 'run3')).toEqual({
+      event: 'promoted',
+      confirmations: CONFIRM_RUNS,
+    })
     expect(mem.pending).toHaveLength(0)
     expect(mem.metals.Platinum.source).toBe('learned')
     // Now named without asking, with the tier from the digit.
@@ -147,7 +174,7 @@ describe('learning and naming badges', () => {
     expect(wrapped.total).toBe(null)
   })
 
-  it("asks instead of saving a total below the saved one", () => {
+  it('asks instead of saving a total below the saved one', () => {
     const answers = [{ desc: plat().desc, label: 'Platinum 4', inRank: 0 }]
     const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450, anchor: 200000, answers })
     expect(res.total).toBe(null)
@@ -157,7 +184,10 @@ describe('learning and naming badges', () => {
   it('survives a corrupt stored memory', () => {
     expect(loadMemory('{nope')).toEqual(emptyMemory())
     expect(loadMemory({ v: 1, metals: { Ruby: { desc: [] }, Gold: { desc: [1] } }, pending: [null] })).toEqual({
-      v: 1, metals: { Gold: { desc: [1] } }, pending: [], ranked: { metals: {}, pending: [] },
+      v: 1,
+      metals: { Gold: { desc: [1] } },
+      pending: [],
+      ranked: { metals: {}, pending: [] },
     })
   })
 })
@@ -215,7 +245,11 @@ describe('ranked badges (same learning, own templates)', () => {
     const bank = bankFor(mem, 'ranked')
     expect(resolveRankedRead({ bank, badge: gold(), value: 189 }).why).toMatch(/not learned/)
     for (const run of ['a', 'b', 'c']) recordAnswer(bank, gold().desc, 'Gold 2', run)
-    expect(resolveRankedRead({ bank, badge: gold(), value: 189 })).toMatchObject({ total: 25189, label: 'Gold 2', source: 'template' })
+    expect(resolveRankedRead({ bank, badge: gold(), value: 189 })).toMatchObject({
+      total: 25189,
+      label: 'Gold 2',
+      source: 'template',
+    })
   })
 
   it("asks again rather than reuse an answer when the tier can't be read", () => {

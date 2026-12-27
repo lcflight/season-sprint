@@ -1,11 +1,11 @@
 const RANK_COLORS = {
-  bronze:   { fill: 'rgba(205, 127, 50, 0.10)',  stroke: 'rgba(205, 127, 50, 0.30)' },
-  silver:   { fill: 'rgba(192, 192, 192, 0.10)', stroke: 'rgba(192, 192, 192, 0.30)' },
-  gold:     { fill: 'rgba(255, 215, 0, 0.10)',   stroke: 'rgba(255, 215, 0, 0.30)' },
+  bronze: { fill: 'rgba(205, 127, 50, 0.10)', stroke: 'rgba(205, 127, 50, 0.30)' },
+  silver: { fill: 'rgba(192, 192, 192, 0.10)', stroke: 'rgba(192, 192, 192, 0.30)' },
+  gold: { fill: 'rgba(255, 215, 0, 0.10)', stroke: 'rgba(255, 215, 0, 0.30)' },
   platinum: { fill: 'rgba(120, 200, 220, 0.10)', stroke: 'rgba(120, 200, 220, 0.30)' },
-  diamond:  { fill: 'rgba(185, 242, 255, 0.12)', stroke: 'rgba(185, 242, 255, 0.35)' },
-  emerald:  { fill: 'rgba(80, 200, 120, 0.10)',  stroke: 'rgba(80, 200, 120, 0.30)' },
-  ruby:     { fill: 'rgba(224, 17, 95, 0.10)',    stroke: 'rgba(224, 17, 95, 0.30)' },
+  diamond: { fill: 'rgba(185, 242, 255, 0.12)', stroke: 'rgba(185, 242, 255, 0.35)' },
+  emerald: { fill: 'rgba(80, 200, 120, 0.10)', stroke: 'rgba(80, 200, 120, 0.30)' },
+  ruby: { fill: 'rgba(224, 17, 95, 0.10)', stroke: 'rgba(224, 17, 95, 0.30)' },
 }
 
 const FALLBACK = { fill: 'rgba(255, 255, 255, 0.06)', stroke: 'rgba(255, 255, 255, 0.15)' }

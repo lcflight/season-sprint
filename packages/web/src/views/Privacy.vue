@@ -1,5 +1,5 @@
 <script>
-export default { name: "PrivacyView" };
+export default { name: 'PrivacyView' }
 </script>
 
 <template>
@@ -13,126 +13,100 @@ export default { name: "PrivacyView" };
 
     <section class="privacy-card">
       <p>
-        Season Sprint ("the app") is an independent, fan-made tracker for THE
-        FINALS season leaderboard progress. It is not affiliated with or
-        endorsed by Embark Studios. This page explains what data the app
-        collects and how it's used, on the website and in the retired Android
-        and iPhone apps.
+        Season Sprint ("the app") is an independent, fan-made tracker for THE FINALS season leaderboard progress. It is
+        not affiliated with or endorsed by Embark Studios. This page explains what data the app collects and how it's
+        used, on the website and in the retired Android and iPhone apps.
       </p>
 
       <h2 class="card-title">Information we collect</h2>
       <ul>
         <li>
-          <strong>Account information.</strong> When you sign in, our
-          authentication provider, Clerk, collects your email address to send
-          a one-time sign-in code and to maintain your session. We store your
-          email and, optionally, a display name against your account.
+          <strong>Account information.</strong> When you sign in, our authentication provider, Clerk, collects your
+          email address to send a one-time sign-in code and to maintain your session. We store your email and,
+          optionally, a display name against your account.
         </li>
         <li>
-          <strong>Season records you enter.</strong> The dates and point
-          totals you log to track your season progress, plus which mode
-          (World Tour / Ranked) they belong to.
+          <strong>Season records you enter.</strong> The dates and point totals you log to track your season progress,
+          plus which mode (World Tour / Ranked) they belong to.
         </li>
         <li>
-          <strong>API keys.</strong> If you generate an API key for
-          programmatic access, we store a hashed version of it — never the
-          key itself in plain text.
+          <strong>API keys.</strong> If you generate an API key for programmatic access, we store a hashed version of it
+          — never the key itself in plain text.
         </li>
       </ul>
       <p>
-        We do not use analytics, advertising, or crash-reporting SDKs of any
-        kind, and we do not collect device identifiers, location data, or
-        contacts.
+        We do not use analytics, advertising, or crash-reporting SDKs of any kind, and we do not collect device
+        identifiers, location data, or contacts.
       </p>
 
       <h2 id="screen-tracker" class="card-title">Screen tracker (web, optional)</h2>
       <p>
-        If you turn on the web app's screen tracker, your browser asks you to
-        share a screen. The app reads your score from that screen inside your
-        browser, on your own computer. The shared screen is never recorded,
-        stored, uploaded or sent to us or anyone else. Only the score it reads
-        is saved, as a season record, exactly as if you had entered it
-        yourself. Sharing stops when you press Stop, use your browser's "Stop
-        sharing" control, or close the tab.
+        If you turn on the web app's screen tracker, your browser asks you to share a screen. The app reads your score
+        from that screen inside your browser, on your own computer. The shared screen is never recorded, stored,
+        uploaded or sent to us or anyone else. Only the score it reads is saved, as a season record, exactly as if you
+        had entered it yourself. Sharing stops when you press Stop, use your browser's "Stop sharing" control, or close
+        the tab.
       </p>
       <p>
-        <strong>Badge pictures (off unless you turn them on).</strong> The
-        tracker card has an option to share badge pictures to help improve
-        badge reading. Only if you turn it on, the tracker sends us a small
-        picture of your World Tour or ranked badge (about 96×137 pixels, nothing else
-        from your screen), what the tracker read from it, the badge you picked
-        when it asked, your capture resolution and a random ID for that
-        tracking session. They're linked to your account, seen only by the
-        developer, and used only to measure and improve badge reading. Turn
-        the option off at any time, and use "Delete my shared pictures" in
-        the same card to delete everything you've shared. They're also
-        deleted with your account.
+        <strong>Badge pictures (off unless you turn them on).</strong> The tracker card has an option to share badge
+        pictures to help improve badge reading. Only if you turn it on, the tracker sends us a small picture of your
+        World Tour or ranked badge (about 96×137 pixels, nothing else from your screen), what the tracker read from it,
+        the badge you picked when it asked, your capture resolution and a random ID for that tracking session. They're
+        linked to your account, seen only by the developer, and used only to measure and improve badge reading. Turn the
+        option off at any time, and use "Delete my shared pictures" in the same card to delete everything you've shared.
+        They're also deleted with your account.
       </p>
 
       <h2 class="card-title">How your data is used</h2>
       <p>
-        Your email identifies your account and lets you sign back in. Your
-        season records are used solely to show you your own points graph and
-        pace projections — they're not shared with other users or used for
-        any purpose beyond displaying your own data back to you.
+        Your email identifies your account and lets you sign back in. Your season records are used solely to show you
+        your own points graph and pace projections — they're not shared with other users or used for any purpose beyond
+        displaying your own data back to you.
       </p>
 
       <h2 class="card-title">Where your data is stored</h2>
       <p>
-        The app runs on Cloudflare Workers, with account and season-record
-        data stored in a Cloudflare D1 database. Cloudflare, as our hosting
-        provider, retains standard infrastructure request logs (e.g. IP
-        address and timestamp of requests) independent of anything the app
-        itself stores. Live sync between your devices uses a WebSocket
-        connection that relays updates in real time and does not log message
-        contents.
+        The app runs on Cloudflare Workers, with account and season-record data stored in a Cloudflare D1 database.
+        Cloudflare, as our hosting provider, retains standard infrastructure request logs (e.g. IP address and timestamp
+        of requests) independent of anything the app itself stores. Live sync between your devices uses a WebSocket
+        connection that relays updates in real time and does not log message contents.
       </p>
 
       <h2 class="card-title">Third parties</h2>
       <p>
-        We use <strong>Clerk</strong> for authentication. Clerk processes
-        your email address on our behalf under its own privacy policy,
-        available at
-        <a href="https://clerk.com/privacy" target="_blank" rel="noopener noreferrer">clerk.com/privacy</a>.
-        We do not sell or share your data with any other third party.
+        We use <strong>Clerk</strong> for authentication. Clerk processes your email address on our behalf under its own
+        privacy policy, available at
+        <a href="https://clerk.com/privacy" target="_blank" rel="noopener noreferrer">clerk.com/privacy</a>. We do not
+        sell or share your data with any other third party.
       </p>
 
       <h2 id="data-deletion" class="card-title">Data deletion</h2>
       <p>
-        You can delete individual season records at any time from within
-        Season Sprint — open a record and choose delete.
+        You can delete individual season records at any time from within Season Sprint — open a record and choose
+        delete.
       </p>
-      <p>
-        To delete your Season Sprint account and all associated data
-        entirely:
-      </p>
+      <p> To delete your Season Sprint account and all associated data entirely: </p>
       <ol>
         <li>
           Sign in and submit the
           <router-link to="/delete-account">account deletion form</router-link>
-          — this confirms the request is really coming from you. Can't sign
-          in anymore? Email
+          — this confirms the request is really coming from you. Can't sign in anymore? Email
           <a href="mailto:larthur.creations@gmail.com">larthur.creations@gmail.com</a>
           directly and we'll verify it's your account first.
         </li>
         <li>
-          We'll confirm the request and permanently delete your account,
-          email, season records, and API keys within 30 days.
+          We'll confirm the request and permanently delete your account, email, season records, and API keys within 30
+          days.
         </li>
       </ol>
       <p>
-        Standard infrastructure request logs kept by our hosting provider,
-        Cloudflare (e.g. IP address and timestamp of requests — see "Where
-        your data is stored" above), are not covered by this process and age
-        out per Cloudflare's own retention policy, independent of your
-        account.
+        Standard infrastructure request logs kept by our hosting provider, Cloudflare (e.g. IP address and timestamp of
+        requests — see "Where your data is stored" above), are not covered by this process and age out per Cloudflare's
+        own retention policy, independent of your account.
       </p>
 
       <h2 class="card-title">Children's privacy</h2>
-      <p>
-        Season Sprint is not directed at children under 13, and we do not
-        knowingly collect data from them.
-      </p>
+      <p> Season Sprint is not directed at children under 13, and we do not knowingly collect data from them. </p>
 
       <h2 class="card-title">Contact</h2>
       <p>

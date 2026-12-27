@@ -24,12 +24,8 @@
             <td>{{ f.description }}</td>
             <td>
               <label class="switch">
-                <input
-                  type="checkbox"
-                  :checked="f.enabledGlobally"
-                  @change="toggleGlobal(f, $event.target.checked)"
-                />
-                <span>{{ f.enabledGlobally ? "On" : "Off" }}</span>
+                <input type="checkbox" :checked="f.enabledGlobally" @change="toggleGlobal(f, $event.target.checked)" />
+                <span>{{ f.enabledGlobally ? 'On' : 'Off' }}</span>
               </label>
             </td>
           </tr>
@@ -40,9 +36,7 @@
       <form class="create-flag" @submit.prevent="createFlag">
         <input v-model.trim="newKey" type="text" placeholder="flag key (e.g. ranked)" />
         <input v-model.trim="newDescription" type="text" placeholder="description" />
-        <button class="btn-primary" type="submit" :disabled="!newKey">
-          Create / update
-        </button>
+        <button class="btn-primary" type="submit" :disabled="!newKey"> Create / update </button>
       </form>
     </div>
 
@@ -60,7 +54,9 @@
           <label
             class="switch"
             :class="{ 'switch-locked': u.allowlisted }"
-            :title="u.allowlisted ? 'Admin via ADMIN_CLERK_USER_IDS allowlist — set in worker config, not editable here' : ''"
+            :title="
+              u.allowlisted ? 'Admin via ADMIN_CLERK_USER_IDS allowlist — set in worker config, not editable here' : ''
+            "
           >
             <input
               type="checkbox"
@@ -68,17 +64,14 @@
               :disabled="u.allowlisted"
               @change="setAdmin(u, $event.target.checked)"
             />
-            <span>Admin{{ u.allowlisted ? " (allowlist)" : "" }}</span>
+            <span>Admin{{ u.allowlisted ? ' (allowlist)' : '' }}</span>
           </label>
         </div>
         <div class="user-flags">
           <label v-for="f in flags" :key="f.key" class="user-flag">
             <span class="mono">{{ f.key }}</span>
-            <select
-              :value="overrideState(u, f.key)"
-              @change="changeOverride(u, f.key, $event.target.value)"
-            >
-              <option value="inherit">Inherit ({{ f.enabledGlobally ? "on" : "off" }})</option>
+            <select :value="overrideState(u, f.key)" @change="changeOverride(u, f.key, $event.target.value)">
+              <option value="inherit">Inherit ({{ f.enabledGlobally ? 'on' : 'off' }})</option>
               <option value="on">Force on</option>
               <option value="off">Force off</option>
             </select>
@@ -95,9 +88,7 @@
         <div class="deletion-head">
           <span class="user-email">{{ r.email }}</span>
           <span class="deletion-date">{{ new Date(r.createdAt).toLocaleDateString() }}</span>
-          <button class="btn-ghost" type="button" @click="dismissRequest(r)">
-            Mark handled
-          </button>
+          <button class="btn-ghost" type="button" @click="dismissRequest(r)"> Mark handled </button>
         </div>
         <p v-if="r.reason" class="deletion-reason">{{ r.reason }}</p>
       </div>
@@ -107,13 +98,13 @@
 </template>
 
 <script>
-export default { name: "AdminView" };
+export default { name: 'AdminView' }
 </script>
 
 <script setup>
-import { ref, onMounted, watch } from "vue";
-import { useRouter } from "vue-router";
-import { useFlags } from "@/composables/useFlags";
+import { ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useFlags } from '@/composables/useFlags'
 import {
   getAuthorizationHeader,
   adminListFlags,
@@ -125,131 +116,127 @@ import {
   adminSetUserAdmin,
   adminListDeletionRequests,
   adminDismissDeletionRequest,
-} from "@/services/api";
+} from '@/services/api'
 
-const flags = ref([]);
-const users = ref([]);
-const newKey = ref("");
-const newDescription = ref("");
-const searchEmail = ref("");
-const searched = ref(false);
-const error = ref("");
-const deletionRequests = ref([]);
+const flags = ref([])
+const users = ref([])
+const newKey = ref('')
+const newDescription = ref('')
+const searchEmail = ref('')
+const searched = ref(false)
+const error = ref('')
+const deletionRequests = ref([])
 
 // Defense-in-depth: the router guard already blocks non-admins, but if this
 // view is ever reached without admin rights, render nothing and bounce out.
 // (The server still enforces admin on every /admin endpoint regardless.)
-const router = useRouter();
-const { isAdmin, loaded } = useFlags();
+const router = useRouter()
+const { isAdmin, loaded } = useFlags()
 watch(
   [isAdmin, loaded],
   ([admin, isLoaded]) => {
-    if (isLoaded && !admin) router.replace("/world-tour");
+    if (isLoaded && !admin) router.replace('/world-tour')
   },
-  { immediate: true }
-);
+  { immediate: true },
+)
 
 async function auth() {
-  const header = await getAuthorizationHeader();
-  if (!header) throw new Error("Not authenticated");
-  return header;
+  const header = await getAuthorizationHeader()
+  if (!header) throw new Error('Not authenticated')
+  return header
 }
 
 async function run(fn) {
-  error.value = "";
+  error.value = ''
   try {
-    return await fn();
+    return await fn()
   } catch (e) {
-    error.value = e?.message || "Request failed";
-    return null;
+    error.value = e?.message || 'Request failed'
+    return null
   }
 }
 
 async function loadFlags() {
   await run(async () => {
-    flags.value = await adminListFlags(await auth());
-  });
+    flags.value = await adminListFlags(await auth())
+  })
 }
 
 async function createFlag() {
-  if (!newKey.value) return;
+  if (!newKey.value) return
   await run(async () => {
-    await adminCreateFlag(newKey.value, newDescription.value, await auth());
-    newKey.value = "";
-    newDescription.value = "";
-    await loadFlags();
-  });
+    await adminCreateFlag(newKey.value, newDescription.value, await auth())
+    newKey.value = ''
+    newDescription.value = ''
+    await loadFlags()
+  })
 }
 
 async function toggleGlobal(flag, enabled) {
   await run(async () => {
-    const updated = await adminToggleFlag(flag.key, enabled, await auth());
-    flag.enabledGlobally = updated.enabledGlobally;
-  });
+    const updated = await adminToggleFlag(flag.key, enabled, await auth())
+    flag.enabledGlobally = updated.enabledGlobally
+  })
 }
 
 async function searchUsers() {
   await run(async () => {
-    users.value = await adminSearchUsers(searchEmail.value, await auth());
-    searched.value = true;
-  });
+    users.value = await adminSearchUsers(searchEmail.value, await auth())
+    searched.value = true
+  })
 }
 
 function overrideState(user, flagKey) {
-  const o = (user.flagOverrides || []).find((x) => x.flagKey === flagKey);
-  if (!o) return "inherit";
-  return o.enabled ? "on" : "off";
+  const o = (user.flagOverrides || []).find((x) => x.flagKey === flagKey)
+  if (!o) return 'inherit'
+  return o.enabled ? 'on' : 'off'
 }
 
 async function changeOverride(user, flagKey, state) {
   await run(async () => {
-    const header = await auth();
-    if (state === "inherit") {
-      await adminClearUserOverride(user.id, flagKey, header);
-      user.flagOverrides = (user.flagOverrides || []).filter(
-        (x) => x.flagKey !== flagKey
-      );
+    const header = await auth()
+    if (state === 'inherit') {
+      await adminClearUserOverride(user.id, flagKey, header)
+      user.flagOverrides = (user.flagOverrides || []).filter((x) => x.flagKey !== flagKey)
     } else {
-      const enabled = state === "on";
-      await adminSetUserOverride(user.id, flagKey, enabled, header);
-      const existing = (user.flagOverrides || []).find(
-        (x) => x.flagKey === flagKey
-      );
-      if (existing) existing.enabled = enabled;
-      else (user.flagOverrides = user.flagOverrides || []).push({ flagKey, enabled });
+      const enabled = state === 'on'
+      await adminSetUserOverride(user.id, flagKey, enabled, header)
+      const existing = (user.flagOverrides || []).find((x) => x.flagKey === flagKey)
+      if (existing) existing.enabled = enabled
+      else (user.flagOverrides = user.flagOverrides || []).push({ flagKey, enabled })
     }
-  });
+  })
 }
 
 async function setAdmin(user, isAdmin) {
   // Allowlisted admins are fixed in worker config; the toggle is disabled in
   // the UI, but guard here too so it can never clear their admin status.
-  if (user.allowlisted) return;
+  if (user.allowlisted) return
   await run(async () => {
-    const updated = await adminSetUserAdmin(user.id, isAdmin, await auth());
-    user.isAdmin = updated.isAdmin;
-  });
+    const updated = await adminSetUserAdmin(user.id, isAdmin, await auth())
+    user.isAdmin = updated.isAdmin
+  })
 }
 
 async function loadDeletionRequests() {
   await run(async () => {
-    deletionRequests.value = await adminListDeletionRequests(await auth());
-  });
+    deletionRequests.value = await adminListDeletionRequests(await auth())
+  })
 }
 
 async function dismissRequest(request) {
   await run(async () => {
-    await adminDismissDeletionRequest(request.id, await auth());
-    deletionRequests.value = deletionRequests.value.filter((r) => r.id !== request.id);
-  });
+    await adminDismissDeletionRequest(request.id, await auth())
+    deletionRequests.value = deletionRequests.value.filter((r) => r.id !== request.id)
+  })
 }
 
 onMounted(() => {
   if (isAdmin.value) {
-    loadFlags();
-    loadDeletionRequests();
+    loadFlags()
+    loadDeletionRequests()
   }
-});
+})
 </script>
 
 <style scoped>

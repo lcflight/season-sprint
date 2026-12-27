@@ -27,8 +27,8 @@ export const FANS_BADGES = 24
 export const FANS_CAP = 24000
 export const FANS_CAP_BADGE = FANS_CAP / FANS_STEP - 1
 
-export const FANS_BADGE_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald'].flatMap(
-  (metal) => [4, 3, 2, 1].map((tier) => `${metal} ${tier}`)
+export const FANS_BADGE_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald'].flatMap((metal) =>
+  [4, 3, 2, 1].map((tier) => `${metal} ${tier}`),
 )
 
 /** "Gold 2" for badge n; "Unranked" for 0. */

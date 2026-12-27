@@ -1,17 +1,10 @@
 <template>
   <nav class="mode-switch" aria-label="Game mode">
     <router-link to="/world-tour" class="mode-seg">World Tour</router-link>
-    <router-link v-if="flags.ranked" to="/ranked" class="mode-seg"
-      >Ranked</router-link
-    >
+    <router-link v-if="flags.ranked" to="/ranked" class="mode-seg">Ranked</router-link>
     <!-- When the flag is off, Ranked is shown disabled rather than hidden, so
          players can see it's on the way. -->
-    <span
-      v-else
-      class="mode-seg is-disabled"
-      aria-disabled="true"
-      title="Ranked is coming soon"
-    >
+    <span v-else class="mode-seg is-disabled" aria-disabled="true" title="Ranked is coming soon">
       Ranked
       <span class="mode-soon">Soon</span>
     </span>
@@ -23,9 +16,9 @@
 // applies `router-link-active` to the matching segment, which we style as the
 // selected pill. The Ranked segment appears only when the `ranked` flag is on.
 // (Admin is reached from the user dropdown, not here.)
-import { useFlags } from "@/composables/useFlags";
+import { useFlags } from '@/composables/useFlags'
 
-const { flags } = useFlags();
+const { flags } = useFlags()
 </script>
 
 <style scoped>
@@ -95,7 +88,10 @@ const { flags } = useFlags();
 
 @media (prefers-reduced-motion: no-preference) {
   .mode-seg {
-    transition: color 120ms ease, background 120ms ease, box-shadow 120ms ease,
+    transition:
+      color 120ms ease,
+      background 120ms ease,
+      box-shadow 120ms ease,
       border-color 120ms ease;
   }
 }

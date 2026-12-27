@@ -11,7 +11,7 @@ export function calcXDomain(seasonStart, seasonEnd, today = new Date()) {
 
 export function calcYDomain(points, goalWinPoints) {
   // Lower bound fixed at 0, upper bound is the maximum across data points and goal
-  const ys = points.length ? points.map(p => p.y) : []
+  const ys = points.length ? points.map((p) => p.y) : []
   if (Number.isFinite(goalWinPoints)) ys.push(goalWinPoints)
   const max = ys.length ? Math.max(0, ...ys) : 1
   const min = 0
@@ -65,7 +65,14 @@ export function buildPathD(pointsScaled) {
 // Tour it is season start at 0 points; for ranked it is the placement point
 // (first recorded point) so the line measures gains *since placement* rather
 // than from 0. Defaults preserve the original season-start/zero behavior.
-export function buildAveragePacePath(pointsInSeason, seasonStartMs, seasonEndMs, scaleX, scaleY, baseline = { ms: seasonStartMs, y: 0 }) {
+export function buildAveragePacePath(
+  pointsInSeason,
+  seasonStartMs,
+  seasonEndMs,
+  scaleX,
+  scaleY,
+  baseline = { ms: seasonStartMs, y: 0 },
+) {
   if (!pointsInSeason.length) return ''
 
   const baseMs = baseline?.ms ?? seasonStartMs
@@ -85,7 +92,8 @@ export function buildAveragePacePath(pointsInSeason, seasonStartMs, seasonEndMs,
 
   // Through-origin least-squares regression: y = slope * x
   // Anchors the line at the baseline. slope = Σ(x·y) / Σ(x²)
-  let sumXX = 0, sumXY = 0
+  let sumXX = 0,
+    sumXY = 0
   for (const p of pts) {
     sumXX += p.x * p.x
     sumXY += p.x * p.y
@@ -107,7 +115,14 @@ export function buildAveragePacePath(pointsInSeason, seasonStartMs, seasonEndMs,
 
 // See buildAveragePacePath for `baseline`. The wedge is anchored at the same
 // point so its uncertainty band fans out from the baseline, not from 0.
-export function buildDeviationWedgePath(pointsInSeason, seasonStartMs, seasonEndMs, scaleX, scaleY, baseline = { ms: seasonStartMs, y: 0 }) {
+export function buildDeviationWedgePath(
+  pointsInSeason,
+  seasonStartMs,
+  seasonEndMs,
+  scaleX,
+  scaleY,
+  baseline = { ms: seasonStartMs, y: 0 },
+) {
   if (pointsInSeason.length < 2) return ''
 
   const baseMs = baseline?.ms ?? seasonStartMs
@@ -126,7 +141,8 @@ export function buildDeviationWedgePath(pointsInSeason, seasonStartMs, seasonEnd
   }
 
   // Through-origin regression: slope = Σ(x·y) / Σ(x²)
-  let sumXX = 0, sumXY = 0
+  let sumXX = 0,
+    sumXY = 0
   for (const p of pts) {
     sumXX += p.x * p.x
     sumXY += p.x * p.y
@@ -196,7 +212,7 @@ export function buildRequiredPaceData(sortedPoints, goalWinPoints, seasonEndMs) 
 // placement day shows 0 earned rather than the full placement total.
 export function buildPointsEarnedData(sortedPoints, baselineY = 0) {
   let prev = baselineY
-  return sortedPoints.map(p => {
+  return sortedPoints.map((p) => {
     const delta = p.y - prev
     prev = p.y
     return { date: p.date, y: delta }
@@ -249,4 +265,3 @@ export function buildXTicks(xDomain, width, padding, n = 4) {
   }
   return out
 }
-

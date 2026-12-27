@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { calcXDomain, calcYDomain, calcPaceYDomain, scaleXFactory, scaleYFactory, buildPathD, buildXTicks, buildAveragePacePath, buildDeviationWedgePath, buildPointsEarnedData, buildRequiredPaceData, requiredPerDayFromBaseline } from '@/utils/chart'
+import {
+  calcXDomain,
+  calcYDomain,
+  calcPaceYDomain,
+  scaleXFactory,
+  scaleYFactory,
+  buildPathD,
+  buildXTicks,
+  buildAveragePacePath,
+  buildDeviationWedgePath,
+  buildPointsEarnedData,
+  buildRequiredPaceData,
+  requiredPerDayFromBaseline,
+} from '@/utils/chart'
 import { dateToMs } from '@/utils/date'
 
 const width = 600
@@ -10,7 +23,7 @@ describe('chart utils', () => {
   it('calculates domains', () => {
     const today = '2025-01-01'
     const end = '2025-01-31'
-    const xDomain = calcXDomain(today, end, new Date(2025,0,1))
+    const xDomain = calcXDomain(today, end, new Date(2025, 0, 1))
     expect(xDomain[1] - xDomain[0]).toBeGreaterThan(0)
 
     const yDomain = calcYDomain([{ y: 1 }, { y: 5 }], 10)
@@ -18,7 +31,7 @@ describe('chart utils', () => {
   })
 
   it('scales points and builds path', () => {
-    const xDomain = calcXDomain('2025-01-01', '2025-01-03', new Date(2025,0,1))
+    const xDomain = calcXDomain('2025-01-01', '2025-01-03', new Date(2025, 0, 1))
     const yDomain = [0, 10]
     const sx = scaleXFactory(xDomain, width, padding)
     const sy = scaleYFactory(yDomain, height, padding)
@@ -32,7 +45,7 @@ describe('chart utils', () => {
   })
 
   it('builds ticks', () => {
-    const xDomain = calcXDomain('2025-01-01', '2025-01-05', new Date(2025,0,1))
+    const xDomain = calcXDomain('2025-01-01', '2025-01-05', new Date(2025, 0, 1))
     const ticks = buildXTicks(xDomain, width, padding, 4)
     expect(ticks.length).toBe(5)
   })
@@ -215,7 +228,7 @@ describe('buildDeviationWedgePath', () => {
     const x2 = scaleX(seasonEnd)
     const endMatches = result.match(new RegExp(`${x2.toFixed(0)}[\\d.]*,([\\d.]+)`, 'g')) ?? []
     expect(endMatches.length).toBeGreaterThanOrEqual(2)
-    const yVals = endMatches.map(m => parseFloat(m.split(',')[1]))
+    const yVals = endMatches.map((m) => parseFloat(m.split(',')[1]))
     expect(Math.abs(yVals[0] - yVals[1])).toBeGreaterThan(0)
   })
 
@@ -417,8 +430,8 @@ describe('buildRequiredPaceData', () => {
 
   it('required pace decreases as player catches up', () => {
     const points = [
-      { date: '2025-01-01', y: 10 },   // 100 days left, need 990 => 9.9/day
-      { date: '2025-01-11', y: 200 },  // 90 days left, need 800 => ~8.89/day
+      { date: '2025-01-01', y: 10 }, // 100 days left, need 990 => 9.9/day
+      { date: '2025-01-11', y: 200 }, // 90 days left, need 800 => ~8.89/day
     ]
     const result = buildRequiredPaceData(points, 1000, seasonEndMs)
     expect(result.length).toBe(2)
@@ -428,7 +441,7 @@ describe('buildRequiredPaceData', () => {
   it('excludes points at or past season end (daysRemaining <= 0)', () => {
     const points = [
       { date: '2025-01-01', y: 10 },
-      { date: '2025-04-11', y: 500 },  // exactly season end
+      { date: '2025-04-11', y: 500 }, // exactly season end
     ]
     const result = buildRequiredPaceData(points, 1000, seasonEndMs)
     expect(result.length).toBe(1)
@@ -442,4 +455,3 @@ describe('buildRequiredPaceData', () => {
     expect(result[0].y).toBeLessThan(0)
   })
 })
-

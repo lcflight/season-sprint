@@ -7,7 +7,11 @@ import { nextTick } from 'vue'
 const { account } = await vi.hoisted(async () => ({ account: (await import('./helpers/account')).createAccount() }))
 vi.mock('@/services/api', () => account.api)
 vi.mock('@/services/liveUpdates', () => ({ connectLiveUpdates: async () => ({ close() {} }) }))
-vi.mock('@clerk/vue', () => ({ useAuth: () => { throw new Error('no Clerk') } }))
+vi.mock('@clerk/vue', () => ({
+  useAuth: () => {
+    throw new Error('no Clerk')
+  },
+}))
 vi.mock('@/utils/season', () => ({ loadSeasonJson: vi.fn() }))
 import { loadSeasonJson } from '@/utils/season'
 import { setAppModeForTests } from '@/composables/useAppMode'
@@ -25,7 +29,13 @@ const SEASONS = [
 ]
 // Season 11 counted World Tour points; this season counts fans.
 const LAST_SEASON = { '2026-07-15': 150, '2026-08-20': 900, '2026-10-10': 1875 }
-const THIS_SEASON = { '2026-10-28': 14000, '2026-11-08': 42000, '2026-11-20': 69000, '2026-12-05': 98000, '2026-12-25': 119000 }
+const THIS_SEASON = {
+  '2026-10-28': 14000,
+  '2026-11-08': 42000,
+  '2026-11-20': 69000,
+  '2026-12-05': 98000,
+  '2026-12-25': 119000,
+}
 const SETTINGS = 'season-sprint:world-tour:v1'
 
 let store
@@ -34,7 +44,10 @@ let graph
 async function open(props = {}) {
   graph?.stop()
   graph = start(LineGraph, {
-    storageKey: 'world-tour', goalOptions: WT_RANKS, seasonGoalOptions: WT_RANKS_BY_SEASON, ...props,
+    storageKey: 'world-tour',
+    goalOptions: WT_RANKS,
+    seasonGoalOptions: WT_RANKS_BY_SEASON,
+    ...props,
   })
   await vi.waitFor(() => {
     if (!graph.vm.isLoaded || !graph.vm.goalSettled) throw new Error('still loading')
@@ -76,7 +89,10 @@ it('names the mode above the graph', async () => {
 })
 
 describe('goals', () => {
-  it.each([['a computer', false], ['a phone', true]])('aims at nothing until a goal is picked, on %s', async (_, phone) => {
+  it.each([
+    ['a computer', false],
+    ['a phone', true],
+  ])('aims at nothing until a goal is picked, on %s', async (_, phone) => {
     setAppModeForTests({ app: phone })
     const vm = await open()
     expect(goal(vm)).toBeUndefined()
@@ -255,7 +271,12 @@ describe('the drawing', () => {
   /** One element per line, without Vue's comments and style ids. */
   async function drawing() {
     const svg = (await graph.html()).match(/<svg[^>]*aria-label="Line chart".*?<\/svg>/s)[0]
-    return svg.replace(/<!--.*?-->/gs, '').replace(/ data-v-[0-9a-z-]+(="")?/g, '').replace(/></g, '>\n<') + '\n'
+    return (
+      svg
+        .replace(/<!--.*?-->/gs, '')
+        .replace(/ data-v-[0-9a-z-]+(="")?/g, '')
+        .replace(/></g, '>\n<') + '\n'
+    )
   }
 
   it('is unchanged', async () => {

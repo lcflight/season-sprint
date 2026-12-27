@@ -38,6 +38,7 @@ pnpm -F web exec vitest                               # rerun tests as you edit
 pnpm -F web exec vitest run tests/fans.spec.js        # one file
 pnpm -F web exec vitest run -t "part of a test name"
 pnpm -F web run lint                                  # also fixes; CI adds --no-fix
+pnpm -F web run format                                # tidy the code style; CI checks it
 pnpm -F web run build                                 # production build in dist/
 ```
 

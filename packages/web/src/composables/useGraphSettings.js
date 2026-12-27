@@ -36,9 +36,7 @@ export function useGraphSettings(storageKey) {
   const paceEarnedStyle = ref('bars')
 
   function buildKey() {
-    return storageKey
-      ? `season-sprint:${storageKey}:v1`
-      : `season-sprint:line-graph:v1`
+    return storageKey ? `season-sprint:${storageKey}:v1` : `season-sprint:line-graph:v1`
   }
 
   function saveSettings() {
@@ -65,37 +63,38 @@ export function useGraphSettings(storageKey) {
     if (!parsed || typeof parsed !== 'object') return
     if (typeof parsed.seasonStart === 'string' && isValidDateStr(parsed.seasonStart))
       seasonStart.value = parsed.seasonStart
-    if (typeof parsed.seasonEnd === 'string' && isValidDateStr(parsed.seasonEnd))
-      seasonEnd.value = parsed.seasonEnd
+    if (typeof parsed.seasonEnd === 'string' && isValidDateStr(parsed.seasonEnd)) seasonEnd.value = parsed.seasonEnd
     if (typeof parsed.goalWinPoints === 'number' && isFinite(parsed.goalWinPoints))
       goalWinPoints.value = parsed.goalWinPoints
     if (['fans', 'fans2', 'fans3', 'fans4'].includes(parsed.goalScale)) goalScale.value = parsed.goalScale
     if (typeof parsed.autoSetSeasonFromImport === 'boolean')
       autoSetSeasonFromImport.value = parsed.autoSetSeasonFromImport
-    if (typeof parsed.simplifyImport === 'boolean')
-      simplifyImport.value = parsed.simplifyImport
+    if (typeof parsed.simplifyImport === 'boolean') simplifyImport.value = parsed.simplifyImport
     if (typeof parsed.navSensitivity === 'number' && isFinite(parsed.navSensitivity))
       navSensitivity.value = parsed.navSensitivity
-    if (typeof parsed.enableNavigation === 'boolean')
-      enableNavigation.value = parsed.enableNavigation
-    if (typeof parsed.showRankOverlay === 'boolean')
-      showRankOverlay.value = parsed.showRankOverlay
-    if (typeof parsed.showAveragePace === 'boolean')
-      showAveragePace.value = parsed.showAveragePace
-    if (typeof parsed.showDeviationWedge === 'boolean')
-      showDeviationWedge.value = parsed.showDeviationWedge
-    if (typeof parsed.showPaceGraph === 'boolean')
-      showPaceGraph.value = parsed.showPaceGraph
+    if (typeof parsed.enableNavigation === 'boolean') enableNavigation.value = parsed.enableNavigation
+    if (typeof parsed.showRankOverlay === 'boolean') showRankOverlay.value = parsed.showRankOverlay
+    if (typeof parsed.showAveragePace === 'boolean') showAveragePace.value = parsed.showAveragePace
+    if (typeof parsed.showDeviationWedge === 'boolean') showDeviationWedge.value = parsed.showDeviationWedge
+    if (typeof parsed.showPaceGraph === 'boolean') showPaceGraph.value = parsed.showPaceGraph
     if (parsed.paceEarnedStyle === 'bars' || parsed.paceEarnedStyle === 'line')
       paceEarnedStyle.value = parsed.paceEarnedStyle
   }
 
   // Auto-persist on changes
+  watch([seasonStart, seasonEnd, goalWinPoints, goalScale, autoSetSeasonFromImport, simplifyImport], saveSettings)
   watch(
-    [seasonStart, seasonEnd, goalWinPoints, goalScale, autoSetSeasonFromImport, simplifyImport],
-    saveSettings
+    [
+      navSensitivity,
+      enableNavigation,
+      showRankOverlay,
+      showAveragePace,
+      showDeviationWedge,
+      showPaceGraph,
+      paceEarnedStyle,
+    ],
+    saveSettings,
   )
-  watch([navSensitivity, enableNavigation, showRankOverlay, showAveragePace, showDeviationWedge, showPaceGraph, paceEarnedStyle], saveSettings)
 
   return {
     seasonStart,

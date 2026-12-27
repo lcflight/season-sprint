@@ -98,9 +98,7 @@ export function useOnboarding() {
         if (isCurrent()) needed.value = false
         return
       }
-      const results = await Promise.all(
-        modes.map((mode) => getRecords(authHeader, mode))
-      )
+      const results = await Promise.all(modes.map((mode) => getRecords(authHeader, mode)))
       // A newer probe started while we were awaiting — its account's state is
       // the truth now, so drop this result instead of overwriting it.
       if (!isCurrent()) return

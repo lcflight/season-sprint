@@ -74,7 +74,10 @@ function boxDown(img, w, h) {
     for (let gx = 0; gx < w; gx++) {
       const x0 = Math.floor((gx * img.w) / w)
       const x1 = Math.max(x0 + 1, Math.floor(((gx + 1) * img.w) / w))
-      let r = 0, g = 0, b = 0, n = 0
+      let r = 0,
+        g = 0,
+        b = 0,
+        n = 0
       for (let y = y0; y < y1 && y < img.h; y++) {
         let i = (y * img.w + x0) * 4
         for (let x = x0; x < x1 && x < img.w; x++, i += 4) {

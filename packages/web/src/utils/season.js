@@ -3,12 +3,9 @@
 
 const isLocalDevHost =
   typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1')
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 
-const API_BASE =
-  process.env.VUE_APP_API_BASE_URL ||
-  (isLocalDevHost ? 'http://localhost:8787' : '')
+const API_BASE = process.env.VUE_APP_API_BASE_URL || (isLocalDevHost ? 'http://localhost:8787' : '')
 
 function withBase(path) {
   const base = (import.meta.env && import.meta.env.BASE_URL) || '/'

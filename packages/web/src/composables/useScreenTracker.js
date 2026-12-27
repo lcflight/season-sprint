@@ -14,7 +14,12 @@
 
 import { reactive, readonly } from 'vue'
 import {
-  getAuthorizationHeader, getRecords, upsertRecord, shareBadgeSample, countSharedBadgeSamples, deleteSharedBadgeSamples,
+  getAuthorizationHeader,
+  getRecords,
+  upsertRecord,
+  shareBadgeSample,
+  countSharedBadgeSamples,
+  deleteSharedBadgeSamples,
 } from '@/services/api'
 import { formatDate } from '@/utils/date'
 import { loadTemplateFiles } from '@/tracker/templateFiles'
@@ -24,8 +29,19 @@ import { createFormatCheck } from '@/tracker/formatCheck'
 import { FANS_CAP, FANS_CAP_BADGE, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
 import { METALS, badgeLabel, badgeNumber, badgeSimilarity, parseBadgeLabel } from '@/tracker/badgeReader'
 import {
-  loadMemory, learnKnown, identify, recordAnswer, resolveCapRead, resolvePostCapRead, pendingConfirmations,
-  PENDING_MATCH, bankFor, resolveRankedRead, rankedTotalFromBadge, rankedLabel, RANKED_METALS,
+  loadMemory,
+  learnKnown,
+  identify,
+  recordAnswer,
+  resolveCapRead,
+  resolvePostCapRead,
+  pendingConfirmations,
+  PENDING_MATCH,
+  bankFor,
+  resolveRankedRead,
+  rankedTotalFromBadge,
+  rankedLabel,
+  RANKED_METALS,
 } from '@/tracker/badgeMemory'
 import { loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
 
@@ -167,9 +183,11 @@ async function refreshRankedAnchor() {
     savedScores.ranked = latest
     if (first || latest !== state.rankedAnchor) {
       setRankedAnchor(latest)
-      log(latest === null
-        ? 'No ranked score saved this season yet'
-        : `Ranked reads placed from your saved ${latest.toLocaleString()} RS`)
+      log(
+        latest === null
+          ? 'No ranked score saved this season yet'
+          : `Ranked reads placed from your saved ${latest.toLocaleString()} RS`,
+      )
     }
   } catch (e) {
     log(`Couldn't fetch your saved ranked score: ${e?.message || e}`)
@@ -215,8 +233,12 @@ function onReading({ reading: r, ms, width, height, at }) {
   state.verdict = r.verdict
 
   // A ranked read that couldn't be placed: maybe the saved score changed.
-  if (r.mode === 'ranked' && r.total === null && r.value !== null &&
-      performance.now() - anchorFetchedAt > ANCHOR_REFRESH_MS) {
+  if (
+    r.mode === 'ranked' &&
+    r.total === null &&
+    r.value !== null &&
+    performance.now() - anchorFetchedAt > ANCHOR_REFRESH_MS
+  ) {
     refreshRankedAnchor()
   }
 
@@ -309,7 +331,13 @@ function worldTourBadge(r, width, height) {
   }
   if (!r.needsBadge) return
 
-  const res = resolveCapRead({ mem: memory, badge, value: r.value, anchor: state.worldTourAnchor, answers: answersFor('world-tour') })
+  const res = resolveCapRead({
+    mem: memory,
+    badge,
+    value: r.value,
+    anchor: state.worldTourAnchor,
+    answers: answersFor('world-tour'),
+  })
   if (res.total !== null) {
     r.total = res.total
     r.verdict = `${r.verdict}: ${res.label} (${res.source === 'template' ? 'recognised' : 'your answer'}) = ${res.total} fans this season`
@@ -406,7 +434,7 @@ export function answerBadgePrompt(label) {
   closePrompt()
   if (!parseBadgeLabel(label)) {
     skipped.push({ mode, desc })
-    log('Skipped naming the badge; it won\'t ask again this run')
+    log("Skipped naming the badge; it won't ask again this run")
     share('prompt', r, { match, width, height })
     return
   }
@@ -418,7 +446,8 @@ export function answerBadgePrompt(label) {
     const rs = rankedTotalFromBadge(r.value, metal, tier)
     share('prompt', r, { match, userLabel: label, decidedLabel: rs !== null ? label : null, learn, width, height })
     if (learn.event === 'promoted') log(`Learned ranked ${metal}: it'll be recognised from now on`)
-    else if (learn.event === 'conflict') log(`That answer disagrees with an earlier one, so ranked ${metal} starts learning again`)
+    else if (learn.event === 'conflict')
+      log(`That answer disagrees with an earlier one, so ranked ${metal} starts learning again`)
     if (rs === null) {
       log(`${label} isn't a ranked badge, so nothing was saved`)
       return
@@ -430,7 +459,8 @@ export function answerBadgePrompt(label) {
   const total = fansTotalFromReadout(r.value, FANS_CAP, badgeNumber(metal, tier))
   share('prompt', r, { match, userLabel: label, decidedLabel: total !== null ? label : null, learn, width, height })
   if (learn.event === 'promoted') log(`Learned ${metal}: it'll be recognised from now on`)
-  else if (learn.event === 'conflict') log(`That answer disagrees with an earlier one, so ${metal} starts learning again`)
+  else if (learn.event === 'conflict')
+    log(`That answer disagrees with an earlier one, so ${metal} starts learning again`)
   if (total === null) {
     log(`${label} doesn't need ${FANS_CAP.toLocaleString()} fans, so nothing was saved`)
     return
@@ -563,19 +593,23 @@ export async function start(options = {}) {
   state.formatWarnings = {}
   formatCheck = createFormatCheck()
   try {
-    stream = options.stream || await navigator.mediaDevices.getDisplayMedia({
-      // A low frame rate is plenty (reads run at most 5 times a second) and
-      // keeps the capture cheap.
-      video: { displaySurface: 'monitor', frameRate: { ideal: 10, max: 15 } },
-      audio: false,
-      selfBrowserSurface: 'exclude',
-      surfaceSwitching: 'exclude',
-      monitorTypeSurfaces: 'include',
-    })
+    stream =
+      options.stream ||
+      (await navigator.mediaDevices.getDisplayMedia({
+        // A low frame rate is plenty (reads run at most 5 times a second) and
+        // keeps the capture cheap.
+        video: { displaySurface: 'monitor', frameRate: { ideal: 10, max: 15 } },
+        audio: false,
+        selfBrowserSurface: 'exclude',
+        surfaceSwitching: 'exclude',
+        monitorTypeSurfaces: 'include',
+      }))
   } catch (e) {
     cleanup()
     state.status = 'idle'
-    log(e?.name === 'NotAllowedError' ? 'Screen sharing was cancelled' : `Couldn't share the screen: ${e?.message || e}`)
+    log(
+      e?.name === 'NotAllowedError' ? 'Screen sharing was cancelled' : `Couldn't share the screen: ${e?.message || e}`,
+    )
     return
   }
   const track = stream.getVideoTracks()[0]
@@ -608,8 +642,7 @@ export async function start(options = {}) {
     } else if (m.type === 'snapshot') {
       snapshotWaiter?.resolve(m.blob)
       snapshotWaiter = null
-    }
-    else if (m.type === 'error') log(`Read error: ${m.message}`)
+    } else if (m.type === 'error') log(`Read error: ${m.message}`)
     else if (m.type === 'ended') stop()
   }
 
@@ -639,7 +672,8 @@ export async function start(options = {}) {
   state.status = 'running'
   state.rankedAnchor = null
   state.worldTourAnchor = null
-  sessionId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
+  sessionId =
+    typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
   memory = loadMemory(readStorage(MEMORY_KEY))
   refreshRankedAnchor()
   savedTimer = setTimeout(() => (savedKnown = true), SAVED_WAIT_MS)
@@ -685,8 +719,18 @@ export function snapshot() {
 
 export function useScreenTracker() {
   return {
-    state: readonly(state), start, stop, isSupported, onPreview, requestPreview, snapshot,
-    answerBadgePrompt, setShareBadges, refreshSharedCount, deleteSharedBadges, forgetBadges,
+    state: readonly(state),
+    start,
+    stop,
+    isSupported,
+    onPreview,
+    requestPreview,
+    snapshot,
+    answerBadgePrompt,
+    setShareBadges,
+    refreshSharedCount,
+    deleteSharedBadges,
+    forgetBadges,
   }
 }
 

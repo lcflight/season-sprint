@@ -39,7 +39,19 @@ export function uiScale(screenW, screenH) {
 // Header template name -> server mode. null = recognised, nothing to record.
 export const HEADER_MODES = { world_tour: 'world-tour', ranked: 'ranked', placement: null }
 export const POST_HEADER_MODES = { world_tour: 'world-tour', ranked: 'ranked' }
-export const POST_GLYPHS = { 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', slash: '/' }
+export const POST_GLYPHS = {
+  0: '0',
+  1: '1',
+  2: '2',
+  3: '3',
+  4: '4',
+  5: '5',
+  6: '6',
+  7: '7',
+  8: '8',
+  9: '9',
+  slash: '/',
+}
 
 const GATE_MIN = 0.6
 const GATE_MIN_ACCENT = 0.5
@@ -88,8 +100,13 @@ export function rankedTotal(value, maxValue, tier, anchor) {
   if (maxValue !== RANKED_TIER - 1) {
     const shown = maxValue !== null ? `${value} / ${maxValue}` : `${value} (no max)`
     const end = maxValue + 1
-    if (maxValue === null || end % RANKED_TIER !== 0 || end > RANKED_TOP ||
-        value < end - RANKED_TIER || value > maxValue) {
+    if (
+      maxValue === null ||
+      end % RANKED_TIER !== 0 ||
+      end > RANKED_TOP ||
+      value < end - RANKED_TIER ||
+      value > maxValue
+    ) {
       return [null, `${shown} isn't a ranked tier`]
     }
     const shownTier = 4 - ((end / RANKED_TIER - 1) % 4)
@@ -101,9 +118,10 @@ export function rankedTotal(value, maxValue, tier, anchor) {
   if (anchor === null || anchor === undefined || anchor < 0) {
     return [null, 'no saved ranked score to place it from (enter it once in the app)']
   }
-  const [base, step, n, limit] = tier !== null
-    ? [(4 - tier) * RANKED_TIER + value, RANKED_LEAGUE, RANKED_LEAGUES, RANKED_MAX_STEP]
-    : [value, RANKED_TIER, 4 * RANKED_LEAGUES, RANKED_MAX_STEP_NO_TIER]
+  const [base, step, n, limit] =
+    tier !== null
+      ? [(4 - tier) * RANKED_TIER + value, RANKED_LEAGUE, RANKED_LEAGUES, RANKED_MAX_STEP]
+      : [value, RANKED_TIER, 4 * RANKED_LEAGUES, RANKED_MAX_STEP_NO_TIER]
   const k = Math.min(n - 1, Math.max(0, Math.floor((anchor - base + Math.floor(step / 2)) / step)))
   const total = base + k * step
   const off = Math.abs(total - anchor)
@@ -125,7 +143,8 @@ export function parsePgm(bytes) {
   let i = 0
   while (parts.length < 4) {
     while (isSpace(b[i])) i++
-    if (b[i] === 35) { // '#'
+    if (b[i] === 35) {
+      // '#'
       while (i < b.length && b[i] !== 10) i++
       continue
     }
@@ -222,7 +241,9 @@ function yellowMask(img) {
   const out = new Uint8Array(n)
   const d = img.data
   for (let i = 0; i < n; i++) {
-    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]
+    const r = d[i * 4],
+      g = d[i * 4 + 1],
+      b = d[i * 4 + 2]
     out[i] = r > 190 && g > 130 && b < 110 && r - b > 110 ? 1 : 0
   }
   return { w: img.w, h: img.h, data: out }
@@ -237,7 +258,9 @@ function cyanMask(img) {
   const out = new Uint8Array(n)
   const d = img.data
   for (let i = 0; i < n; i++) {
-    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]
+    const r = d[i * 4],
+      g = d[i * 4 + 1],
+      b = d[i * 4 + 2]
     out[i] = g > 200 && b > 220 && b - r > 30 && g - r > 20 ? 1 : 0
   }
   return { w: img.w, h: img.h, data: out }
@@ -267,7 +290,9 @@ function cyanInk(img) {
   const out = new Float32Array(n)
   const d = img.data
   for (let i = 0; i < n; i++) {
-    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]
+    const r = d[i * 4],
+      g = d[i * 4 + 1],
+      b = d[i * 4 + 2]
     out[i] = clip01((Math.min(g, b) - 150) / 70) * clip01((b - r - 10) / 35)
   }
   return { w: img.w, h: img.h, data: out }
@@ -518,7 +543,10 @@ function components(mask) {
     seen[i] = 1
     const stack = [i]
     const pts = []
-    let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -1,
+      y1 = -1
     while (stack.length) {
       const p = stack.pop()
       pts.push(p)
@@ -675,9 +703,7 @@ function groupingOk(text, digitComps, allComps) {
       return c.h < 0.6 * h && Math.abs(c.y1 - base) < 0.4 * h && lo <= cx && cx <= hi
     })
     .map((c) => (c.x0 + c.x1) / 2)
-  const right = commas
-    .map((cx) => digitComps.filter((d) => (d.x0 + d.x1) / 2 > cx).length)
-    .sort((a, b) => a - b)
+  const right = commas.map((cx) => digitComps.filter((d) => (d.x0 + d.x1) / 2 > cx).length).sort((a, b) => a - b)
   return right.every((v, i) => v === 3 * (i + 1)) && right.length === Math.floor((text.length - 1) / 3)
 }
 
@@ -765,8 +791,7 @@ function readBadgeTier(img, cx, cy, s, tiers) {
     bright[i] = lum[i] > TIER_LUMA_MIN ? 1 : 0
   }
   const comps = components({ w: zone.w, h: zone.h, data: bright }).filter(
-    (c) => 11 * s <= c.h && c.h <= 24 * s && c.w <= c.h &&
-      c.x0 > 0 && c.y0 > 0 && c.x1 < zone.w && c.y1 < zone.h
+    (c) => 11 * s <= c.h && c.h <= 24 * s && c.w <= c.h && c.x0 > 0 && c.y0 > 0 && c.x1 < zone.w && c.y1 < zone.h,
   )
   if (!comps.length) return [null, 0, 0]
   const lx = cx - x0
@@ -829,7 +854,13 @@ function readBadge(img, hx, hy, tw, s, tiers) {
   // doesn't, so one template covers every tier of a metal.
   const [px0, py0, px1, py1] = pictureRect(left, hy, s)
   const pic = crop(img, px0, py0, px1, py1)
-  return { tier, tierScore: tierScore !== null ? round3(tierScore) : null, nextTier, desc: badgeDescriptor(c), thumb: badgeThumb(pic) }
+  return {
+    tier,
+    tierScore: tierScore !== null ? round3(tierScore) : null,
+    nextTier,
+    desc: badgeDescriptor(c),
+    thumb: badgeThumb(pic),
+  }
 }
 
 export function gateZone(screenW, screenH) {
@@ -909,7 +940,9 @@ export function readFrame(source, t, opts = {}) {
 
   const best = bestHeader(wmask, t.headers, s, d, r.headerScores)
   if (best === null) {
-    const scores = Object.entries(r.headerScores).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')
+    const scores = Object.entries(r.headerScores)
+      .map(([k, v]) => `${k} ${v.toFixed(2)}`)
+      .join(', ')
     r.verdict = `on MODES, but no known score header (${scores})`
     return r
   }
@@ -930,7 +963,7 @@ export function readFrame(source, t, opts = {}) {
     Math.max(0, int(hx - 40 * s)),
     int(hy + th + 2 * s),
     Math.min(region.w, int(hx + tw + 40 * s)),
-    Math.min(region.h, int(hy + th + 42 * s))
+    Math.min(region.h, int(hy + th + 42 * s)),
   )
   // The value is drawn in the accent colour, the "/ max" after it in white.
   let accent = null
@@ -1024,7 +1057,7 @@ export function readPost(zone, t, s, rankedAnchor = null) {
     Math.max(0, int(hx - 60 * s)),
     int(hy + th + 2 * s),
     Math.min(zone.w, int(hx + tw + 60 * s)),
-    Math.min(zone.h, int(hy + th + 50 * s))
+    Math.min(zone.h, int(hy + th + 50 * s)),
   )
   const wall = components(whiteMask(row, POST_WHITE_MIN))
   const comps = wall.filter((c) => digitLike(c, s))

@@ -41,21 +41,14 @@ export function useRankInfo(currentPoints, thresholds) {
   const toNext = computed(() => {
     return rankInfo.value.nextTarget === null
       ? 0
-      : Math.max(
-          0,
-          Number(rankInfo.value.nextTarget) -
-            Math.floor(Number(currentPoints.value) || 0)
-        )
+      : Math.max(0, Number(rankInfo.value.nextTarget) - Math.floor(Number(currentPoints.value) || 0))
   })
 
   const progressPct = computed(() => {
     const floor = Number(rankInfo.value.currentFloor) || 0
     const ceil = rankInfo.value.nextTarget ?? floor
     const span = Math.max(1, Number(ceil) - floor)
-    const clamped = Math.min(
-      Number(ceil),
-      Math.max(floor, Number(currentPoints.value) || 0)
-    )
+    const clamped = Math.min(Number(ceil), Math.max(floor, Number(currentPoints.value) || 0))
     return ((clamped - floor) / span) * 100
   })
 

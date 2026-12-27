@@ -54,5 +54,3 @@ defineProps({
   readoutLabel: { type: String, default: '' },
 })
 </script>
-
-

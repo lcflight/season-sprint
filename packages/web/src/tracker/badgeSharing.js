@@ -44,8 +44,19 @@ const round = (v) => (v === null || v === undefined ? null : Math.round(v * 1000
  * Sample payload (without the image). kind: "known" | "auto" | "prompt".
  * match: identify() result; knownLabel: the badge the numbers gave (or null).
  */
-export function buildSample({ kind, reading, match, knownLabel = null, userLabel = null, decidedLabel = null,
-  learn = { event: 'none', confirmations: 0 }, width, height, sessionId, clientVersion = '' }) {
+export function buildSample({
+  kind,
+  reading,
+  match,
+  knownLabel = null,
+  userLabel = null,
+  decidedLabel = null,
+  learn = { event: 'none', confirmations: 0 },
+  width,
+  height,
+  sessionId,
+  clientVersion = '',
+}) {
   const b = reading.badge || {}
   return {
     consent: true,

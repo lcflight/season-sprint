@@ -47,7 +47,9 @@ function loadBank(b) {
   for (const [k, t] of Object.entries(b?.metals || {})) {
     if (METALS.includes(k) && Array.isArray(t?.desc)) metals[k] = t
   }
-  const pending = Array.isArray(b?.pending) ? b.pending.filter((p) => METALS.includes(p?.metal) && Array.isArray(p.desc)) : []
+  const pending = Array.isArray(b?.pending)
+    ? b.pending.filter((p) => METALS.includes(p?.metal) && Array.isArray(p.desc))
+    : []
   return { metals, pending }
 }
 
@@ -137,7 +139,13 @@ export function recordAnswer(mem, desc, label, sessionId, now = Date.now()) {
     mem.pending = mem.pending.filter((x) => x !== p)
     event = 'conflict'
   }
-  mem.pending.push({ id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, metal, desc: [...desc], sessions: [sessionId], createdAt: now })
+  mem.pending.push({
+    id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    metal,
+    desc: [...desc],
+    sessions: [sessionId],
+    createdAt: now,
+  })
   if (mem.pending.length > PENDING_MAX) mem.pending.shift()
   return { event: event || 'pending', confirmations: 1 }
 }
@@ -156,7 +164,9 @@ export function pendingConfirmations(mem, desc) {
  * reason to ask the user.
  */
 export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] }) {
-  const match = badge?.desc ? identify(mem, badge.desc) : { metal: null, score: 0, secondMetal: null, secondScore: 0, confident: false, source: 'none' }
+  const match = badge?.desc
+    ? identify(mem, badge.desc)
+    : { metal: null, score: 0, secondMetal: null, secondScore: 0, confident: false, source: 'none' }
   const fail = (why) => ({ total: null, label: null, source: null, match, why })
   if (!badge?.desc) return fail('no badge picture')
 
@@ -172,7 +182,8 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
   }
 
   if (match.confident) {
-    if (badge.tier === null || badge.tier === undefined) return fail(`looks ${match.metal}, but the tier number is unreadable`)
+    if (badge.tier === null || badge.tier === undefined)
+      return fail(`looks ${match.metal}, but the tier number is unreadable`)
     return place(match.metal, badge.tier, 'template')
   }
   // Answered earlier this run.
@@ -185,9 +196,11 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
     if (tier === null) return fail('tier number unreadable since your answer')
     return place(was.metal, tier, 'answer')
   }
-  return fail(match.metal
-    ? `not sure of the metal (${match.metal} ${match.score.toFixed(2)}${match.secondMetal ? `, ${match.secondMetal} ${match.secondScore.toFixed(2)}` : ''})`
-    : 'badge not learned yet')
+  return fail(
+    match.metal
+      ? `not sure of the metal (${match.metal} ${match.score.toFixed(2)}${match.secondMetal ? `, ${match.secondMetal} ${match.secondScore.toFixed(2)}` : ''})`
+      : 'badge not learned yet',
+  )
 }
 
 /**
@@ -200,7 +213,8 @@ export function resolvePostCapRead(value, anchor) {
   const a = fansReadoutFromTotal(anchor)
   let n
   if (a.badge >= FANS_CAP_BADGE) n = value >= a.inRank ? a.badge : a.badge + 1
-  else if (a.badge === FANS_CAP_BADGE - 1) n = FANS_CAP_BADGE // Gold 3 -> Gold 2
+  else if (a.badge === FANS_CAP_BADGE - 1)
+    n = FANS_CAP_BADGE // Gold 3 -> Gold 2
   else return { total: null, why: `saved total ${anchor.toLocaleString()} is below Gold 3` }
   const total = fansTotalFromReadout(value, FANS_CAP, n)
   if (total === null) return { total: null, why: 'past Emerald 1' }
@@ -238,7 +252,9 @@ export function rankedLabel(total) {
  * Same shape as resolveCapRead: { total, label, source, match, why }.
  */
 export function resolveRankedRead({ bank, badge, value, answers = [] }) {
-  const match = badge?.desc ? identify(bank, badge.desc) : { metal: null, score: 0, secondMetal: null, secondScore: 0, confident: false, source: 'none' }
+  const match = badge?.desc
+    ? identify(bank, badge.desc)
+    : { metal: null, score: 0, secondMetal: null, secondScore: 0, confident: false, source: 'none' }
   const fail = (why) => ({ total: null, label: null, source: null, match, why })
   if (!badge?.desc) return fail('no badge picture')
   const place = (metal, tier, source) => {
@@ -247,7 +263,8 @@ export function resolveRankedRead({ bank, badge, value, answers = [] }) {
     return { total, label: `${metal} ${tier}`, source, match, why: '' }
   }
   if (match.confident) {
-    if (badge.tier === null || badge.tier === undefined) return fail(`looks ${match.metal}, but the tier number is unreadable`)
+    if (badge.tier === null || badge.tier === undefined)
+      return fail(`looks ${match.metal}, but the tier number is unreadable`)
     return place(match.metal, badge.tier, 'template')
   }
   const a = nearest(answers, badge.desc)
@@ -257,7 +274,9 @@ export function resolveRankedRead({ bank, badge, value, answers = [] }) {
     if (badge.tier === null || badge.tier === undefined) return fail('tier number unreadable since your answer')
     return place(parseBadgeLabel(a.label).metal, badge.tier, 'answer')
   }
-  return fail(match.metal
-    ? `not sure of the league (${match.metal} ${match.score.toFixed(2)}${match.secondMetal ? `, ${match.secondMetal} ${match.secondScore.toFixed(2)}` : ''})`
-    : 'ranked badge not learned yet')
+  return fail(
+    match.metal
+      ? `not sure of the league (${match.metal} ${match.score.toFixed(2)}${match.secondMetal ? `, ${match.secondMetal} ${match.secondScore.toFixed(2)}` : ''})`
+      : 'ranked badge not learned yet',
+  )
 }

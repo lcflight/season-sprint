@@ -1,10 +1,10 @@
 <script setup>
-import { computed, onMounted } from "vue";
-import { useGraphSettings } from "@/composables/useGraphSettings";
-import { useAppMode } from "@/composables/useAppMode";
+import { computed, onMounted } from 'vue'
+import { useGraphSettings } from '@/composables/useGraphSettings'
+import { useAppMode } from '@/composables/useAppMode'
 
 // The app layout's graph leaves out the pace graph, so its switches go too.
-const { isApp } = useAppMode();
+const { isApp } = useAppMode()
 
 // One mode's graph display settings. Binds directly to the per-mode
 // useGraphSettings refs, which auto-persist to localStorage on change, so the
@@ -14,7 +14,7 @@ const props = defineProps({
   storageKey: { type: String, required: true },
   title: { type: String, required: true },
   hasGoalOptions: { type: Boolean, default: false },
-});
+})
 
 const {
   navSensitivity,
@@ -25,17 +25,17 @@ const {
   showPaceGraph,
   paceEarnedStyle,
   loadSettings,
-} = useGraphSettings(props.storageKey);
+} = useGraphSettings(props.storageKey)
 
 // Checkbox proxy over the 'bars' | 'line' style (checked = bars, the default).
 const earnedAsBars = computed({
-  get: () => paceEarnedStyle.value === "bars",
+  get: () => paceEarnedStyle.value === 'bars',
   set: (v) => {
-    paceEarnedStyle.value = v ? "bars" : "line";
+    paceEarnedStyle.value = v ? 'bars' : 'line'
   },
-});
+})
 
-onMounted(loadSettings);
+onMounted(loadSettings)
 </script>
 
 <template>
@@ -45,9 +45,7 @@ onMounted(loadSettings);
       <div class="setting-group">
         <div class="setting-info">
           <div class="setting-title">Graph navigation</div>
-          <div class="setting-desc">
-            Enable or disable drag-to-pan and pinch/wheel zoom on the chart.
-          </div>
+          <div class="setting-desc"> Enable or disable drag-to-pan and pinch/wheel zoom on the chart. </div>
         </div>
         <div class="setting-control">
           <label class="toggle-row">
@@ -61,21 +59,11 @@ onMounted(loadSettings);
         <div v-if="enableNavigation" class="setting-group setting-child">
           <div class="setting-info">
             <div class="setting-title">Navigation sensitivity</div>
-            <div class="setting-desc">
-              Controls how fast panning feels and how strong wheel zoom is.
-            </div>
+            <div class="setting-desc"> Controls how fast panning feels and how strong wheel zoom is. </div>
           </div>
           <div class="setting-control">
-            <input
-              type="range"
-              min="0.25"
-              max="3"
-              step="0.05"
-              v-model.number="navSensitivity"
-            />
-            <div class="setting-hint">
-              Current: {{ navSensitivity.toFixed(2) }}&times;
-            </div>
+            <input type="range" min="0.25" max="3" step="0.05" v-model.number="navSensitivity" />
+            <div class="setting-hint"> Current: {{ navSensitivity.toFixed(2) }}&times; </div>
           </div>
         </div>
       </Transition>
@@ -83,9 +71,7 @@ onMounted(loadSettings);
       <div v-if="hasGoalOptions" class="setting-group">
         <div class="setting-info">
           <div class="setting-title">Rank overlay</div>
-          <div class="setting-desc">
-            Show translucent rank threshold bands on the chart.
-          </div>
+          <div class="setting-desc"> Show translucent rank threshold bands on the chart. </div>
         </div>
         <div class="setting-control">
           <label class="toggle-row">
@@ -98,9 +84,7 @@ onMounted(loadSettings);
       <div class="setting-group">
         <div class="setting-info">
           <div class="setting-title">Average pace line</div>
-          <div class="setting-desc">
-            Show a projection line based on your average points per day this season.
-          </div>
+          <div class="setting-desc"> Show a projection line based on your average points per day this season. </div>
         </div>
         <div class="setting-control">
           <label class="toggle-row">
@@ -114,9 +98,7 @@ onMounted(loadSettings);
         <div v-if="showAveragePace" class="setting-group setting-child">
           <div class="setting-info">
             <div class="setting-title">Deviation wedge</div>
-            <div class="setting-desc">
-              Show a confidence band around the pace line based on data variance.
-            </div>
+            <div class="setting-desc"> Show a confidence band around the pace line based on data variance. </div>
           </div>
           <div class="setting-control">
             <label class="toggle-row">
@@ -147,8 +129,7 @@ onMounted(loadSettings);
           <div class="setting-info">
             <div class="setting-title">Points earned as bars</div>
             <div class="setting-desc">
-              Draw the points-earned-per-day series as bars (like the mobile
-              apps) instead of a line.
+              Draw the points-earned-per-day series as bars (like the mobile apps) instead of a line.
             </div>
           </div>
           <div class="setting-control">

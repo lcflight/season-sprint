@@ -1,8 +1,22 @@
 <template>
   <nav class="app-action-bar" aria-label="Main">
-    <button type="button" class="aab-side" :aria-label="onRecords ? 'Back to main screen' : 'Records and seasons'" @click="toggle">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
-        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button
+      type="button"
+      class="aab-side"
+      :aria-label="onRecords ? 'Back to main screen' : 'Records and seasons'"
+      @click="toggle"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="26"
+        height="26"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path v-if="onRecords" d="M15 5l-7 7 7 7" />
         <path v-else d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
       </svg>
@@ -12,19 +26,19 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import { useAppMode } from "@/composables/useAppMode";
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAppMode } from '@/composables/useAppMode'
 
-const route = useRoute();
-const router = useRouter();
-const { activeView, adding, addLabel } = useAppMode();
-const onRecords = computed(() => activeView.value === "records");
+const route = useRoute()
+const router = useRouter()
+const { activeView, adding, addLabel } = useAppMode()
+const onRecords = computed(() => activeView.value === 'records')
 
 function toggle() {
-  if (!onRecords.value) router.push({ path: route.path, query: { view: "records" } });
-  else if (window.history.state?.back) router.back();
-  else router.replace(route.path);
+  if (!onRecords.value) router.push({ path: route.path, query: { view: 'records' } })
+  else if (window.history.state?.back) router.back()
+  else router.replace(route.path)
 }
 </script>
 
@@ -35,8 +49,8 @@ function toggle() {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
   gap: 10px;
-  padding: 10px max(16px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 10px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   background: var(--bg);
 }
 .app-action-bar button {

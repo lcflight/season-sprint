@@ -9,197 +9,176 @@ import {
   CreateDeletionRequestInputSchema,
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
-} from "@season-sprint/shared";
+} from '@season-sprint/shared'
 
 const isLocalDevHost =
-  typeof window !== "undefined" &&
-  (window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1");
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 
-const BASE = process.env.VUE_APP_API_BASE_URL || (isLocalDevHost ? "http://localhost:8787" : "");
+const BASE = process.env.VUE_APP_API_BASE_URL || (isLocalDevHost ? 'http://localhost:8787' : '')
 
 function requireApiBaseUrl() {
   if (!BASE) {
-    throw new Error(
-      "Missing VUE_APP_API_BASE_URL for non-local environment. Configure your deployed worker URL."
-    );
+    throw new Error('Missing VUE_APP_API_BASE_URL for non-local environment. Configure your deployed worker URL.')
   }
-  return BASE;
+  return BASE
 }
 
 // Validates a request payload against the shared API contract before it's sent,
 // so a shape drift between web and server surfaces at the call site instead of
 // as an opaque 400 from the worker.
 function validateBody(schema, data) {
-  const result = schema.safeParse(data);
+  const result = schema.safeParse(data)
   if (!result.success) {
-    throw new Error(result.error.issues.map((issue) => issue.message).join(", "));
+    throw new Error(result.error.issues.map((issue) => issue.message).join(', '))
   }
-  return result.data;
+  return result.data
 }
 
-export async function getRecords(authorizationHeader, mode = "world-tour") {
+export async function getRecords(authorizationHeader, mode = 'world-tour') {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
-  const response = await fetch(
-    `${apiBase}/me/records?mode=${encodeURIComponent(mode)}`,
-    {
-      headers: { Authorization: authorizationHeader },
-    }
-  );
+  const apiBase = requireApiBaseUrl()
+  const response = await fetch(`${apiBase}/me/records?mode=${encodeURIComponent(mode)}`, {
+    headers: { Authorization: authorizationHeader },
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch records: ${response.status}`);
+    throw new Error(`Failed to fetch records: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
-export async function upsertRecord(
-  date,
-  winPoints,
-  authorizationHeader,
-  mode = "world-tour"
-) {
+export async function upsertRecord(date, winPoints, authorizationHeader, mode = 'world-tour') {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/records`, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
       Authorization: authorizationHeader,
     },
     body: JSON.stringify(validateBody(CreateRecordInputSchema, { date, winPoints, mode })),
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to upsert record: ${response.status}`);
+    throw new Error(`Failed to upsert record: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 export async function deleteRecord(id, authorizationHeader) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/records/${id}`, {
-    method: "DELETE",
+    method: 'DELETE',
     headers: { Authorization: authorizationHeader },
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to delete record: ${response.status}`);
+    throw new Error(`Failed to delete record: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
-export async function deleteAllRecords(
-  authorizationHeader,
-  mode = "world-tour"
-) {
+export async function deleteAllRecords(authorizationHeader, mode = 'world-tour') {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
-  const response = await fetch(
-    `${apiBase}/me/records?mode=${encodeURIComponent(mode)}`,
-    {
-      method: "DELETE",
-      headers: { Authorization: authorizationHeader },
-    }
-  );
+  const apiBase = requireApiBaseUrl()
+  const response = await fetch(`${apiBase}/me/records?mode=${encodeURIComponent(mode)}`, {
+    method: 'DELETE',
+    headers: { Authorization: authorizationHeader },
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to delete records: ${response.status}`);
+    throw new Error(`Failed to delete records: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
-export async function bulkUpsertRecords(
-  records,
-  authorizationHeader,
-  mode = "world-tour"
-) {
+export async function bulkUpsertRecords(records, authorizationHeader, mode = 'world-tour') {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/records/bulk`, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
       Authorization: authorizationHeader,
     },
     body: JSON.stringify(validateBody(BulkUpsertInputSchema, { records, mode })),
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to bulk upsert records: ${response.status}`);
+    throw new Error(`Failed to bulk upsert records: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 export async function getApiKeys(authorizationHeader) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/api-keys`, {
     headers: { Authorization: authorizationHeader },
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch API keys: ${response.status}`);
+    throw new Error(`Failed to fetch API keys: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 export async function createApiKey(name, authorizationHeader) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/api-keys`, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
       Authorization: authorizationHeader,
     },
     body: JSON.stringify(validateBody(CreateApiKeyInputSchema, { name })),
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to create API key: ${response.status}`);
+    throw new Error(`Failed to create API key: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 export async function revokeApiKey(keyId, authorizationHeader) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/api-keys/${keyId}`, {
-    method: "DELETE",
+    method: 'DELETE',
     headers: { Authorization: authorizationHeader },
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to revoke API key: ${response.status}`);
+    throw new Error(`Failed to revoke API key: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 // ── Deletion requests ────────────────────────────────────────────────────────
@@ -209,179 +188,174 @@ export async function revokeApiKey(keyId, authorizationHeader) {
 // request deletion of someone else's account just by typing their email.
 export async function requestAccountDeletion(reason, authorizationHeader) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/deletion-requests`, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
       Authorization: authorizationHeader,
     },
-    body: JSON.stringify(
-      validateBody(CreateDeletionRequestInputSchema, { reason: reason || undefined })
-    ),
-  });
+    body: JSON.stringify(validateBody(CreateDeletionRequestInputSchema, { reason: reason || undefined })),
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to submit deletion request: ${response.status}`);
+    throw new Error(`Failed to submit deletion request: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 export function adminListDeletionRequests(authorizationHeader) {
-  return adminFetch("/admin/deletion-requests", authorizationHeader);
+  return adminFetch('/admin/deletion-requests', authorizationHeader)
 }
 
 export function adminDismissDeletionRequest(id, authorizationHeader) {
   return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}`, authorizationHeader, {
-    method: "DELETE",
-  });
+    method: 'DELETE',
+  })
 }
 
 // ── Badge samples (opt-in, from the screen tracker) ────────────────────────
 
 async function meFetch(path, authorizationHeader, options = {}) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}${path}`, {
     ...options,
     headers: {
       Authorization: authorizationHeader,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     },
-  });
+  })
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`);
+    throw new Error(`Request failed: ${response.status}`)
   }
-  return response.json();
+  return response.json()
 }
 
 export function shareBadgeSample(sample, authorizationHeader) {
-  return meFetch("/me/badge-samples", authorizationHeader, {
-    method: "POST",
+  return meFetch('/me/badge-samples', authorizationHeader, {
+    method: 'POST',
     body: JSON.stringify(validateBody(CreateBadgeSampleInputSchema, sample)),
-  });
+  })
 }
 
 export function countSharedBadgeSamples(authorizationHeader) {
-  return meFetch("/me/badge-samples/count", authorizationHeader);
+  return meFetch('/me/badge-samples/count', authorizationHeader)
 }
 
 export function deleteSharedBadgeSamples(authorizationHeader) {
-  return meFetch("/me/badge-samples", authorizationHeader, { method: "DELETE" });
+  return meFetch('/me/badge-samples', authorizationHeader, { method: 'DELETE' })
 }
 
 // ── Goal ranks ─────────────────────────────────────────────────────────────
 
 /** The account's goal rank per mode, e.g. { "world-tour": "Gold 2" }. */
 export async function getGoals(authorizationHeader) {
-  return (await meFetch("/me/goals", authorizationHeader)).goals;
+  return (await meFetch('/me/goals', authorizationHeader)).goals
 }
 
 export function setGoal(mode, badge, authorizationHeader) {
   return meFetch(`/me/goals/${mode}`, authorizationHeader, {
-    method: "PUT",
+    method: 'PUT',
     body: JSON.stringify(validateBody(SetGoalInputSchema, { badge })),
-  });
+  })
 }
 
 // ── Feature flags ───────────────────────────────────────────────────────────
 
 export async function getFlags(authorizationHeader) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/flags`, {
     headers: { Authorization: authorizationHeader },
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch flags: ${response.status}`);
+    throw new Error(`Failed to fetch flags: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 async function adminFetch(path, authorizationHeader, options = {}) {
   if (!authorizationHeader) {
-    throw new Error("Missing authorization header");
+    throw new Error('Missing authorization header')
   }
-  const apiBase = requireApiBaseUrl();
+  const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}${path}`, {
     ...options,
     headers: {
       Authorization: authorizationHeader,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {}),
     },
-  });
+  })
 
   if (!response.ok) {
-    throw new Error(`Admin request failed: ${response.status}`);
+    throw new Error(`Admin request failed: ${response.status}`)
   }
 
-  return response.json();
+  return response.json()
 }
 
 export function adminListFlags(authorizationHeader) {
-  return adminFetch("/admin/flags", authorizationHeader);
+  return adminFetch('/admin/flags', authorizationHeader)
 }
 
 export function adminCreateFlag(key, description, authorizationHeader) {
-  return adminFetch("/admin/flags", authorizationHeader, {
-    method: "POST",
+  return adminFetch('/admin/flags', authorizationHeader, {
+    method: 'POST',
     body: JSON.stringify(validateBody(CreateFlagInputSchema, { key, description })),
-  });
+  })
 }
 
 export function adminToggleFlag(key, enabledGlobally, authorizationHeader) {
   return adminFetch(`/admin/flags/${encodeURIComponent(key)}`, authorizationHeader, {
-    method: "PATCH",
+    method: 'PATCH',
     body: JSON.stringify(validateBody(ToggleFlagInputSchema, { enabledGlobally })),
-  });
+  })
 }
 
 export function adminSearchUsers(email, authorizationHeader) {
-  return adminFetch(
-    `/admin/users?email=${encodeURIComponent(email)}`,
-    authorizationHeader
-  );
+  return adminFetch(`/admin/users?email=${encodeURIComponent(email)}`, authorizationHeader)
 }
 
 export function adminSetUserOverride(userId, flagKey, enabled, authorizationHeader) {
   return adminFetch(
     `/admin/users/${encodeURIComponent(userId)}/flags/${encodeURIComponent(flagKey)}`,
     authorizationHeader,
-    { method: "PUT", body: JSON.stringify(validateBody(SetUserOverrideInputSchema, { enabled })) }
-  );
+    { method: 'PUT', body: JSON.stringify(validateBody(SetUserOverrideInputSchema, { enabled })) },
+  )
 }
 
 export function adminClearUserOverride(userId, flagKey, authorizationHeader) {
   return adminFetch(
     `/admin/users/${encodeURIComponent(userId)}/flags/${encodeURIComponent(flagKey)}`,
     authorizationHeader,
-    { method: "DELETE" }
-  );
+    { method: 'DELETE' },
+  )
 }
 
 export function adminSetUserAdmin(userId, isAdmin, authorizationHeader) {
   return adminFetch(`/admin/users/${encodeURIComponent(userId)}`, authorizationHeader, {
-    method: "PATCH",
+    method: 'PATCH',
     body: JSON.stringify(validateBody(SetUserAdminInputSchema, { isAdmin })),
-  });
+  })
 }
 
 export async function getAuthorizationHeader() {
   try {
-    const { getAuthToken } = await import("./clerk.js");
-    const clerkToken = await getAuthToken();
+    const { getAuthToken } = await import('./clerk.js')
+    const clerkToken = await getAuthToken()
     if (clerkToken) {
-      return `Bearer ${clerkToken}`;
+      return `Bearer ${clerkToken}`
     }
   } catch {
     // Clerk not available
@@ -389,8 +363,8 @@ export async function getAuthorizationHeader() {
 
   // Fall back to dev token on localhost
   if (isLocalDevHost && process.env.VUE_APP_DEV_AUTH_TOKEN) {
-    return process.env.VUE_APP_DEV_AUTH_TOKEN;
+    return process.env.VUE_APP_DEV_AUTH_TOKEN
   }
 
-  return null;
+  return null
 }
