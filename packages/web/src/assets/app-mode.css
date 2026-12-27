@@ -111,7 +111,7 @@ html.app-mode .mode-layout[data-view='records'] .ml-main {
   flex-grow: 0;
 }
 
-/* The chart is drawn at the size of its frame (see LineGraph), so the frame
+/* The chart is drawn at the size of its frame (see useChartSize), so the frame
    sets the size and the svg never pushes back on it. */
 html.app-mode .chart-wrapper {
   flex: 1 0 220px;

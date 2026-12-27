@@ -195,229 +195,20 @@
           </svg>
         </div>
       </div>
-      <button
-        v-if="isOutOfDefault"
-        class="recenter-btn"
-        @click="resetView"
-        title="Recenter view"
-        aria-label="Recenter view"
-      >
-        Recenter
-      </button>
-      <svg
-        ref="svgRef"
-        :viewBox="`0 0 ${width} ${svgHeight}`"
-        :width="width"
-        :height="svgHeight"
-        role="img"
-        aria-label="Line chart"
-        :class="{ 'nav-disabled': !enableNavigation, 'chart-blurred': isLoading || loadError }"
-        @wheel="onWheel"
-        @pointerdown="onPointerDown"
-        @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
-        @pointerleave="onPointerUp"
-      >
-        <defs>
-          <clipPath id="plot-clip">
-            <rect :x="padding" :y="padding" :width="width - padding * 2" :height="height - padding * 2" />
-          </clipPath>
-        </defs>
-
-        <!-- Axes -->
-        <g v-if="!isApp" class="axes">
-          <!-- X axis -->
-          <line :x1="padding" :y1="height - padding" :x2="width - padding" :y2="height - padding" />
-          <!-- Y axis -->
-          <line :x1="padding" :y1="padding" :x2="padding" :y2="height - padding" />
-        </g>
-
-        <!-- Plot content (pan/zoom) -->
-        <g clip-path="url(#plot-clip)">
-          <g :transform="plotTransform">
-            <!-- Rank threshold overlay -->
-            <g v-if="showRankOverlay && rankBands.length" class="rank-overlay">
-              <rect
-                v-for="(band, i) in rankBands"
-                :key="'band-' + i"
-                :x="padding"
-                :width="width - padding * 2"
-                :y="scaleY(band.ceil)"
-                :height="Math.max(0, scaleY(band.floor) - scaleY(band.ceil))"
-                :fill="band.fill"
-              />
-              <line
-                v-for="(band, i) in rankBands"
-                :key="'thresh-' + i"
-                :x1="padding"
-                :x2="width - padding"
-                :y1="scaleY(band.ceil)"
-                :y2="scaleY(band.ceil)"
-                :stroke="band.stroke"
-                stroke-width="0.5"
-                stroke-dasharray="3 3"
-              />
-              <text
-                v-for="(band, i) in rankBands"
-                :key="'label-' + i"
-                :x="width - padding - 4"
-                :y="scaleY(band.ceil) + 12"
-                class="rank-label"
-                text-anchor="end"
-                :fill="isApp ? getRankSolidColor(band.tier) : band.stroke"
-              >
-                {{ band.tier }}
-              </text>
-            </g>
-
-            <!-- Grid lines -->
-            <g class="grid">
-              <template v-if="!showRankOverlay || !rankBands.length">
-                <line
-                  v-for="t in 4"
-                  :key="`h-${t}`"
-                  :x1="padding"
-                  :x2="width - padding"
-                  :y1="padding + t * (plotHeight / 5)"
-                  :y2="padding + t * (plotHeight / 5)"
-                />
-              </template>
-              <template v-for="(tick, i) in xTicks" :key="`v-${i}`">
-                <line :x1="tick.x" :x2="tick.x" :y1="padding" :y2="height - padding" />
-              </template>
-            </g>
-
-            <!-- App layout: name the goal on the graph -->
-            <g v-if="isApp && activeGoalOptions[selectedGoalIndex]" class="app-goal">
-              <line :x1="padding" :x2="width - padding" :y1="scaleY(goalWinPoints)" :y2="scaleY(goalWinPoints)" />
-              <!-- prettier-ignore -->
-              <text :x="padding" :y="scaleY(goalWinPoints) + 16">Goal: {{ activeGoalOptions[selectedGoalIndex].badge }}</text>
-            </g>
-
-            <!-- Projection Lines -->
-            <path v-if="showGoalLines && pathGoalFromZero" :d="pathGoalFromZero" class="proj proj-total" />
-            <path v-if="showGoalLines && pathGoalFromLast" :d="pathGoalFromLast" class="proj proj-from-last" />
-            <path
-              v-if="showAveragePace && showDeviationWedge && pathDeviationWedge"
-              :d="pathDeviationWedge"
-              class="deviation-wedge"
-            />
-            <path v-if="showAveragePace && pathAveragePace" :d="pathAveragePace" class="proj proj-average-pace" />
-
-            <!-- Ranked: flat baseline from season start to the placement point -->
-            <path v-if="placementBaselinePath" :d="placementBaselinePath" class="placement-baseline" />
-
-            <!-- Previous-season overlay (aligned by day-of-season) -->
-            <path v-if="overlayPathD" :d="overlayPathD" class="overlay-line" />
-            <g v-for="(p, idx) in overlayScaledPoints" :key="'ov-' + idx" class="overlay-point">
-              <circle :cx="p.x" :cy="p.y" r="2.5" />
-            </g>
-
-            <!-- Path -->
-            <path v-if="pathD" :d="pathD" class="line" />
-
-            <!-- Points -->
-            <g v-for="(p, idx) in scaledPoints" :key="idx" class="point">
-              <circle :cx="p.x" :cy="p.y" r="3" />
-            </g>
-          </g>
-        </g>
-
-        <!-- Pace graph area -->
-        <g v-if="showPaceGraph && !isApp" class="pace-area">
-          <!-- Pace axes -->
-          <line class="pace-axis" :x1="padding" :y1="paceBottom" :x2="width - padding" :y2="paceBottom" />
-          <line class="pace-axis" :x1="padding" :y1="paceTop" :x2="padding" :y2="paceBottom" />
-          <!-- Pace grid (vertical ticks) -->
-          <g class="grid">
-            <template v-for="(tick, i) in xTicks" :key="`pv-${i}`">
-              <line :x1="tick.x" :x2="tick.x" :y1="paceTop" :y2="paceBottom" />
-            </template>
-          </g>
-          <!-- Zero reference line: above = net gain, below = net loss -->
-          <line class="pace-zero-line" :x1="padding" :x2="width - padding" :y1="paceScaleY(0)" :y2="paceScaleY(0)" />
-          <text class="pace-zero-label" :x="padding + 2" :y="paceScaleY(0) - 3">0</text>
-          <!-- Required pace line -->
-          <path v-if="paceRequiredPath" :d="paceRequiredPath" class="pace-line pace-line-required" />
-          <line
-            v-if="scaledPaceRequired.length"
-            class="pace-line pace-line-required"
-            :x1="scaledPaceRequired[scaledPaceRequired.length - 1].x"
-            :y1="scaledPaceRequired[scaledPaceRequired.length - 1].y"
-            :x2="width - padding"
-            :y2="scaledPaceRequired[scaledPaceRequired.length - 1].y"
-          />
-          <!-- Points earned per day: bars (default) or line -->
-          <template v-if="paceEarnedStyle === 'bars'">
-            <rect
-              v-for="(b, i) in scaledPaceEarnedBars"
-              :key="'peb-' + i"
-              class="pace-bar-earned"
-              :x="b.x"
-              :y="b.y"
-              :width="b.width"
-              :height="b.height"
-            />
-          </template>
-          <template v-else>
-            <path v-if="paceEarnedPath" :d="paceEarnedPath" class="pace-line pace-line-earned" />
-            <g v-for="(p, i) in scaledPaceEarned" :key="'ppe-' + i" class="pace-point pace-point-earned">
-              <circle :cx="p.x" :cy="p.y" r="2.5" />
-            </g>
-          </template>
-          <!-- Pace Y axis label -->
-          <!-- prettier-ignore -->
-          <text
-            class="axis-label"
-            :x="axisLabelX"
-            :y="paceTop + paceHeight / 2"
-            text-anchor="middle"
-            :transform="`rotate(-90 ${axisLabelX} ${paceTop + paceHeight / 2})`"
-          >{{ seasonGoals.fans ? "Fans" : "Pts" }} / Day</text>
-          <!-- Pace legend -->
-          <text
-            v-if="chartGoal !== null"
-            class="pace-legend"
-            :x="width - padding - 4"
-            :y="paceTop + 10"
-            text-anchor="end"
-          >
-            <tspan class="pace-legend-required">-- required</tspan>
-          </text>
-          <text class="pace-legend" :x="width - padding - 4" :y="paceTop + 22" text-anchor="end">
-            <tspan class="pace-legend-earned">{{ paceEarnedStyle === 'bars' ? '▮ earned' : '-- earned' }}</tspan>
-          </text>
-        </g>
-
-        <!-- Axis labels -->
-        <template v-if="!isApp">
-          <text
-            class="axis-label"
-            :x="axisLabelX"
-            :y="height / 2"
-            text-anchor="middle"
-            :transform="`rotate(-90 ${axisLabelX} ${height / 2})`"
-          >
-            {{ activeYAxisLabel }}
-          </text>
-          <text class="axis-label" :x="width / 2" :y="svgHeight - 4" text-anchor="middle">Season Timeline</text>
-        </template>
-        <template v-else>
-          <text v-for="t in appDates" :key="t.key" class="app-date" :x="t.x" :y="svgHeight - 6" :text-anchor="t.anchor">
-            {{ t.label }}
-          </text>
-        </template>
-
-        <!-- Transparent overlay for better hit area -->
-        <rect
-          class="interaction-overlay"
-          :x="padding"
-          :y="padding"
-          :width="width - padding * 2"
-          :height="height - padding * 2"
-        />
-      </svg>
+      <GraphDrawing
+        :size="size"
+        :geometry="geometry"
+        :settings="settings"
+        :start="viewedStart"
+        :end="viewedEnd"
+        :today="todayKey"
+        :goal-badge="selectedGoal ? selectedGoal.badge : ''"
+        :has-goal="chartGoal !== null"
+        :show-goal-lines="showGoalLines"
+        :y-axis-label="activeYAxisLabel"
+        :fans="seasonGoals.fans"
+        :blurred="!!(isLoading || loadError)"
+      />
       <div v-if="isLoading || loadError" class="chart-overlay">
         <span v-if="isLoading" class="chart-overlay-text">Loading data...</span>
         <span v-if="loadError" class="chart-overlay-text chart-overlay-error">{{ loadError }}</span>
@@ -466,23 +257,22 @@
 <script setup>
 import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
 import { useAuth } from '@clerk/vue'
-import { dateToMs, formatDate } from '@/utils/date'
+import { formatDate } from '@/utils/date'
 import { seasonOrdinal } from '@/utils/seasonGoals'
 import { useRankInfo } from '@/composables/useRankInfo'
-import { usePanZoom } from '@/composables/usePanZoom'
 import { useGraphSettings } from '@/composables/useGraphSettings'
 import { useViewedSeason } from '@/composables/useViewedSeason'
 import { useSeasonPicker } from '@/composables/useSeasonPicker'
 import { useFlags } from '@/composables/useFlags'
 import { dailyPlan } from '@/utils/dailyPlan'
-import { getRankSolidColor } from '@/utils/rankColors'
 import { useAppMode } from '@/composables/useAppMode'
 import { useGoalCelebration } from '@/composables/useGoalCelebration'
 import { useGraphGoal } from '@/composables/useGraphGoal'
-import { useElementSize } from '@/composables/useElementSize'
+import { useChartSize } from '@/composables/useChartSize'
 import { usePointsData } from '@/composables/usePointsData'
 import { useRecordActions } from '@/composables/useRecordActions'
 import { useChartGeometry } from '@/composables/useChartGeometry'
+import GraphDrawing from '@/components/GraphDrawing.vue'
 import GoalControls from '@/components/GoalControls.vue'
 import GoalSlam from '@/components/GoalSlam.vue'
 import AppHome from '@/components/AppHome.vue'
@@ -524,30 +314,11 @@ const props = defineProps({
 
 // Config
 const { isApp, inView, adding, addLabel } = useAppMode()
-const paceGap = 12
-const paceHeight = 70
-const pacePadY = 6
-
-// Browser layout: a fixed 600×400 drawing that the svg scales to fit. App
-// layout: drawn at the frame's real pixel size, so it fills the tab and text
-// and strokes keep their size on a phone.
-const chartFrame = ref(null)
-const frame = useElementSize(chartFrame)
-const isFitted = computed(() => isApp.value && frame.width > 0)
-const padding = computed(() => (isApp.value ? 24 : 40))
-const width = computed(() => (isFitted.value ? frame.width : 600))
-// How much the pace graph (below the main plot) adds to the svg's height; the
-// 22 leaves room for the "Season Timeline" label.
-const paceExtra = computed(() => paceGap + paceHeight + 22 - padding.value)
-const height = computed(() => (isFitted.value ? Math.max(180, frame.height) : 400))
-const plotHeight = computed(() => height.value - padding.value * 2)
-const axisLabelX = computed(() => padding.value - 18)
-const paceTop = computed(() => height.value - padding.value + paceGap)
-const paceBottom = computed(() => paceTop.value + paceHeight)
 
 const today = new Date()
 
 // Settings (persisted to localStorage)
+const settings = useGraphSettings(props.storageKey)
 const {
   seasonStart,
   seasonEnd,
@@ -557,17 +328,11 @@ const {
   selectedGoalIndex,
   autoSetSeasonFromImport,
   simplifyImport,
-  navSensitivity,
-  enableNavigation,
-  showRankOverlay,
-  showAveragePace,
-  showDeviationWedge,
-  showPaceGraph,
-  paceEarnedStyle,
   loadSettings,
-} = useGraphSettings(props.storageKey)
+} = settings
 
-const svgHeight = computed(() => height.value + (showPaceGraph.value && !isApp.value ? paceExtra.value : 0))
+const size = useChartSize(settings)
+const { chartFrame, width, height, padding } = size
 
 // The season on screen and the one it's compared with (see useViewedSeason).
 const {
@@ -684,35 +449,8 @@ const { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabe
 
 // Chart geometry (domains, scales, line/projection paths, pace sub-graph data).
 // Pure reactive derivations — see useChartGeometry.
-const {
-  scaleY,
-  rankBands,
-  scaledPoints,
-  pathD,
-  overlayScaledPoints,
-  overlayPathD,
-  placementBaselinePath,
-  pathGoalFromZero,
-  pathGoalFromLast,
-  pathAveragePace,
-  pathDeviationWedge,
-  xTicks,
-  paceScaleY,
-  scaledPaceRequired,
-  scaledPaceEarned,
-  scaledPaceEarnedBars,
-  paceRequiredPath,
-  paceEarnedPath,
-  requiredPerDayZero,
-  isFromLastDefined,
-  requiredPerDayFromLast,
-} = useChartGeometry({
-  width,
-  height,
-  padding,
-  paceTop,
-  paceHeight,
-  pacePadY,
+const geometry = useChartGeometry({
+  ...size,
   today,
   mode: props.mode,
   goalOptions: () => activeGoalOptions.value,
@@ -725,6 +463,7 @@ const {
   overlayStart,
   overlayEnd,
 })
+const { scaledPoints, requiredPerDayZero, isFromLastDefined, requiredPerDayFromLast } = geometry
 
 // ── App layout: main screen ──
 // An installed app can stay open for days, so re-read the date when it returns
@@ -789,22 +528,6 @@ const viewedRank = useRankInfo(
   activeGoalOptions,
 )
 
-const shortDate = (dateStr) =>
-  new Date(dateToMs(dateStr)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-const appDates = computed(() => {
-  const left = padding.value
-  const right = width.value - padding.value
-  const span = dateToMs(viewedEnd.value) - dateToMs(viewedStart.value)
-  const x = left + ((dateToMs(todayKey.value) - dateToMs(viewedStart.value)) / span) * (right - left)
-  const out = [
-    { key: 'start', x: left, anchor: 'start', label: shortDate(viewedStart.value) },
-    { key: 'end', x: right, anchor: 'end', label: shortDate(viewedEnd.value) },
-  ]
-  // Leave "Today" out where it would run into either end.
-  if (x > left + 64 && x < right - 64) out.push({ key: 'today', x, anchor: 'middle', label: 'Today' })
-  return out
-})
-
 watch(
   () =>
     isAuthenticated.value && !isViewingPastSeason.value
@@ -821,10 +544,6 @@ function onAddFromSheet({ date, y }) {
   adding.value = false
   addPointAtDate(date, y)
 }
-
-// Pan/Zoom
-const { svgRef, plotTransform, isOutOfDefault, resetView, onWheel, onPointerDown, onPointerMove, onPointerUp } =
-  usePanZoom({ width, height, padding }, enableNavigation, navSensitivity)
 
 function openPointsModal() {
   showPointsModal.value = true

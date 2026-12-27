@@ -17,6 +17,7 @@ import { loadSeasonJson } from '@/utils/season'
 import { setAppModeForTests } from '@/composables/useAppMode'
 import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
 import LineGraph from '@/components/LineGraph.vue'
+import GraphDrawing from '@/components/GraphDrawing.vue'
 import WT_RANKS from '@/data/worldTourRanks.json'
 import WT_RANKS_BY_SEASON from '@/data/worldTourRanksBySeason.json'
 import { start } from './helpers/component'
@@ -660,7 +661,7 @@ describe('the drawing', () => {
       chart.vm.svgRef = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }) }
       return chart
     }
-    const drawn = () => graph
+    const drawn = ({ size, geometry, settings }) => start(GraphDrawing, { size, geometry, settings })
     const at = (clientX, clientY, more) => ({ clientX, clientY, preventDefault() {}, currentTarget: {}, ...more })
 
     it('zooms to the pointer, drags, and recenters', async () => {
