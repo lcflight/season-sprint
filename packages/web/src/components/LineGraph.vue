@@ -321,6 +321,7 @@
           <!-- App layout: name the goal on the graph -->
           <g v-if="isApp && activeGoalOptions[selectedGoalIndex]" class="app-goal">
             <line :x1="padding" :x2="width - padding" :y1="scaleY(goalWinPoints)" :y2="scaleY(goalWinPoints)" />
+            <!-- prettier-ignore -->
             <text :x="padding" :y="scaleY(goalWinPoints) + 16">Goal: {{ activeGoalOptions[selectedGoalIndex].badge }}</text>
           </g>
 
@@ -429,6 +430,7 @@
             </g>
           </template>
           <!-- Pace Y axis label -->
+          <!-- prettier-ignore -->
           <text
             class="axis-label"
             :x="axisLabelX"
