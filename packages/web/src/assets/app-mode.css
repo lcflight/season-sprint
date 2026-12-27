@@ -148,7 +148,6 @@ html.app-mode .chart-wrapper > svg {
   height: 100%;
 }
 html.app-mode .recenter-btn {
-  width: auto;
   height: 44px;
   padding: 0 14px;
 }

@@ -654,11 +654,11 @@ describe('the drawing', () => {
   })
 
   describe('zooming and moving', () => {
-    /** The graph, 1200 pixels wide on screen: twice its own 600. */
+    /** The graph at twice its own size on screen: 600×464, the pace graph included. */
     async function onScreen(chosen) {
       settings(chosen)
       const chart = drawn(await open())
-      chart.vm.svgRef = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }) }
+      chart.vm.svgRef = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 928 }) }
       return chart
     }
     const drawn = ({ size, geometry, settings }) => start(GraphDrawing, { size, geometry, settings })

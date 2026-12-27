@@ -4,10 +4,15 @@ svg {
   /* Enable custom gestures */
   touch-action: none;
   cursor: default;
+  /* Dragging moves the chart instead of selecting its labels */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 svg.nav-disabled {
   touch-action: auto;
+  -webkit-user-select: auto;
+  user-select: auto;
 }
 
 .interaction-overlay {
@@ -184,9 +189,8 @@ svg.nav-disabled {
   bottom: 8px;
   left: 8px;
   z-index: 10;
-  width: 36px;
   height: 36px;
-  padding: 0;
+  padding: 0 12px;
   border-radius: 8px;
   background: color-mix(in oklab, var(--surface) 85%, #000);
   border: 1px solid color-mix(in oklab, var(--primary) 30%, var(--surface));
