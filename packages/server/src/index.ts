@@ -5,7 +5,7 @@ import { DbService } from "./services/db";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { getCachedSeasons, scrapeAndStore } from "./services/seasonScraper";
-import { clerkOrDevToken, resolveAuth } from "./middleware/auth";
+import { clerkOrDevToken, refuseApiKeys, resolveAuth } from "./middleware/auth";
 import getEmail from "./getEmail";
 import records from "./routes/records";
 import apiKeys from "./routes/apiKeys";
@@ -37,6 +37,8 @@ export interface Variables {
   auth: {
     userId: string;
     email?: string;
+    // Signed in with a personal API key instead of a session. See refuseApiKeys.
+    viaApiKey?: boolean;
   };
 }
 
@@ -105,12 +107,18 @@ app.get("/seasons", async (c) => {
   }
 });
 
-// SSE stream — has its own auth via query param (must be before global auth)
+// Live stream — has its own auth via query param (must be before global auth)
 app.route("/me/stream", stream);
 
 // Auth middleware (Clerk + dev-token)
 app.use("*", clerkOrDevToken);
 app.use("*", resolveAuth);
+
+// A leaked API key must stop working for good once it's revoked, so a key can't
+// make other keys, open live connections or ask for the account's deletion.
+app.use("/me/api-keys/*", refuseApiKeys);
+app.use("/me/stream/token", refuseApiKeys);
+app.use("/me/deletion-requests", refuseApiKeys);
 
 // Authenticated routes
 app.route("/me/records", records);

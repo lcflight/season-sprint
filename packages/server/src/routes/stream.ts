@@ -6,16 +6,6 @@ const stream = new Hono<Env>();
 
 stream.use("*", cors());
 
-/**
- * POST /me/stream/token — Exchange Clerk auth for a stream token.
- * Called via normal authenticated fetch (Authorization header).
- * Returns a short-lived HMAC token the EventSource can use as a query param.
- *
- * This route runs AFTER the global auth middleware (clerkOrDevToken + resolveAuth)
- * because it's mounted under /me/stream but only matches /token, not /.
- * The SSE GET / route handles its own auth via query param.
- */
-
 /** Verify and decode a stream token. Returns userId or null. */
 async function verifyStreamToken(
   token: string,
@@ -49,28 +39,15 @@ async function verifyStreamToken(
   return valid ? userId : null;
 }
 
-/** Live stream — authenticates via stream token or API key in query param, then
- *  forwards the WebSocket upgrade to the user's Durable Object. */
+/**
+ * Live stream: forwards the WebSocket upgrade to the user's Durable Object.
+ * Browsers can't send an Authorization header with it, so it takes a short-lived
+ * token from POST /me/stream/token in the address. API keys aren't accepted: a
+ * connection would outlive the key, and addresses end up in request logs.
+ */
 stream.get("/", async (c) => {
   const token = c.req.query("token");
-  if (!token) return c.text("Unauthorized", 401);
-
-  let userId: string | null = null;
-
-  // Try stream token first (userId:exp:sig)
-  if (token.includes(":")) {
-    userId = await verifyStreamToken(token, c.env.CLERK_SECRET_KEY);
-  }
-
-  // Fall back to API key
-  if (!userId && token.startsWith("sk_")) {
-    const { hashApiKey } = await import("../utils/apiKey");
-    const db = c.get("db");
-    const hash = await hashApiKey(token);
-    const user = await db.getUserByApiKeyHash(hash);
-    if (user) userId = user.clerkUserId;
-  }
-
+  const userId = token ? await verifyStreamToken(token, c.env.CLERK_SECRET_KEY) : null;
   if (!userId) return c.text("Unauthorized", 401);
 
   if (c.req.header("Upgrade") !== "websocket") {
