@@ -49,6 +49,35 @@ async function appFetch(
   return app.fetch(req, env);
 }
 
+describe("Baseline security headers", () => {
+  let d1: D1Database;
+  beforeEach(async () => {
+    d1 = await createTestD1();
+  });
+
+  it("serves a plain 200 root without throwing (no getAuth before middleware)", async () => {
+    const res = await appFetch(d1, "/");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("Season Sprint API");
+  });
+
+  it("sets hardening headers on responses", async () => {
+    const res = await appFetch(d1, "/");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("strict-transport-security")).toContain("max-age=");
+  });
+
+  it("still allows cross-origin API consumption (CORS unaffected)", async () => {
+    const res = await appFetch(d1, "/seasons");
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    // Cross-origin isolation headers stay OFF so CORS fetches aren't disturbed.
+    expect(res.headers.get("cross-origin-resource-policy")).toBeNull();
+    expect(res.headers.get("cross-origin-opener-policy")).toBeNull();
+  });
+});
+
 describe("API Routes", () => {
   let d1: D1Database;
 
