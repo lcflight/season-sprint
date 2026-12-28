@@ -27,6 +27,8 @@ export default defineConfig([
       "@typescript-eslint/no-unsafe-return": "off",
       "@typescript-eslint/no-unsafe-argument": "off",
       "@typescript-eslint/restrict-template-expressions": "off",
+      // D1 is handed out by the platform or Miniflare, never made with its constructor.
+      "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
     },
   },
 ]);

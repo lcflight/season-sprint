@@ -9,5 +9,7 @@ module.exports = {
       },
     ],
   ],
-  plugins: ['@babel/plugin-proposal-class-properties', '@babel/plugin-proposal-object-rest-spread'],
+  // Vue's preset converts class fields but not private methods, which then fails on
+  // packages that use both (Clerk).
+  plugins: ['@babel/plugin-transform-private-methods', '@babel/plugin-transform-private-property-in-object'],
 }

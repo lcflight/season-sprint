@@ -9,6 +9,9 @@ import { createRenderer, markRaw } from 'vue'
  * An element: { tag, attrs, children, fire(event, details) }
  */
 export function show(component, props = {}) {
+  // Vue asks whether an input is in one of these.
+  global.Document ??= class {}
+  global.ShadowRoot ??= class {}
   // markRaw: Vue leaves real elements as they are, but would wrap these.
   const node = (tag, text = '') =>
     markRaw({
@@ -19,6 +22,7 @@ export function show(component, props = {}) {
       children: [],
       parent: null,
       addEventListener() {},
+      getRootNode: () => page,
       fire(name, details) {
         const listener = this.attrs[`on${name[0].toUpperCase()}${name.slice(1)}`]
         listener({ preventDefault() {}, currentTarget: this, ...details })
