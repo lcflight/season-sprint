@@ -46,7 +46,7 @@ import {
   rankedLabel,
   RANKED_METALS,
 } from '@/tracker/badgeMemory'
-import { SHARE_KEY, loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
+import { shareKey, loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
 
 // Confirm rules.
 const CONFIRM_READS = 2 // MODES: identical reads in a row
@@ -122,7 +122,7 @@ const state = reactive({
   // mode -> { value, maxValue }. Kept after stopping, until the next start.
   formatWarnings: {},
   // Opt-in: share badge pictures to improve badge reading.
-  shareBadges: loadShareSetting(),
+  shareBadges: false, // see sharingOn
   sharedCount: null,
 })
 
@@ -173,6 +173,7 @@ let promptRead = null
 let learnedAt = {} // mode -> last time a known read taught a metal
 let sharedKeys = new Set() // "kind|mode|label" shared this run (auto/known: once each)
 let shareAfter = 0 // no automatic sharing before this time, after a failure
+let shareUser = null // whose choice state.shareBadges is
 let shareRemembered = true // the setting is in localStorage, where other tabs can change it
 let titleBefore = null
 
@@ -810,14 +811,20 @@ export function fixBadge(mode) {
   } else showNotice({ kind: 'reask', mode })
 }
 
-/** Is sharing on? It may have been turned off in another tab since. */
+/** Has whoever is signed in now turned sharing on? Another tab may have changed it since. */
 function sharingOn() {
-  if (shareRemembered) state.shareBadges = loadShareSetting()
+  const user = currentUser()
+  if (user !== shareUser) {
+    shareUser = user
+    shareRemembered = true
+    state.sharedCount = null
+  }
+  if (shareRemembered) state.shareBadges = loadShareSetting(user)
   return state.shareBadges
 }
 if (typeof window !== 'undefined') {
   window.addEventListener?.('storage', (e) => {
-    if (e.key === SHARE_KEY || e.key === null) sharingOn()
+    if (e.key === shareKey(shareUser) || e.key === null) sharingOn()
   })
 }
 
@@ -844,10 +851,11 @@ function share(kind, r, extra) {
   })
 }
 
-/** Turn badge sharing on or off (remembered on this device). */
+/** Turn badge sharing on or off (remembered on this device, for this account). */
 export function setShareBadges(on) {
+  sharingOn() // makes it the setting of whoever is signed in now
   state.shareBadges = !!on
-  shareRemembered = saveShareSetting(state.shareBadges)
+  shareRemembered = saveShareSetting(shareUser, state.shareBadges)
   log(on ? 'Sharing badge pictures to improve badge reading' : 'Stopped sharing badge pictures')
 }
 
@@ -1103,6 +1111,7 @@ export function snapshot() {
 }
 
 export function useScreenTracker() {
+  sharingOn() // somebody else may have signed in
   return {
     state: readonly(state),
     start,

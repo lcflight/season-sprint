@@ -3,7 +3,9 @@ export default { name: 'DeleteAccountView' }
 </script>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuth, useClerk } from '@clerk/vue'
 import { requestAccountDeletion, getAuthorizationHeader } from '@/services/api'
 import { getClerkUser } from '@/services/clerk'
 
@@ -15,7 +17,7 @@ const submitting = ref(false)
 const submitted = ref(false)
 const error = ref('')
 
-onMounted(async () => {
+async function check() {
   signedIn.value = !!(await getAuthorizationHeader())
   if (signedIn.value) {
     // Best-effort — only resolves for a real Clerk session, not the local
@@ -26,7 +28,26 @@ onMounted(async () => {
     accountEmail.value = user?.email || ''
   }
   checking.value = false
-})
+}
+onMounted(check)
+
+// Follow signing in and out while the page is open, also when Clerk is slow to load.
+let clerk = null
+try {
+  clerk = useClerk()
+  watch(useAuth().userId, check)
+} catch {
+  // Clerk not available (e.g. dev mode)
+}
+
+const router = useRouter()
+function signIn() {
+  // Over this page, so signing in leads back to the form.
+  const here = window.location.origin + '/delete-account'
+  if (clerk?.value?.loaded) {
+    clerk.value.openSignIn({ withSignUp: true, fallbackRedirectUrl: here, signUpFallbackRedirectUrl: here })
+  } else router.push('/') // says what's wrong when sign-in can't load
+}
 
 async function submit() {
   error.value = ''
@@ -69,7 +90,7 @@ async function submit() {
           Sign in to request deletion of your own account — this confirms it's really you asking, not someone typing in
           your email address.
         </p>
-        <router-link class="btn-primary sign-in-link" to="/">Sign in</router-link>
+        <button type="button" class="btn-primary sign-in-link" @click="signIn">Sign in</button>
       </template>
 
       <template v-else>
@@ -158,8 +179,6 @@ async function submit() {
 }
 
 .sign-in-link {
-  display: inline-flex;
-  text-decoration: none;
   margin-top: 4px;
 }
 

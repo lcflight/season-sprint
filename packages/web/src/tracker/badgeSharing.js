@@ -5,24 +5,28 @@
 
 import { parseBadgeLabel } from './badgeReader'
 
-export const SHARE_KEY = 'season-sprint:screen-tracker:share-badges'
+/**
+ * Kept per account, because browsers are shared and each person decides for
+ * themselves. `user` is from currentUser(). It used to be one setting for the whole
+ * browser, without a user in the key: that one is ignored, as it doesn't say whose it was.
+ */
+export const shareKey = (user) => `season-sprint:screen-tracker:share-badges:${user}`
 
-const defaultStorage = () => (typeof localStorage !== 'undefined' ? localStorage : null)
-
-export function loadShareSetting(storage = defaultStorage()) {
+export function loadShareSetting(user) {
   try {
-    return storage?.getItem(SHARE_KEY) === '1'
+    return !!user && localStorage.getItem(shareKey(user)) === '1'
   } catch {
-    return false
+    return false // the browser may block even looking at localStorage
   }
 }
 
 /** Returns whether it was remembered. */
-export function saveShareSetting(on, storage = defaultStorage()) {
+export function saveShareSetting(user, on) {
+  if (!user) return false
   try {
-    if (on) storage?.setItem(SHARE_KEY, '1')
-    else storage?.removeItem(SHARE_KEY)
-    return !!storage
+    if (on) localStorage.setItem(shareKey(user), '1')
+    else localStorage.removeItem(shareKey(user))
+    return true
   } catch {
     // Not remembered; sharing stays on for this page only.
     return false

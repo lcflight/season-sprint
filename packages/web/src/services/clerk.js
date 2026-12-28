@@ -134,7 +134,8 @@ export async function getAuthToken(getTokenOptions) {
   }
 
   // Fallback to ClerkJS global
-  const clerk = w?.Clerk ?? (await waitForClerk(8000))
+  // window.Clerk is there before it knows who is signed in, so wait for that too.
+  const clerk = await waitForClerk(8000)
   const session = clerk?.session
   if (session && typeof session.getToken === 'function') {
     return await session.getToken(getTokenOptions)
