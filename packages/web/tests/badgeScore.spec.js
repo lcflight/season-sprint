@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { badgeFromScore, badgeSteps, progressText, sameRankScore, scoreFromBadge } from '@/utils/badgeScore'
 import { fansBadgeName, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
+import ScoreInput from '@/components/ScoreInput.vue'
+import { start } from './helpers/component'
 import WIN_POINTS from '@/data/worldTourRanks.json'
 import BY_SEASON from '@/data/worldTourRanksBySeason.json'
 
@@ -28,21 +30,32 @@ it('shows fans as the game does, the same as the fans forms', () => {
   }
 })
 
-it('shows ranked as the game does, where the top badge has no end', () => {
+it('shows ranked as the game does: the season total, up to the end of the badge', () => {
   expect(shown(0, RANKED)).toBe('Bronze 4 0 / 2,499')
-  expect(shown(22689, RANKED)).toBe('Gold 3 189 / 2,499')
-  expect(shown(51234, RANKED)).toBe('Diamond 1 3,734')
+  expect(shown(22689, RANKED)).toBe('Gold 3 22,689 / 24,999')
+  expect(shown(27710, RANKED)).toBe('Gold 1 27,710 / 29,999') // tracker/ranked_27710.png
+  expect(shown(51234, RANKED)).toBe('Diamond 1 51,234') // the top one has no end
 })
 
 it.each([
   ['fans', FANS, 444000],
-  ['ranked', RANKED, 60000],
   ['win points', { thresholds: WIN_POINTS }, 3000],
 ])('gives back every total it shows (%s)', (_, table, max) => {
   for (let total = 0; total <= max; total += Math.ceil(max / 700)) {
     const { index, value } = badgeFromScore(total, table)
     expect(scoreFromBadge(index, value, table)).toBe(total)
   }
+})
+
+it('ranked scores are typed as the season total, and the badge follows', async () => {
+  const input = start(ScoreInput, { modelValue: 27710, table: RANKED })
+  const html = await input.html()
+  expect(html).toContain('aria-label="Season total"')
+  expect(html).toContain('Gold 1, 27,710 / 29,999')
+  expect(html).not.toContain('<select')
+  input.vm.plain = 31000
+  expect(input.emitted).toEqual([['update:modelValue', 31000]])
+  input.stop()
 })
 
 describe("a number that doesn't fit", () => {
@@ -55,9 +68,7 @@ describe("a number that doesn't fit", () => {
   ])('Gold 3 with %s', (value, total) => {
     expect(scoreFromBadge(10, value, FANS)).toBe(total)
   })
-  it('ranked stops at 2,499, and the top fans badge takes only its total', () => {
-    expect(scoreFromBadge(0, 2499, RANKED)).toBe(2499)
-    expect(scoreFromBadge(0, 2500, RANKED)).toBeNull()
+  it('the top fans badge takes only its total', () => {
     expect(scoreFromBadge(24, 443999, FANS)).toBeNull()
     expect(scoreFromBadge(24, 444000, FANS)).toBe(444000)
   })

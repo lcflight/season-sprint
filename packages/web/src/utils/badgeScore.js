@@ -1,12 +1,13 @@
 // A season total as the game shows it, "Gold 3, 9,000 / 22,000", and back. Works from the
-// season's own rank table, so also for Ranked and for World Tour before it counted fans.
+// season's own rank table, so also for World Tour before it counted fans. Ranked shows the
+// season total itself: "Gold 1, 27,710 / 29,999".
 //
 // A table: { thresholds: [{ badge, points }], fans?, ranked? }, lowest badge first.
 // Without thresholds there are no badges, and scores are plain totals.
 import { isScore } from '@/utils/score'
 
 /** Every badge from the bottom: { badge, from, of }. `of`: the "Y" of the game's "X / Y"; null: no end. */
-export function badgeSteps({ thresholds = [], fans = false, ranked = false }) {
+export function badgeSteps({ thresholds = [], fans = false }) {
   if (!thresholds.length) return []
   const steps = thresholds.map((t) => ({ badge: t.badge, from: Number(t.points) }))
   if (steps[0].from > 0) steps.unshift({ badge: 'Unranked', from: 0 })
@@ -14,8 +15,7 @@ export function badgeSteps({ thresholds = [], fans = false, ranked = false }) {
     const next = steps[i + 1]
     // The top badge shows the season total in fans seasons ("444,000 / 444,000").
     if (!next) return { ...s, of: fans ? s.from : null }
-    // Ranked shows the last score that is still in the badge ("189 / 2,499").
-    return { ...s, of: next.from - s.from - (ranked ? 1 : 0) }
+    return { ...s, of: next.from - s.from }
   })
 }
 
@@ -28,10 +28,12 @@ export function badgeFromScore(total, table) {
   const y = Math.max(0, Math.floor(Number(total) || 0))
   const index = steps.findLastIndex((s) => y >= s.from)
   const { badge, from, of } = steps[index]
+  // Up to the last score that is still in the badge.
+  if (table.ranked) return { index, badge, value: y, of: of === null ? null : from + of - 1 }
   return { index, badge, value: isFinished(steps, index, table) ? of : y - from, of }
 }
 
-/** The season total for the number shown in a badge, or null if it doesn't fit that badge. */
+/** The season total for the number shown in a badge, or null if it doesn't fit that badge. Not for Ranked. */
 export function scoreFromBadge(index, value, table) {
   const steps = badgeSteps(table)
   const step = steps[index]
