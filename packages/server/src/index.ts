@@ -147,7 +147,7 @@ app.post(
     const email = await getCurrentEmail(c);
     const { reason } = c.req.valid("json");
     const db = c.get("db");
-    const request = await db.createDeletionRequest(email, reason);
+    const request = await db.createDeletionRequest(c.get("auth").userId, email, reason);
     return c.json({ message: "Deletion request received", request });
   }
 );

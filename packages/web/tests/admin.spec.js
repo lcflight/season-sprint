@@ -47,6 +47,17 @@ it('puts a switch back when the change is not saved', async () => {
   expect([flag.checked, vm.flags[0].enabledGlobally, vm.error]).toEqual([true, true, ''])
 })
 
+it('says which account asked to be deleted, if known', async () => {
+  const request = { id: 'r', email: 'ann@example.com', createdAt: '2026-12-01T00:00:00.000Z' }
+  api.adminListDeletionRequests.mockResolvedValue([{ ...request, clerkUserId: 'user_1' }])
+  await open()
+  expect(await html()).toContain('user_1')
+  page.stop()
+  api.adminListDeletionRequests.mockResolvedValue([{ ...request, clerkUserId: null }])
+  await open()
+  expect(await html()).not.toContain('Account:')
+})
+
 it('only says there are no deletion requests when it knows', async () => {
   api.adminListDeletionRequests.mockImplementation(down)
   const vm = await open()

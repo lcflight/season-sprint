@@ -87,15 +87,15 @@ model UserFlagOverride {
   @@unique([userId, flagKey])
 }
 
-// Submitted via the public /delete-account page (no auth required — the
-// requester may not be signed in, or may have lost access to their
-// account). Not linked to a User row for the same reason. An admin
-// actions the request manually (see routes/admin.ts) then dismisses it.
+// Submitted by a signed-in person on the /delete-account page. Not linked to a
+// User row: an account that never saved anything has none. An admin actions the
+// request manually (see routes/admin.ts) then dismisses it.
 model DeletionRequest {
-  id        String   @id @default(uuid())
-  email     String
-  reason    String?
-  createdAt DateTime @default(now())
+  id          String   @id @default(uuid())
+  email       String
+  clerkUserId String? // who asked: an email can belong to two accounts. Null before migration 0015
+  reason      String?
+  createdAt   DateTime @default(now())
 }
 
 // Opt-in World Tour badge samples from the web screen tracker: a small badge

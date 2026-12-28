@@ -122,14 +122,14 @@ describe("the account's address (#231, #232)", () => {
     expect(await emails()).toEqual(["ann@example.com"]);
   });
 
-  it("is up to date in a deletion request, or else the saved one", async () => {
+  it("is up to date in a deletion request, or else the saved one, and says whose it is", async () => {
     await save("2026-12-01");
     getUser.mockResolvedValue(clerkUser("new@example.com"));
     await call("POST", "/me/deletion-requests", {});
     getUser.mockRejectedValue(new Error("down"));
     await call("POST", "/me/deletion-requests", {});
-    const asked = (await db.listDeletionRequests()).map((r) => r.email).sort();
-    expect(asked).toEqual(["ann@example.com", "new@example.com"]);
+    const asked = (await db.listDeletionRequests()).map((r) => `${r.email} ${String(r.clerkUserId)}`).sort();
+    expect(asked).toEqual(["ann@example.com ann", "new@example.com ann"]);
   });
 });
 

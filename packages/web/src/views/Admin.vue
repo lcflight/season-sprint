@@ -90,6 +90,9 @@
           <span class="deletion-date">{{ new Date(r.createdAt).toLocaleDateString() }}</span>
           <button class="btn-ghost" type="button" @click="dismissRequest(r)"> Mark handled </button>
         </div>
+        <p v-if="r.clerkUserId" class="muted">
+          Account: <span class="mono">{{ r.clerkUserId }}</span>
+        </p>
         <p v-if="r.reason" class="deletion-reason">{{ r.reason }}</p>
       </div>
       <p v-if="!deletionRequests?.length" class="muted">
