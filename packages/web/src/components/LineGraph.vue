@@ -140,6 +140,14 @@
       @close="closeImportModal"
     />
 
+    <DeleteAllModal
+      v-if="showDeleteModal"
+      :count="points.length"
+      :mode="mode"
+      @confirm="deleteAll"
+      @close="showDeleteModal = false"
+    />
+
     <!-- Points Modal -->
     <PointsModal
       v-if="showPointsModal"
@@ -296,10 +304,10 @@
         <button @click="openImportModal" :disabled="!isAuthenticated || isViewingPastSeason"> Import CSV </button>
         <button
           class="btn-danger"
-          @click="onClear"
+          @click="showDeleteModal = true"
           :disabled="points.length === 0 || !isAuthenticated || isViewingPastSeason"
         >
-          {{ clearLabel }}
+          Delete all records
         </button>
       </div>
     </div>
@@ -335,6 +343,7 @@ import AppPointsList from '@/components/AppPointsList.vue'
 import StatsPanel from '@/components/StatsPanel.vue'
 import UnsavedScores from '@/components/UnsavedScores.vue'
 import SeasonControls from '@/components/SeasonControls.vue'
+import DeleteAllModal from '@/components/modals/DeleteAllModal.vue'
 import ImportModal from '@/components/modals/ImportModal.vue'
 import PointsModal from '@/components/modals/PointsModal.vue'
 
@@ -527,17 +536,18 @@ const { goalSync, goalSettled, goalIndex, selectedGoal, chartGoal, onSelectGoal,
 
 // The buttons under the graph
 const showPointsModal = ref(false)
-const { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabel, onClear } = useRecordActions({
+const { showImportModal, openImportModal, closeImportModal, exportCSV, showDeleteModal, deleteAll } = useRecordActions({
   mode: props.mode,
   points,
   clearPoints,
 })
 
 useBackCloses(
-  computed(() => isApp.value && (adding.value || showImportModal.value)),
+  computed(() => isApp.value && (adding.value || showImportModal.value || showDeleteModal.value)),
   () => {
     adding.value = false
     closeImportModal()
+    showDeleteModal.value = false
   },
 )
 
@@ -582,7 +592,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
 function isEntering() {
   const field = document.activeElement
   const isTyping = !!field?.matches?.('input[type=number], input[type=date]') && field.value !== ''
-  return isTyping || adding.value || showPointsModal.value || showImportModal.value
+  return isTyping || adding.value || showPointsModal.value || showImportModal.value || showDeleteModal.value
 }
 
 const plan = computed(() =>

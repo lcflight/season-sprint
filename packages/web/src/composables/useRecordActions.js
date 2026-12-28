@@ -1,18 +1,16 @@
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
 import { buildCSV } from '@/utils/csv'
 import { formatDate } from '@/utils/date'
-import { useAppMode } from '@/composables/useAppMode'
 
 /**
  * Export, import and clear: what the buttons under the graph do with every score
- * of a game mode. The import window itself is ImportModal.
+ * of a game mode. The windows themselves are ImportModal
+ * and DeleteAllModal.
  *
  * @param {{ mode: string, points: Array<{date: string, y: number}>, clearPoints: () => void }} opts
  *   points: reactive, from usePointsData, like clearPoints
  */
 export function useRecordActions({ mode, points, clearPoints }) {
-  const { isApp } = useAppMode()
-
   // Export CSV
   function exportCSV() {
     const csv = buildCSV(points)
@@ -38,25 +36,12 @@ export function useRecordActions({ mode, points, clearPoints }) {
   }
 
   // Clearing deletes every record in this mode, of every season, on the server too, and
-  // can't be undone. So it asks for a second tap.
-  const confirmingClear = ref(false)
-  let confirmTimer = null
-  const clearLabel = computed(() => {
-    if (!confirmingClear.value) return 'Delete all records'
-    return `${isApp.value ? 'Tap' : 'Click'} again to delete all ${points.length} records`
-  })
-  function onClear(event) {
-    if (event?.detail > 1) return // a double click isn't an answer to the question
-    clearTimeout(confirmTimer)
-    if (!confirmingClear.value) {
-      confirmingClear.value = true
-      confirmTimer = setTimeout(() => (confirmingClear.value = false), 4000)
-      return
-    }
-    confirmingClear.value = false
+  // can't be undone. So DeleteAllModal asks first.
+  const showDeleteModal = ref(false)
+  function deleteAll() {
+    showDeleteModal.value = false
     clearPoints()
   }
-  onBeforeUnmount(() => clearTimeout(confirmTimer))
 
-  return { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabel, onClear }
+  return { showImportModal, openImportModal, closeImportModal, exportCSV, showDeleteModal, deleteAll }
 }

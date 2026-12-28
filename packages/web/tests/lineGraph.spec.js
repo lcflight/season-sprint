@@ -292,8 +292,7 @@ describe('seasons', () => {
     expect(await graph.html()).not.toContain('today-progress') // nor today's gain (#243)
     expect(graph.emitted.findLast(([name]) => name === 'read-only')).toEqual(['read-only', true])
     await vm.addWinPoints(5)
-    vm.onClear()
-    vm.onClear()
+    vm.deleteAll()
     expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON })
     await pick(vm, 'Emerald 1')
     expect(account.goals['world-tour']).toBe('Platinum 4')
@@ -475,42 +474,23 @@ describe('actions', () => {
     expect(lines).toEqual(['date,y', ...Object.entries({ ...LAST_SEASON, ...THIS_SEASON }).map((p) => p.join(','))])
   })
 
-  it('asks for a second click on a computer, not a double one (#235)', async () => {
+  it.each([
+    ['a computer', false],
+    ['a phone', true],
+  ])('asks before deleting every score, on %s (#235)', async (_, app) => {
+    setAppModeForTests({ app })
     const vm = await open()
-    expect(vm.clearLabel).toBe('Delete all records')
-    vm.onClear({ detail: 1 })
-    vm.onClear({ detail: 2 })
-    expect(vm.clearLabel).toBe('Click again to delete all 8 records')
+    expect(await graph.html()).not.toContain('Are you sure?')
+    vm.showDeleteModal = true
+    const html = (await graph.html()).replace(/\s+/g, ' ')
+    expect(html).toContain('Are you sure?')
+    expect(html).toMatch(/all 8 <strong[^>]*>World Tour<\/strong> records, from every season/)
+    vm.showDeleteModal = false
     expect(vm.points).toHaveLength(8)
-    vm.onClear({ detail: 1 })
+    vm.showDeleteModal = true
+    vm.deleteAll()
+    expect(vm.showDeleteModal).toBe(false)
     await vi.waitFor(() => expect(account.saved()).toEqual({}))
-  })
-
-  it('asks for a second tap on a phone, for four seconds', async () => {
-    setAppModeForTests({ app: true })
-    const vm = await open()
-    vi.useRealTimers()
-    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vm.onClear()
-    expect(vm.clearLabel).toBe('Tap again to delete all 8 records')
-    vi.advanceTimersByTime(4000)
-    expect(vm.clearLabel).toBe('Delete all records')
-    vm.onClear()
-    expect(vm.points).toHaveLength(8)
-    vm.onClear()
-    expect(vm.points).toHaveLength(0)
-  })
-
-  it('forgets the first tap when the page is left', async () => {
-    setAppModeForTests({ app: true })
-    const vm = await open()
-    vi.useRealTimers()
-    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vm.onClear()
-    const waiting = vi.getTimerCount()
-    graph.stop()
-    expect(vi.getTimerCount()).toBe(waiting - 1)
-    expect(vm.points).toHaveLength(8)
   })
 
   it('imports into the scores already there, from its own window', async () => {
