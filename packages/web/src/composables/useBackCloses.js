@@ -9,6 +9,7 @@ import { onScopeDispose, watch } from 'vue'
  * @param {() => void} close
  */
 export function useBackCloses(isOpen, close) {
+  if (typeof window === 'undefined') return
   let stopListening = () => {}
   function onBack() {
     stopListening()
