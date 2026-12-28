@@ -91,6 +91,9 @@
   font-size: 12px;
   color: var(--muted);
 }
+.season-end-note {
+  margin: 0 0 8px;
+}
 
 .readonly-badge {
   margin-left: 10px;
@@ -348,6 +351,8 @@ svg.nav-disabled {
   .line-graph {
     flex-wrap: wrap;
   }
+  .status-banner,
+  .season-end-note,
   .unsaved:not(:empty) {
     flex: 1 0 100%;
   }

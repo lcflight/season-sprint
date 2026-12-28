@@ -448,10 +448,9 @@ describe('buildRequiredPaceData', () => {
     expect(result[0].date).toBe('2025-01-01')
   })
 
-  it('returns negative pace when goal is already exceeded', () => {
+  it('asks for nothing more when the goal is already exceeded', () => {
     const points = [{ date: '2025-01-01', y: 1500 }]
     const result = buildRequiredPaceData(points, 1000, seasonEndMs)
-    expect(result.length).toBe(1)
-    expect(result[0].y).toBeLessThan(0)
+    expect(result).toEqual([{ date: '2025-01-01', y: 0 }])
   })
 })

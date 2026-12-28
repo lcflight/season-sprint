@@ -11,6 +11,14 @@
       </div>
     </header>
 
+    <div v-if="seasonsMissing" class="status-banner auth-banner" role="alert">
+      Couldn't load the season dates, so some of your scores may not show here. They're still saved.
+      <button type="button" @click="reloadSeasons">Try again</button>
+    </div>
+    <p v-if="endIsEstimated" v-show="inView('home')" class="lg-disclaimer season-end-note">
+      This season's end date isn't announced yet, so it's estimated here.
+    </p>
+
     <!-- Season picker + previous-season overlay. Teleported into the aside
          (under the points controls) when a target is provided; rendered inline
          otherwise. State stays here — only the DOM moves. -->
@@ -65,7 +73,7 @@
       <div class="controls" v-if="showGoalControl">
         <GoalControls
           :goal-options="activeGoalOptions"
-          :selected-goal-index="selectedGoalIndex"
+          :selected-goal-index="goalIndex"
           :goal-win-points="goalWinPoints"
           :rank-info="viewedRank.rankInfo.value"
           :current-win-points="plan.total"
@@ -81,7 +89,7 @@
       <StatsPanel
         v-if="isSeasonValid && !showPlaceholder && chartGoal !== null"
         :required-per-day-zero="requiredPerDayZero"
-        :required-per-day-from-last="requiredPerDayFromLast"
+        :plan="plan"
         :is-from-last-defined="isFromLastDefined"
       />
     </section>
@@ -91,7 +99,7 @@
       v-show="inView('home')"
       :plan="plan"
       :thresholds="activeGoalOptions"
-      :goal-index="selectedGoalIndex"
+      :goal-index="goalIndex"
       :rank-info="viewedRank.rankInfo.value"
       :progress-pct="viewedRank.progressPct.value"
       :unit="activeUnit"
@@ -105,6 +113,7 @@
       :fans="!!seasonGoals.fans"
       :unit="activeUnit"
       :total="plan.total"
+      :total-known="isLoaded && !seasonsMissing"
       :start-of-today="plan.startOfToday"
       :today="todayKey"
       :min-date="viewedStart"
@@ -209,7 +218,7 @@
         :start="viewedStart"
         :end="viewedEnd"
         :today="todayKey"
-        :goal-badge="selectedGoal ? selectedGoal.badge : ''"
+        :goal-badge="selectedGoal && !isViewingPastSeason ? selectedGoal.badge : ''"
         :has-goal="chartGoal !== null"
         :show-goal-lines="showGoalLines"
         :y-axis-label="activeYAxisLabel"
@@ -226,9 +235,9 @@
         :total="plan.total"
         :unit="activeUnit"
         :season-label="seasonLabel"
-        :next-badge="activeGoalOptions[selectedGoalIndex + 1]?.badge"
+        :next-badge="activeGoalOptions[goalIndex + 1]?.badge"
         @return="returnToGraph"
-        @next-goal="onSelectGoal(selectedGoalIndex + 1)"
+        @next-goal="onSelectGoal(goalIndex + 1)"
       />
     </div>
 
@@ -264,12 +273,12 @@
 <script setup>
 import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
 import { useAuth } from '@clerk/vue'
-import { formatDate } from '@/utils/date'
 import { seasonOrdinal } from '@/utils/seasonGoals'
 import { useRankInfo } from '@/composables/useRankInfo'
 import { useGraphSettings } from '@/composables/useGraphSettings'
 import { useViewedSeason } from '@/composables/useViewedSeason'
 import { useSeasonPicker } from '@/composables/useSeasonPicker'
+import { useToday } from '@/composables/useToday'
 import { useFlags } from '@/composables/useFlags'
 import { dailyPlan } from '@/utils/dailyPlan'
 import { useAppMode } from '@/composables/useAppMode'
@@ -361,6 +370,9 @@ const {
   viewedEnd,
   overlayStart,
   overlayEnd,
+  endIsEstimated,
+  seasonsMissing,
+  isSeasonUnknown,
   isSeasonValid,
   displayTitle,
   openCurrentSeason,
@@ -439,12 +451,13 @@ const { seasonOptions, overlayOptions, seasonModuleDisabled, seasonDisabledMessa
 watch(isViewingPastSeason, (v) => emit('read-only', v), { immediate: true })
 
 // The goal: picking it, keeping it the same on every device (see useGraphGoal).
-const { goalSync, goalSettled, selectedGoal, chartGoal, onSelectGoal, setGoalWinPoints, getGoalWinPoints } =
+const { goalSync, goalSettled, goalIndex, selectedGoal, chartGoal, onSelectGoal, setGoalWinPoints, getGoalWinPoints } =
   useGraphGoal({
     mode: props.mode,
     seasonGoals,
     firstGoalOptions: () => props.goalOptions,
     currentSeasonKey,
+    selectedSeasonKey,
     isViewingPastSeason,
     goalWinPoints,
     goalScale,
@@ -465,6 +478,7 @@ const { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabe
 const geometry = useChartGeometry({
   ...size,
   today,
+  todayKey: () => todayKey.value,
   mode: props.mode,
   goalOptions: () => activeGoalOptions.value,
   seasonStart: viewedStart,
@@ -476,28 +490,38 @@ const geometry = useChartGeometry({
   overlayStart,
   overlayEnd,
 })
-const { scaledPoints, requiredPerDayZero, isFromLastDefined, requiredPerDayFromLast } = geometry
+const { scaledPoints, requiredPerDayZero, isFromLastDefined } = geometry
 
 // ── App layout: main screen ──
-// An installed app can stay open for days, so re-read the date when it returns
-// to the foreground.
-const todayKey = ref(formatDate(new Date()))
+const todayKey = useToday()
 const pageHidden = ref(typeof document !== 'undefined' && document.hidden)
-function refreshToday() {
+
+// A page can stay open for days, so a season may start or end meanwhile.
+const reloadSeasons = () => openCurrentSeason(isEntering)
+watch(todayKey, reloadSeasons)
+function onVisibility() {
   pageHidden.value = document.hidden
-  if (!document.hidden) todayKey.value = formatDate(new Date())
+  if (!document.hidden && isSeasonUnknown.value) reloadSeasons()
 }
-onMounted(() => document.addEventListener('visibilitychange', refreshToday))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshToday))
+onMounted(() => document.addEventListener('visibilitychange', onVisibility))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibility))
+
+/** The user is typing a score, or has a sheet or list of scores open. */
+function isEntering() {
+  const field = document.activeElement
+  const isTyping = !!field?.matches?.('input[type=number], input[type=date]') && field.value !== ''
+  return isTyping || adding.value || showPointsModal.value || showImportModal.value
+}
 
 const plan = computed(() =>
   dailyPlan({
     points,
-    goal: activeGoalOptions.value[selectedGoalIndex.value] ? Number(goalWinPoints.value) : null,
+    goal: selectedGoal.value ? Number(selectedGoal.value.points) : null,
     seasonStart: viewedStart.value,
     seasonEnd: viewedEnd.value,
     today: todayKey.value,
     ranked: props.mode === 'ranked',
+    max: activeGoalOptions.value.at(-1)?.points,
   }),
 )
 watch(
@@ -531,9 +555,7 @@ const { celebrating, returnToGraph } = useGoalCelebration({
 // Without a goal these lines would head for zero, and a finished season has
 // nothing left to aim for.
 const showGoalLines = computed(
-  () =>
-    (!isApp.value && chartGoal.value !== null) ||
-    (!!activeGoalOptions.value[selectedGoalIndex.value] && !isViewingPastSeason.value),
+  () => (!isApp.value && chartGoal.value !== null) || (!!selectedGoal.value && !isViewingPastSeason.value),
 )
 // Rank at the total of the season on screen.
 const viewedRank = useRankInfo(

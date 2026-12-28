@@ -96,7 +96,7 @@ describe('dailyPlan', () => {
     expect([evening.gained, evening.toGo]).toEqual([2600, 1239])
   })
   it("projects the average so far to the season's end", () => {
-    expect(dailyPlan({ ...season, points: [thu, fri] }).projected).toBe(Math.round(76050 + (76050 / 20) * 45))
+    expect(dailyPlan({ ...season, points: [thu, fri] }).projected).toBe(Math.round((76050 / 21) * 66))
   })
   it("ignores last season's records", () => {
     const p = dailyPlan({ ...season, points: [{ date: '2026-12-01', y: 9000 }] })

@@ -9,8 +9,7 @@
     "lint": "vue-cli-service lint",
     "format": "prettier --write \"*.js\" \"{src,tests,scripts}/**/*.{js,mjs,vue,css}\"",
     "format:check": "prettier --check \"*.js\" \"{src,tests,scripts}/**/*.{js,mjs,vue,css}\"",
-    "test": "vitest run",
-    "scrape:finals": "node scripts/scrape-finals-seasons.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@clerk/themes": "^2.4.18",

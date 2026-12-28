@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useSeasons } from '@/composables/useSeasons'
 import { dateToMs, msToDateInput } from '@/utils/date'
 import { resolveSeasonGoals } from '@/utils/seasonGoals'
@@ -20,7 +20,7 @@ import { resolveSeasonGoals } from '@/utils/seasonGoals'
  */
 export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) {
   // Season list (current + historical) for the picker and overlay.
-  const { seasons, currentSeasonKey, load: loadSeasons } = useSeasons()
+  const { seasons, currentSeasonKey, error: seasonsError, fetchSeasons, show: showSeasons } = useSeasons()
 
   // Which season the graph is centered on, and which (if any) is overlaid for
   // comparison. Not persisted — the graph always opens on the live season.
@@ -73,6 +73,11 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.end
     return awaitingNewSeason.value ? '9999-12-31' : seasonEnd.value
   })
+  const endIsEstimated = computed(() => !isViewingPastSeason.value && !!currentSeason.value?.endEstimated)
+  // No list at all, not even an old one: the dates on screen are only a guess.
+  const seasonsMissing = computed(() => !!seasonsError.value && !currentSeasonKey.value)
+  // Worth asking the server again.
+  const isSeasonUnknown = computed(() => !currentSeason.value || !!currentSeason.value.upcoming)
   const overlayStart = computed(() => (overlaySeason.value ? overlaySeason.value.start : null))
   const overlayEnd = computed(() => (overlaySeason.value ? overlaySeason.value.end : null))
   const isSeasonValid = computed(
@@ -91,23 +96,34 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     if (overlaySeasonKey.value === key) overlaySeasonKey.value = ''
   })
 
-  /** Load the seasons and show the live one. */
-  async function openCurrentSeason() {
-    try {
-      await loadSeasons()
-      // Default the live season's window to the current season (unchanged
-      // behavior) and open the picker on it.
-      const cur = currentSeason.value
-      // The upcoming-season placeholder has no dates — keep the persisted window.
-      if (cur && !cur.upcoming) {
-        seasonStart.value = cur.start
-        seasonEnd.value = cur.end
-        seasonTitle.value = cur.name
-      }
-      selectedSeasonKey.value = currentSeasonKey.value
-    } catch (e) {
-      // If fetch fails (e.g., CORS), keep existing defaults/state
+  let run = 0 // tells an answer that's been overtaken by a newer one
+  onScopeDispose(() => run++)
+
+  /**
+   * Load the seasons (again) and show the live one, unless a past one is on screen.
+   *
+   * @param {() => boolean} [isBusy]  the user is in the middle of something: everything
+   *        stays as it is until they're done
+   */
+  async function openCurrentSeason(isBusy = () => false) {
+    const mine = ++run
+    const data = await fetchSeasons()
+    while (data && mine === run && isBusy()) await new Promise((resolve) => setTimeout(resolve, 1000))
+    // If the fetch failed, keep existing defaults/state.
+    if (!data || mine !== run) return
+
+    // All at once: with the new list but the old selection, the live season would
+    // count as a past one for a moment, and the forms for it be taken away.
+    const wasLive = !isViewingPastSeason.value
+    showSeasons(data)
+    const cur = currentSeason.value
+    // The upcoming-season placeholder has no dates — keep the persisted window.
+    if (cur && !cur.upcoming) {
+      seasonStart.value = cur.start
+      seasonEnd.value = cur.end
+      seasonTitle.value = cur.name
     }
+    if (wasLive) selectedSeasonKey.value = currentSeasonKey.value
   }
 
   return {
@@ -128,6 +144,9 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     viewedEnd,
     overlayStart,
     overlayEnd,
+    endIsEstimated,
+    seasonsMissing,
+    isSeasonUnknown,
     isSeasonValid,
     displayTitle,
     openCurrentSeason,
