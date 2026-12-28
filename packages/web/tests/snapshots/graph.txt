@@ -47,7 +47,6 @@
 <text x="556" y="217.16129032258064" class="rank-label" text-anchor="end" fill="rgba(255, 215, 0, 0.30)">Gold</text>
 <text x="556" y="134.5806451612903" class="rank-label" text-anchor="end" fill="rgba(120, 200, 220, 0.30)">Platinum</text>
 <text x="556" y="52" class="rank-label" text-anchor="end" fill="rgba(185, 242, 255, 0.35)">Diamond</text>
-<text x="556" y="-9.935483870967758" class="rank-label" text-anchor="end" fill="rgba(80, 200, 120, 0.30)">Emerald</text>
 </g>
 <g class="grid">
 <line x1="40" x2="40" y1="40" y2="360">

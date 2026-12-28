@@ -31,6 +31,7 @@
         :selected="selectedSeasonKey"
         :overlay="overlaySeasonKey"
         :overlay-season="overlaySeason"
+        :by-rank="overlayGoals.thresholds !== activeGoalOptions"
         :disabled="seasonModuleDisabled"
         :disabled-message="seasonDisabledMessage"
         @update:selected="selectedSeasonKey = $event"
@@ -46,6 +47,7 @@
       :selected="selectedSeasonKey"
       :overlay="overlaySeasonKey"
       :overlay-season="overlaySeason"
+      :by-rank="overlayGoals.thresholds !== activeGoalOptions"
       :disabled="seasonModuleDisabled"
       :disabled-message="seasonDisabledMessage"
       @update:selected="selectedSeasonKey = $event"
@@ -231,6 +233,9 @@
         :show-goal-lines="showGoalLines"
         :y-axis-label="activeYAxisLabel"
         :fans="seasonGoals.fans"
+        :table="{ ...seasonGoals, ranked: mode === 'ranked', unit: activeUnit }"
+        :overlay-table="{ ...overlayGoals, ranked: mode === 'ranked', unit: overlayGoals.unit || unit }"
+        :overlay-name="overlaySeason ? overlaySeason.name : ''"
         :blurred="!!(isLoading || loadError)"
       />
       <div v-if="isLoading || loadError" class="chart-overlay">
@@ -397,6 +402,7 @@ const {
   firstDay,
   overlayStart,
   overlayEnd,
+  overlayGoals,
   endIsEstimated,
   seasonsMissing,
   isSeasonUnknown,
@@ -535,6 +541,7 @@ const geometry = useChartGeometry({
   sortedPoints,
   overlayStart,
   overlayEnd,
+  overlayOptions: () => overlayGoals.value.thresholds,
 })
 const { scaledPoints, requiredPerDayZero, isFromLastDefined } = geometry
 

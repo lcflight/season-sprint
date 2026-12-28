@@ -1,6 +1,6 @@
 // A season total as the badge and points the game shows, and back.
 import { describe, expect, it } from 'vitest'
-import { badgeFromScore, badgeSteps, progressText, scoreFromBadge } from '@/utils/badgeScore'
+import { badgeFromScore, badgeSteps, progressText, sameRankScore, scoreFromBadge } from '@/utils/badgeScore'
 import { fansBadgeName, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
 import WIN_POINTS from '@/data/worldTourRanks.json'
 import BY_SEASON from '@/data/worldTourRanksBySeason.json'
@@ -65,5 +65,26 @@ describe("a number that doesn't fit", () => {
     expect(badgeSteps({})).toEqual([])
     expect(badgeFromScore(100, {})).toBeNull()
     expect(scoreFromBadge(0, 100, {})).toBeNull()
+  })
+})
+
+describe('sameRankScore', () => {
+  const same = (y) => sameRankScore(y, WIN_POINTS, FANS.thresholds)
+  it('puts a score at the same place in the same rank', () => {
+    for (const { badge, points } of FANS.thresholds) {
+      expect(same(WIN_POINTS.find((t) => t.badge === badge).points)).toBe(points)
+    }
+    expect(same(0)).toBe(0)
+    // Gold 2 took 525 to 600 win points; it takes 132,000 to 156,000 fans.
+    expect(same(562.5)).toBe(144000)
+    expect(same(99999)).toBe(444000)
+  })
+  it('goes back the other way', () => {
+    for (const y of [10, 480, 1234, 2300]) expect(sameRankScore(same(y), FANS.thresholds, WIN_POINTS)).toBeCloseTo(y)
+  })
+  it('leaves scores alone with the same ranks, or none', () => {
+    expect(sameRankScore(500, WIN_POINTS, WIN_POINTS)).toBe(500)
+    expect(sameRankScore(500, WIN_POINTS, [])).toBe(500)
+    expect(sameRankScore(500, [], WIN_POINTS)).toBe(500)
   })
 })

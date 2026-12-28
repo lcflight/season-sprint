@@ -49,9 +49,10 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
   // Turning the phone changes the size: don't leave the chart outside its frame.
   watch(size, clampTranslate)
 
-  /** Where a horizontal position on the chart is now. */
+  /** Where a place on the chart is now. */
   const zoomX = (x) => translate.x + zoomScale.value * x
-  /** The other way round: what is now at this horizontal position. */
+  const zoomY = (y) => translate.y + zoomScale.value * y
+  /** The other way round: what is now at this place, sideways. */
   const unzoomX = (x) => (x - translate.x) / zoomScale.value
 
   function wheelZoom(deltaY, mx, my) {
@@ -176,7 +177,9 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     translate,
     plotTransform,
     zoomX,
+    zoomY,
     unzoomX,
+    svgPointFromEvent,
     isOutOfDefault,
     resetView,
     onWheel,

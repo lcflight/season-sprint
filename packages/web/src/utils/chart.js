@@ -283,8 +283,8 @@ export function seasonsWithDataKeys(points, seasons) {
 
 // Re-maps a previous season's points onto the viewed season's x-axis by
 // day-of-season, so day 0 of each season lines up (e.g. "where was I on day 12
-// last season vs this one"). Returns raw { date, y } pairs the caller scales
-// with the viewed season's scaleX/scaleY. Points whose elapsed day falls past
+// last season vs this one"). Returns raw { date, y } pairs, with the score they
+// come from as `score`, which the caller scales with the viewed season's scaleX/scaleY. Points whose elapsed day falls past
 // the viewed season's end are dropped rather than clamped to the right edge.
 export function mapOverlayByDayOfSeason(overlayPoints, overlayStartMs, viewedStartMs, viewedEndMs) {
   const out = []
@@ -296,7 +296,7 @@ export function mapOverlayByDayOfSeason(overlayPoints, overlayStartMs, viewedSta
     const day = Math.round((ms - overlayStartMs) / MS_PER_DAY)
     const mappedMs = addDays(new Date(viewedStartMs), day).getTime()
     if (isFinite(viewedEndMs) && mappedMs > viewedEndMs) continue
-    out.push({ date: msToDateInput(mappedMs), y: p.y })
+    out.push({ date: msToDateInput(mappedMs), y: p.y, score: p })
   }
   return out
 }

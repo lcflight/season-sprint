@@ -337,7 +337,7 @@ describe('seasons', () => {
     vm.overlaySeasonKey = 'PRIME TIME'
     await nextTick()
     expect([vm.overlayStart, vm.overlayEnd, await compared()]).toEqual(['2026-10-20', '2027-02-03', 5])
-    expect(await graph.html()).toContain('PRIME TIME (overlay, aligned by day)')
+    expect(await graph.html()).toContain('PRIME TIME (overlay, aligned by day and rank)')
   })
 
   it('lists the choices, marking this season', async () => {

@@ -8,6 +8,12 @@
   >
     Recenter
   </button>
+  <!-- What's pointed at. Lower right of the main graph, above the pace graph. -->
+  <div v-if="readout" class="readout" :style="readoutPlace">
+    <span class="ro-day">{{ readout.season ? `${readout.season}, ` : '' }}{{ dayLabel(readout.date) }}</span>
+    <ScoreText :y="readout.y" :table="readout.table" />
+    <span v-if="readout.earned" class="ro-day">{{ readout.earned }}</span>
+  </div>
   <svg
     ref="svgRef"
     :viewBox="`0 0 ${width} ${svgHeight}`"
@@ -17,11 +23,11 @@
     aria-label="Line chart"
     :class="{ 'nav-disabled': !enableNavigation, 'chart-blurred': blurred }"
     @wheel="onWheel"
-    @pointerdown="onPointerDown"
-    @pointermove="onPointerMove"
+    @pointerdown="(pointAt($event), onPointerDown($event))"
+    @pointermove="(pointAt($event), onPointerMove($event))"
     @pointerup="onPointerUp"
     @pointercancel="onPointerUp"
-    @pointerleave="onPointerUp"
+    @pointerleave="(leave($event), onPointerUp($event))"
   >
     <defs>
       <clipPath id="plot-clip">
@@ -68,10 +74,10 @@
             stroke-dasharray="3 3"
           />
           <text
-            v-for="(band, i) in rankBands"
-            :key="'label-' + i"
+            v-for="band in rankLabels"
+            :key="'label-' + band.tier"
             :x="width - padding - 4"
-            :y="scaleY(band.ceil) + 12"
+            :y="band.y"
             class="rank-label"
             text-anchor="end"
             :fill="isApp ? getRankSolidColor(band.tier) : band.stroke"
@@ -130,6 +136,7 @@
         <g v-for="(p, idx) in scaledPoints" :key="idx" class="point">
           <circle :cx="p.x" :cy="p.y" r="3" />
         </g>
+        <circle v-if="readout" class="pointed-at" :cx="readout.x" :cy="readout.dotY" r="7" />
       </g>
     </g>
 
@@ -157,6 +164,7 @@
             v-for="(b, i) in scaledPaceEarnedBars"
             :key="'peb-' + i"
             class="pace-bar-earned"
+            :class="{ 'is-pointed-at': b.date === ownDay }"
             :x="zoomX(b.x)"
             :y="b.y"
             :width="b.width * zoomScale"
@@ -174,10 +182,9 @@
           v-for="d in scaledHiddenDays"
           :key="'hidden-' + d.date"
           class="pace-hidden-day"
+          :class="{ 'is-pointed-at': d.date === ownDay }"
           :d="`M${zoomX(d.x)},${d.y - 4} l4,4 l-4,4 l-4,-4 Z`"
-        >
-          <title>{{ hiddenDayText(d) }}</title>
-        </path>
+        />
       </g>
       <!-- Pace Y axis label -->
       <!-- prettier-ignore -->
@@ -240,11 +247,12 @@
 // The graph itself: ranks, goal and projection lines, scores, the compared season and
 // the pace graph below them, with zooming and moving. It only draws: what to show is
 // worked out in LineGraph, and it sits in LineGraph's chart-wrapper.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import ScoreText from '@/components/ScoreText.vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { usePanZoom } from '@/composables/usePanZoom'
 import { buildPathD } from '@/utils/chart'
-import { dateToMs, msToDateInput } from '@/utils/date'
+import { dateToMs, dayLabel, msToDateInput } from '@/utils/date'
 import { getRankSolidColor } from '@/utils/rankColors'
 
 // eslint-disable-next-line no-undef
@@ -262,6 +270,11 @@ const props = defineProps({
   showGoalLines: { type: Boolean, default: false },
   yAxisLabel: { type: String, default: '' },
   fans: { type: Boolean, default: false },
+  // The ranks of the season on screen and of the compared one, for the readout: see
+  // utils/badgeScore, and `unit`.
+  table: { type: Object, default: () => ({}) },
+  overlayTable: { type: Object, default: () => ({}) },
+  overlayName: { type: String, default: '' },
   // While loading, or when the scores couldn't be loaded.
   blurred: { type: Boolean, default: false },
 })
@@ -298,6 +311,9 @@ const {
   scaledPaceEarned,
   scaledPaceEarnedBars,
   scaledHiddenDays,
+  sortedPointsInSeason,
+  earnedDays,
+  overlayMapped,
 } = props.geometry
 /* eslint-enable vue/no-setup-props-destructure */
 
@@ -308,7 +324,9 @@ const {
   zoomScale,
   plotTransform,
   zoomX,
+  zoomY,
   unzoomX,
+  svgPointFromEvent,
   isOutOfDefault,
   resetView,
   onWheel,
@@ -341,10 +359,65 @@ const requiredLine = computed(() => {
   return last ? zoomedLine([...scaledPaceRequired.value, { x: width.value - padding.value, y: last.y }]) : ''
 })
 
-function hiddenDayText({ date, earned, since }) {
-  const amount = `${earned > 0 ? '+' : ''}${earned.toLocaleString()}`
-  return `${shortDate(date)}: ${amount}${since ? ` since ${shortDate(since)}` : ''}, not shown`
+// Each rank's name, at the top of the part of its band that's on the graph. None in a
+// sliver too thin to hold it.
+const rankLabels = computed(() => {
+  const line = isApp.value ? 17 : 14
+  return rankBands.value.flatMap((band) => {
+    const top = Math.max(scaleY(band.ceil), padding.value)
+    return scaleY(band.floor) - top < line ? [] : [{ ...band, y: top + line - 2 }]
+  })
+})
+
+// ── The dot or bar that's pointed at ──
+const REACH = 30 // how far beside it still counts, in the drawing's units
+const pointed = ref(null) // { date, compared }
+
+const dots = computed(() => [
+  ...scaledPoints.value.map((p, i) => ({ ...p, date: sortedPointsInSeason.value[i].date, i, compared: false })),
+  ...overlayScaledPoints.value.map((p, i) => ({ ...p, date: overlayMapped.value[i].score.date, i, compared: true })),
+])
+function pointAt(evt) {
+  const { x, y } = svgPointFromEvent(evt)
+  const inBars = y > height.value - padding.value
+  let nearest = null
+  let least = Infinity
+  for (const dot of dots.value) {
+    if (inBars && dot.compared) continue // those have no bars
+    const beside = Math.abs(zoomX(dot.x) - x)
+    // Mostly the day counts; the height tells two lines apart.
+    const off = beside + (inBars ? 0 : Math.abs(zoomY(dot.y) - y) / 4)
+    if (beside <= REACH && off < least) [nearest, least] = [dot, off]
+  }
+  pointed.value = nearest && { date: nearest.date, compared: nearest.compared }
 }
+// A finger always leaves: what was tapped stays until the next tap.
+const leave = (evt) => evt.pointerType !== 'touch' && (pointed.value = null)
+
+const ownDay = computed(() => (pointed.value && !pointed.value.compared ? pointed.value.date : ''))
+const readout = computed(() => {
+  const at = pointed.value
+  const dot = at && dots.value.find((d) => d.date === at.date && d.compared === at.compared)
+  if (!dot) return null
+  const place = { x: dot.x, dotY: dot.y, date: dot.date }
+  if (dot.compared) {
+    return { ...place, y: overlayMapped.value[dot.i].score.y, season: props.overlayName, table: props.overlayTable }
+  }
+  // The ranked placement is where counting starts, not something earned.
+  const isPlacement = props.table.ranked && dot.i === 0
+  const earned = isPlacement ? 'Placement' : earnedText(earnedDays.value[dot.i])
+  return { ...place, y: sortedPointsInSeason.value[dot.i].y, earned, table: props.table }
+})
+function earnedText({ y, since, hidden }) {
+  const amount = `${y >= 0 ? '+' : ''}${y.toLocaleString()}`
+  const when = since ? `since ${shortDate(since)}` : 'that day'
+  return `${amount} ${when}${hidden && showPaceGraph.value && !isApp.value ? ', bar left out' : ''}`
+}
+// In percent: the drawing is scaled to the page.
+const readoutPlace = computed(() => ({
+  right: `${((padding.value + 6) / width.value) * 100}%`,
+  bottom: `${((svgHeight.value - height.value + padding.value + 6) / svgHeight.value) * 100}%`,
+}))
 </script>
 
 <style scoped src="./GraphDrawing.css"></style>

@@ -20,7 +20,9 @@
         </select>
       </label>
       <span v-if="overlaySeason" class="overlay-legend">
-        <span class="overlay-swatch"></span>{{ overlaySeason.name }} (overlay, aligned by day)
+        <span class="overlay-swatch"></span>{{ overlaySeason.name }} (overlay, aligned by day{{
+          byRank ? ' and rank' : ''
+        }})
       </span>
     </template>
   </div>
@@ -43,6 +45,7 @@ defineProps({
   selected: { type: String, default: '' },
   overlay: { type: String, default: '' },
   overlaySeason: { type: Object, default: null },
+  byRank: { type: Boolean, default: false }, // the seasons have different ranks
   disabled: { type: Boolean, default: false },
   disabledMessage: { type: String, default: '' },
 })
