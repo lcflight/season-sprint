@@ -4,7 +4,8 @@
       <label>
         Goal rank
         <select :value="selectedGoalIndex" @change="onSelectChange">
-          <option :value="-1">Select rank…</option>
+          <!-- Only for before there is a goal: it can be changed, not removed. -->
+          <option :value="-1" disabled>Select rank…</option>
           <option v-for="(opt, i) in reversedGoalOptions" :key="opt.badge || i" :value="opt.originalIndex">
             {{ opt.badge }} ({{ Number(opt.points).toLocaleString() }} {{ unit }})
           </option>

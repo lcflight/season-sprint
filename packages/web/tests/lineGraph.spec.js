@@ -216,13 +216,33 @@ describe('goals', () => {
     expect(account.goals).toEqual({ ranked: 'Bronze 3' })
   })
 
-  it('stops aiming when the picker goes back to "Select rank…"', async () => {
+  it('does not offer "Select rank…" as a goal (#241)', async () => {
     account.goals['world-tour'] = 'Platinum 4'
-    const vm = await open()
-    vm.onSelectGoal(-1)
+    await open()
+    expect(await graph.html()).toMatch(/<option[^>]* disabled[^>]*>Select rank…/)
+  })
+
+  it('offers the first rank that is still ahead as the next goal (#242)', async () => {
+    account.goals['world-tour'] = 'Gold 2'
+    const vm = await open({ storageKey: 'next-goal' })
+    await vm.addWinPoints(200000) // past Gold 1 and Platinum 4 too
     await nextTick()
-    expect([goal(vm), vm.chartGoal]).toEqual([undefined, null])
-    expect(account.goals['world-tour']).toBe('Platinum 4')
+    expect(vm.celebrating).toBe(true)
+    const next = vm.activeGoalOptions[vm.nextGoalIndex]
+    expect(next.points).toBeGreaterThan(200000)
+    expect(vm.activeGoalOptions[vm.nextGoalIndex - 1].points).toBeLessThanOrEqual(200000)
+    await vm.addWinPoints(444000)
+    expect(vm.nextGoalIndex).toBe(-1)
+  })
+
+  it('does not celebrate a passed goal picked elsewhere while a past season was on screen (#242)', async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    const vm = await open({ storageKey: 'picked-meanwhile' })
+    await look(vm, 'Season 11')
+    vm.goalSync.receive('Silver 1')
+    await look(vm, 'PRIME TIME')
+    await nextTick()
+    expect([goal(vm), vm.celebrating]).toEqual(['Silver 1', false])
   })
 
   it('follows a goal picked on another device, without celebrating one already passed', async () => {
@@ -269,9 +289,10 @@ describe('seasons', () => {
     await look(vm, 'Season 11')
     expect(vm.scaledPoints).toHaveLength(3)
     expect([vm.displayTitle, vm.activeUnit, vm.activeGoalOptions.at(-1).points]).toEqual(['Season 11', 'WP', 2400])
+    expect(await graph.html()).not.toContain('today-progress') // nor today's gain (#243)
     expect(graph.emitted.findLast(([name]) => name === 'read-only')).toEqual(['read-only', true])
     await vm.addWinPoints(5)
-    vm.onClear()
+    vm.deleteAll()
     expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON })
     await pick(vm, 'Emerald 1')
     expect(account.goals['world-tour']).toBe('Platinum 4')
@@ -447,44 +468,29 @@ describe('actions', () => {
     vi.stubGlobal('URL', { createObjectURL: (b) => ((blob = b), 'blob:x'), revokeObjectURL: vi.fn() })
     Object.assign(document, { createElement: () => link, body: { appendChild() {}, removeChild() {} } })
     vm.exportCSV()
-    expect(link).toMatchObject({ href: 'blob:x', download: 'line-data-2026-12-26.csv' })
+    expect(link).toMatchObject({ href: 'blob:x', download: 'line-data-world-tour-2026-12-26.csv' })
     expect(link.click).toHaveBeenCalledOnce()
     const lines = (await blob.text()).trim().split('\n')
     expect(lines).toEqual(['date,y', ...Object.entries({ ...LAST_SEASON, ...THIS_SEASON }).map((p) => p.join(','))])
   })
 
-  it('clears at once on a computer', async () => {
+  it.each([
+    ['a computer', false],
+    ['a phone', true],
+  ])('asks before deleting every score, on %s (#235)', async (_, app) => {
+    setAppModeForTests({ app })
     const vm = await open()
-    expect(vm.clearLabel).toBe('Clear')
-    vm.onClear()
+    expect(await graph.html()).not.toContain('Are you sure?')
+    vm.showDeleteModal = true
+    const html = (await graph.html()).replace(/\s+/g, ' ')
+    expect(html).toContain('Are you sure?')
+    expect(html).toMatch(/all 8 <strong[^>]*>World Tour<\/strong> records, from every season/)
+    vm.showDeleteModal = false
+    expect(vm.points).toHaveLength(8)
+    vm.showDeleteModal = true
+    vm.deleteAll()
+    expect(vm.showDeleteModal).toBe(false)
     await vi.waitFor(() => expect(account.saved()).toEqual({}))
-  })
-
-  it('asks for a second tap on a phone, for four seconds', async () => {
-    setAppModeForTests({ app: true })
-    const vm = await open()
-    vi.useRealTimers()
-    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vm.onClear()
-    expect(vm.clearLabel).toBe('Tap again to delete all 8 records')
-    vi.advanceTimersByTime(4000)
-    expect(vm.clearLabel).toBe('Delete all records')
-    vm.onClear()
-    expect(vm.points).toHaveLength(8)
-    vm.onClear()
-    expect(vm.points).toHaveLength(0)
-  })
-
-  it('forgets the first tap when the page is left', async () => {
-    setAppModeForTests({ app: true })
-    const vm = await open()
-    vi.useRealTimers()
-    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vm.onClear()
-    const waiting = vi.getTimerCount()
-    graph.stop()
-    expect(vi.getTimerCount()).toBe(waiting - 1)
-    expect(vm.points).toHaveLength(8)
   })
 
   it('imports into the scores already there, from its own window', async () => {
@@ -496,6 +502,18 @@ describe('actions', () => {
     vm.closeImportModal()
     expect(await graph.html()).not.toContain('class="dropzone"')
     expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON, '2026-12-24': 118000 })
+  })
+
+  it("keeps this season as it is when importing another season's scores (#245)", async () => {
+    account.reset()
+    const vm = await open()
+    vm.openImportModal()
+    expect(await graph.html()).not.toContain('Widen the season range')
+    await vm.onImportedRows(Object.entries(LAST_SEASON).map(([date, y]) => ({ date, y })))
+    await nextTick()
+    expect([vm.viewedStart, vm.viewedEnd]).toEqual(['2026-10-20', '2027-02-03'])
+    expect([vm.plan.total, vm.scaledPoints.length]).toEqual([0, 0])
+    expect(account.saved()).toEqual(LAST_SEASON)
   })
 
   it('waits for the import window to close before celebrating', async () => {
@@ -519,7 +537,7 @@ describe('actions', () => {
 
     it('all of them with scores this season', async () => {
       await open()
-      expect(await enabled()).toEqual(['View points (5)', 'Export CSV', 'Import CSV', 'Clear'])
+      expect(await enabled()).toEqual(['View points (5)', 'Export CSV', 'Import CSV', 'Delete all records'])
     })
     it('only looking and exporting in a past season', async () => {
       await look(await open(), 'Season 11')

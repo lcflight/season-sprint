@@ -2,11 +2,14 @@
 // smaller screens, other brightness, a mouse pointer over the number (#288, #289).
 // The pictures are made here from the 1440p screenshots in fixtures/tracker, as
 // there are no real 1080p ones.
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { buildTemplates, readFrame } from '@/tracker/screenReader'
 import { decodePng, sourceOf } from './helpers/png'
+
+// Reads hundreds of pictures; GitHub's computers need about as long as the usual 5 seconds.
+vi.setConfig({ testTimeout: 30_000 })
 
 const TEMPLATES = path.resolve(__dirname, '../../tracker-templates')
 const FIXTURES = path.resolve(__dirname, 'fixtures')

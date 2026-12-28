@@ -30,6 +30,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
   let unsent = (user && loadStateWithKey(unsentKey())) || ''
   let badge = unsent
   let sending = false
+  let isNews = false // `badge` was changed on another device, and hasn't been shown yet
   let changes = 0 // tells an answer that's been overtaken by a newer goal
   // True once the account's goal is known, or couldn't be fetched.
   const settled = ref(false)
@@ -46,6 +47,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
       user = now
       unsent = (user && loadStateWithKey(unsentKey())) || ''
       badge = unsent
+      isNews = false
       changes++
     }
     if (!user) return
@@ -93,6 +95,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
     if (next === badge) return
     badge = next
     if (ready.value) show(badge, { live: settled.value })
+    else isNews = settled.value
   }
 
   async function sync() {
@@ -113,7 +116,11 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
     }
   }
 
-  watch(ready, (r) => r && badge && show(badge, { live: false }))
+  watch(ready, (r) => {
+    if (!r || !badge) return
+    show(badge, { live: isNews })
+    isNews = false
+  })
 
   return { settled, pick, receive, sync }
 }
