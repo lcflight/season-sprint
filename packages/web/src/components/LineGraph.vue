@@ -318,6 +318,7 @@ import { useToday } from '@/composables/useToday'
 import { useFlags } from '@/composables/useFlags'
 import { dailyPlan } from '@/utils/dailyPlan'
 import { useAppMode } from '@/composables/useAppMode'
+import { useBackCloses } from '@/composables/useBackCloses'
 import { useGoalCelebration } from '@/composables/useGoalCelebration'
 import { useGraphGoal } from '@/composables/useGraphGoal'
 import { useChartSize } from '@/composables/useChartSize'
@@ -531,6 +532,14 @@ const { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabe
   points,
   clearPoints,
 })
+
+useBackCloses(
+  computed(() => isApp.value && (adding.value || showImportModal.value)),
+  () => {
+    adding.value = false
+    closeImportModal()
+  },
+)
 
 // Chart geometry (domains, scales, line/projection paths, pace sub-graph data).
 // Pure reactive derivations — see useChartGeometry.

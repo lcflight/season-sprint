@@ -21,12 +21,12 @@
         <path v-else d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
       </svg>
     </button>
-    <button v-if="addLabel" type="button" class="aab-add" @click="adding = true">{{ addLabel }}</button>
+    <button v-if="addLabel" type="button" class="aab-add" @click="add">{{ addLabel }}</button>
   </nav>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppMode } from '@/composables/useAppMode'
 
@@ -34,6 +34,14 @@ const route = useRoute()
 const router = useRouter()
 const { activeView, adding, addLabel } = useAppMode()
 const onRecords = computed(() => activeView.value === 'records')
+
+// This button is right under the sheet's Save: the second tap of a double one lands here.
+const DOUBLE_TAP_MS = 500
+let closedAt = -Infinity
+watch(adding, (open) => !open && (closedAt = performance.now()), { flush: 'sync' })
+function add() {
+  if (performance.now() - closedAt > DOUBLE_TAP_MS) adding.value = true
+}
 
 function toggle() {
   if (!onRecords.value) router.push({ path: route.path, query: { view: 'records' } })
