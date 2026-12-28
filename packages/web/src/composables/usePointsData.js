@@ -45,7 +45,8 @@ export function usePointsData({
   // Treat a missing mode as 'world-tour' for backward-compat with old payloads.
   const matchesMode = (payload) => (payload?.mode ?? 'world-tour') === mode
   const points = reactive([])
-  const isLoading = ref(false)
+  // From the start: the page waits for the seasons before it asks for the scores.
+  const isLoading = ref(true)
   // True once the saved points are in: before that an empty list means nothing.
   const isLoaded = ref(false)
   const loadError = ref('')
@@ -204,7 +205,7 @@ export function usePointsData({
       if (mine !== sync) return
       isAuthenticated.value = !e.signedOut
       if (e.signedOut) return
-      loadError.value = 'Failed to load data. Please refresh to try again.'
+      loadError.value = 'Failed to load data.'
       console.error('Failed to load points from API', e)
     } finally {
       if (mine === sync) isLoading.value = false

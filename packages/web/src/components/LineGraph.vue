@@ -3,7 +3,7 @@
     <header v-if="!isApp" class="lg-header">
       <h2 v-if="gamemode" class="lg-gamemode">{{ gamemode }}</h2>
       <h2 class="lg-season-title">
-        {{ displayTitle }}
+        {{ displayTitle || '\u00a0' }}
         <span v-if="isViewingPastSeason" class="readonly-badge">read-only</span>
       </h2>
       <div v-if="activeDisclaimer" class="lg-disclaimer">
@@ -109,6 +109,7 @@
       :season-name="displayTitle"
       :read-only="isViewingPastSeason"
       :fans="!!seasonGoals.fans"
+      :style="isLoaded ? null : { visibility: 'hidden' }"
       @select-goal="onSelectGoal"
     />
     <AppAddSheet
@@ -186,7 +187,7 @@
     <div v-if="isSeasonValid && !showPlaceholder" v-show="inView('home')" ref="chartFrame" class="chart-wrapper">
       <!-- In-graph overlays: today's gain (top-left), live DB status (top-right) -->
       <div v-if="!isApp" class="graph-overlay">
-        <div class="today-progress">
+        <div v-if="isLoaded" class="today-progress">
           <template v-if="todayPoint">
             <span class="today-label">Today</span>
             <span class="today-value" :class="{ 'today-loss': todayGain < 0 }"
@@ -241,7 +242,10 @@
       />
       <div v-if="isLoading || loadError" class="chart-overlay">
         <span v-if="isLoading" class="chart-overlay-text">Loading data...</span>
-        <span v-if="loadError" class="chart-overlay-text chart-overlay-error">{{ loadError }}</span>
+        <div v-if="loadError" class="chart-overlay-text chart-overlay-error" role="alert">
+          {{ loadError }}
+          <button type="button" @click="reloadScores">Try again</button>
+        </div>
       </div>
       <GoalSlam
         v-if="celebrating && selectedGoal"
@@ -555,8 +559,11 @@ const reloadSeasons = () => openCurrentSeason(isEntering)
 watch(todayKey, reloadSeasons)
 function onVisibility() {
   pageHidden.value = document.hidden
-  if (!document.hidden && isSeasonUnknown.value) reloadSeasons()
+  if (document.hidden) return
+  if (isSeasonUnknown.value) reloadSeasons()
+  if (loadError.value) reloadScores()
 }
+const reloadScores = () => Promise.all([loadPointsFromAPI(), goalSync.sync()])
 onMounted(() => document.addEventListener('visibilitychange', onVisibility))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibility))
 
@@ -675,7 +682,7 @@ onMounted(async () => {
   await nextTick()
   controlsMounted.value = true
   // Load points from D1
-  await Promise.all([loadPointsFromAPI(), goalSync.sync()])
+  await reloadScores()
   // Emit initial after load tick
   requestAnimationFrame(() => emit('win-points', currentWinPoints.value))
 })
@@ -688,8 +695,7 @@ try {
   watch(userId, (id) => {
     if (id && (id !== shown || !isAuthenticated.value)) {
       shown = id
-      loadPointsFromAPI()
-      goalSync.sync()
+      reloadScores()
     }
   })
 } catch (_) {
