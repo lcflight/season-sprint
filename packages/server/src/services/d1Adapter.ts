@@ -45,5 +45,6 @@ export function createD1Adapter(d1: D1Database): PrismaD1 {
       fixColumnTypes(await startTransaction(isolationLevel));
     return adapter;
   };
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- mistakes the database inside it for one made here
   return factory;
 }

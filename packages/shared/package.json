@@ -12,7 +12,7 @@
     "test": "echo \"no tests\" && exit 0"
   },
   "dependencies": {
-    "zod": "^3.23.8"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

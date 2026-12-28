@@ -65,7 +65,11 @@ export const resolveAuth: MiddlewareHandler<Env> = async (c, next) => {
   // 3. Clerk
   const auth = getAuth(c);
 
-  if (!auth?.isAuthenticated || !auth.userId) {
+  // Only someone signed in: Clerk also vouches for apps' tokens and its own API
+  // keys, which carry a user too but weren't given full access to the account.
+  // (Its types claim this is always a session.)
+  const kind: string = auth.tokenType;
+  if (kind !== "session_token" || !auth.isAuthenticated || !auth.userId) {
     return c.text("Unauthorized", 401);
   }
 

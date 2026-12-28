@@ -16,7 +16,7 @@ const page = (rows: Rows) =>
 const without = (name: string) => Object.fromEntries(Object.entries(WIKI).filter(([n]) => n !== name));
 
 let d1: D1Database;
-let log: MockInstance<unknown[], void>;
+let log: MockInstance<typeof console.error>;
 const answer = (body: string, status = 200) => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(body, { status }))));
 };
