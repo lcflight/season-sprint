@@ -58,35 +58,35 @@
 </g>
 <path d="M24,376 L576,24" class="proj proj-total">
 </path>
-<path d="M364.48598130841117,263.3978494623656 L576,24" class="proj proj-from-last">
+<path d="M367.6981132075472,263.3978494623656 L576,24" class="proj proj-from-last">
 </path>
-<path d="M24,376 L65.27102803738318,362.752688172043 L122.01869158878505,336.258064516129 L183.9252336448598,310.7096774193548 L261.30841121495325,283.26881720430106 L364.48598130841117,263.3978494623656" class="line">
+<path d="M24,376 L65.66037735849056,362.752688172043 L122.94339622641509,336.258064516129 L185.43396226415095,310.7096774193548 L263.54716981132077,283.26881720430106 L367.6981132075472,263.3978494623656" class="line">
 </path>
 <g class="point">
-<circle cx="65.27102803738318" cy="362.752688172043" r="3">
+<circle cx="65.66037735849056" cy="362.752688172043" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="122.01869158878505" cy="336.258064516129" r="3">
+<circle cx="122.94339622641509" cy="336.258064516129" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="183.9252336448598" cy="310.7096774193548" r="3">
+<circle cx="185.43396226415095" cy="310.7096774193548" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="261.30841121495325" cy="283.26881720430106" r="3">
+<circle cx="263.54716981132077" cy="283.26881720430106" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="364.48598130841117" cy="263.3978494623656" r="3">
+<circle cx="367.6981132075472" cy="263.3978494623656" r="3">
 </circle>
 </g>
 </g>
 </g>
 <text class="app-date" x="24" y="394" text-anchor="start">Oct 20</text>
-<text class="app-date" x="576" y="394" text-anchor="end">Feb 4</text>
-<text class="app-date" x="369.6448598130841" y="394" text-anchor="middle">Today</text>
+<text class="app-date" x="576" y="394" text-anchor="end">Feb 3</text>
+<text class="app-date" x="372.90566037735846" y="394" text-anchor="middle">Today</text>
 <rect class="interaction-overlay" x="24" y="24" width="552" height="352">
 </rect>
 </svg>

@@ -8,7 +8,7 @@ import { requestAccountDeletion, getAuthorizationHeader } from '@/services/api'
 import { getClerkUser } from '@/services/clerk'
 
 const checking = ref(true)
-const authHeader = ref('')
+const signedIn = ref(false)
 const accountEmail = ref('')
 const reason = ref('')
 const submitting = ref(false)
@@ -16,8 +16,8 @@ const submitted = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-  authHeader.value = (await getAuthorizationHeader()) || ''
-  if (authHeader.value) {
+  signedIn.value = !!(await getAuthorizationHeader())
+  if (signedIn.value) {
     // Best-effort — only resolves for a real Clerk session, not the local
     // dev-token bypass. Purely cosmetic (confirms which account you're
     // about to delete); the server derives the real email from the session
@@ -32,7 +32,10 @@ async function submit() {
   error.value = ''
   submitting.value = true
   try {
-    await requestAccountDeletion(reason.value.trim(), authHeader.value)
+    // Fetched now, not when the page opened: it's only good for about a minute.
+    const auth = await getAuthorizationHeader()
+    if (!auth) throw new Error("You're signed out. Sign in again to request deletion.")
+    await requestAccountDeletion(reason.value.trim(), auth)
     submitted.value = true
   } catch (e) {
     error.value = e?.message || 'Something went wrong — try again.'
@@ -61,7 +64,7 @@ async function submit() {
         </p>
       </template>
 
-      <template v-else-if="!authHeader">
+      <template v-else-if="!signedIn">
         <p>
           Sign in to request deletion of your own account — this confirms it's really you asking, not someone typing in
           your email address.

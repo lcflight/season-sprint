@@ -44,10 +44,11 @@ export function useSeasons() {
   }
 
   // The wiki ends a season on the day the next one starts. That day's score is
-  // from the new season, so the old one stops the day before.
+  // from the new season, so the old one stops the day before: also the last one
+  // listed, whose next season isn't on the wiki yet.
   function endBeforeNext(list) {
     list.forEach((s, i) => {
-      if (list[i + 1]?.startMs !== s.endMs) return
+      if (s.upcoming || (list[i + 1] && list[i + 1].startMs !== s.endMs)) return
       s.end = formatDate(addDays(s.end, -1))
       s.endMs = dateToMs(s.end)
     })

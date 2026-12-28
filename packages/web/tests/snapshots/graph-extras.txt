@@ -59,32 +59,32 @@
 </g>
 <path d="M40,360 L560,40" class="proj proj-total">
 </path>
-<path d="M360.74766355140184,257.63440860215053 L560,40" class="proj proj-from-last">
+<path d="M363.77358490566036,257.63440860215053 L560,40" class="proj proj-from-last">
 </path>
-<path d="M40,360 L560,152.40951075131983 L560,206.56355142488854 L40,360 Z" class="deviation-wedge">
+<path d="M40,360 L560,154.34960878168127 L560,207.9975369255905 L40,360 Z" class="deviation-wedge">
 </path>
-<path d="M40,360 L560,179.4865310881042" class="proj proj-average-pace">
+<path d="M40,360 L560,181.1735728536359" class="proj proj-average-pace">
 </path>
-<path d="M40,360 L78.8785046728972,347.95698924731187 L132.33644859813086,323.8709677419355 L190.65420560747663,300.64516129032256 L263.5514018691589,275.6989247311828 L360.74766355140184,257.63440860215053" class="line">
+<path d="M40,360 L79.24528301886792,347.95698924731187 L133.20754716981133,323.8709677419355 L192.0754716981132,300.64516129032256 L265.66037735849056,275.6989247311828 L363.77358490566036,257.63440860215053" class="line">
 </path>
 <g class="point">
-<circle cx="78.8785046728972" cy="347.95698924731187" r="3">
+<circle cx="79.24528301886792" cy="347.95698924731187" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="132.33644859813086" cy="323.8709677419355" r="3">
+<circle cx="133.20754716981133" cy="323.8709677419355" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="190.65420560747663" cy="300.64516129032256" r="3">
+<circle cx="192.0754716981132" cy="300.64516129032256" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="263.5514018691589" cy="275.6989247311828" r="3">
+<circle cx="265.66037735849056" cy="275.6989247311828" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="360.74766355140184" cy="257.63440860215053" r="3">
+<circle cx="363.77358490566036" cy="257.63440860215053" r="3">
 </circle>
 </g>
 </g>
@@ -109,30 +109,30 @@
 <line class="pace-zero-line" x1="40" x2="560" y1="436" y2="436">
 </line>
 <text class="pace-zero-label" x="42" y="433">0</text>
-<path d="M78.8785046728972,428.7676767676768 L132.33644859813086,428.5 L190.65420560747663,428.0263157894737 L263.5514018691589,427.016393442623 L360.74766355140184,423.6585365853658" class="pace-line pace-line-required">
+<path d="M79.24528301886792,428.6938775510204 L133.20754716981133,428.41379310344826 L192.0754716981132,427.92 L265.66037735849056,426.8666666666667 L363.77358490566036,423.35" class="pace-line pace-line-required">
 </path>
-<line class="pace-line pace-line-required" x1="360.74766355140184" y1="423.6585365853658" x2="560" y2="423.6585365853658">
+<line class="pace-line pace-line-required" x1="363.77358490566036" y1="423.35" x2="560" y2="423.35">
 </line>
-<path d="M78.8785046728972,408 L132.33644859813086,380 L190.65420560747663,382 L263.5514018691589,378 L360.74766355140184,394" class="pace-line pace-line-earned">
+<path d="M79.24528301886792,408 L133.20754716981133,380 L192.0754716981132,382 L265.66037735849056,378 L363.77358490566036,394" class="pace-line pace-line-earned">
 </path>
 <g class="pace-point pace-point-earned">
-<circle cx="78.8785046728972" cy="408" r="2.5">
+<circle cx="79.24528301886792" cy="408" r="2.5">
 </circle>
 </g>
 <g class="pace-point pace-point-earned">
-<circle cx="132.33644859813086" cy="380" r="2.5">
+<circle cx="133.20754716981133" cy="380" r="2.5">
 </circle>
 </g>
 <g class="pace-point pace-point-earned">
-<circle cx="190.65420560747663" cy="382" r="2.5">
+<circle cx="192.0754716981132" cy="382" r="2.5">
 </circle>
 </g>
 <g class="pace-point pace-point-earned">
-<circle cx="263.5514018691589" cy="378" r="2.5">
+<circle cx="265.66037735849056" cy="378" r="2.5">
 </circle>
 </g>
 <g class="pace-point pace-point-earned">
-<circle cx="360.74766355140184" cy="394" r="2.5">
+<circle cx="363.77358490566036" cy="394" r="2.5">
 </circle>
 </g>
 <text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Fans / Day</text>

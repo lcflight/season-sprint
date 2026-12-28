@@ -4,6 +4,8 @@ import { useGoalSync } from '@/composables/useGoalSync'
 
 const api = vi.hoisted(() => ({ getGoals: vi.fn(), setGoal: vi.fn(), getAuthorizationHeader: vi.fn() }))
 vi.mock('@/services/api', () => api)
+const who = vi.hoisted(() => ({ user: 'ann' }))
+vi.mock('@/services/scoreSync', () => ({ currentUser: () => who.user }))
 
 const store = new Map()
 vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) })
@@ -12,19 +14,25 @@ let account // the server's goals
 /** One browser with the app open. */
 function open({ local = '', ready = ref(true) } = {}) {
   const shown = []
+  const browser = { goal: local }
   const d = useGoalSync({
     mode: 'ranked',
     ready,
-    localBadge: () => shown.at(-1)?.[0] ?? local,
-    show: (badge, { live }) => shown.push([badge, live]),
+    localBadge: () => browser.goal,
+    show(badge, { live }) {
+      browser.goal = badge
+      shown.push([badge, live])
+    },
+    forget: () => (browser.goal = ''),
   })
-  return { ...d, shown, ready }
+  return { ...d, shown, ready, browser }
 }
 
 describe('useGoalSync', () => {
   beforeEach(() => {
     store.clear()
     account = {}
+    who.user = 'ann'
     api.getAuthorizationHeader.mockReset().mockResolvedValue('Bearer t')
     api.getGoals.mockReset().mockImplementation(async () => ({ ...account }))
     api.setGoal.mockReset().mockImplementation(async (mode, badge) => {
@@ -112,6 +120,74 @@ describe('useGoalSync', () => {
     const d = open({ local: 'Silver 1' })
     await d.sync()
     expect(d.settled.value).toBe(true)
+    expect(api.setGoal).not.toHaveBeenCalled()
+  })
+
+  describe('when somebody else signs in on the same browser', () => {
+    /** Ann uses the app, with 'Silver 1' as her goal; then Bob signs in. */
+    async function annThenBob() {
+      await open({ local: 'Silver 1' }).sync()
+      who.user = 'bob'
+      account = {}
+      api.setGoal.mockClear()
+    }
+
+    it("doesn't give them the first person's goal", async () => {
+      await annThenBob()
+      const d = open({ local: 'Silver 1' })
+      await d.sync()
+      expect([account, d.browser.goal]).toEqual([{}, ''])
+    })
+
+    it("doesn't replace their goal with one the first person never got sent", async () => {
+      api.setGoal.mockRejectedValueOnce(new Error('offline'))
+      await open().pick('Diamond 4')
+      who.user = 'bob'
+      account = { ranked: 'Gold 2' }
+      const bob = open({ local: 'Diamond 4' })
+      await bob.sync()
+      expect([account.ranked, bob.browser.goal]).toEqual(['Gold 2', 'Gold 2'])
+      // It's still there for Ann.
+      who.user = 'ann'
+      account = { ranked: 'Bronze 1' }
+      const ann = open({ local: 'Gold 2' })
+      await ann.sync()
+      expect([account.ranked, ann.browser.goal]).toEqual(['Diamond 4', 'Diamond 4'])
+    })
+
+    it('keeps what they pick before the goals are in', async () => {
+      await annThenBob()
+      const d = open({ local: 'Gold 1' })
+      await d.pick('Gold 1')
+      await d.sync()
+      expect([account.ranked, d.browser.goal]).toEqual(['Gold 1', 'Gold 1'])
+    })
+
+    it('notices without the page being opened again', async () => {
+      account.ranked = 'Silver 1'
+      const d = open()
+      await d.sync()
+      who.user = 'bob'
+      account = {}
+      await d.sync()
+      expect([account, d.browser.goal]).toEqual([{}, ''])
+    })
+
+    it("doesn't send a pick with the next person's sign-in", async () => {
+      const d = open()
+      let signIn
+      api.getAuthorizationHeader.mockReturnValueOnce(new Promise((r) => (signIn = r)))
+      const sent = d.pick('Diamond 4')
+      who.user = 'bob'
+      signIn('Bearer bob')
+      await sent
+      expect(api.setGoal).not.toHaveBeenCalled()
+    })
+  })
+
+  it("doesn't send this browser's goal when it can't tell who is signed in", async () => {
+    who.user = null
+    await open({ local: 'Silver 1' }).sync()
     expect(api.setGoal).not.toHaveBeenCalled()
   })
 })

@@ -2,6 +2,9 @@ import { ref, watch } from 'vue'
 import { isValidDateStr, formatDate, addDays } from '@/utils/date'
 import { saveStateWithKey, loadStateWithKey } from '@/utils/storage'
 
+// Saved while no goal is picked: the points of no rank.
+export const NO_GOAL = 10
+
 /**
  * Manages graph settings persistence (localStorage).
  *
@@ -13,7 +16,7 @@ export function useGraphSettings(storageKey) {
   const seasonEnd = ref(formatDate(addDays(today, 30)))
   const seasonTitle = ref('')
 
-  const goalWinPoints = ref(10)
+  const goalWinPoints = ref(NO_GOAL)
   const selectedGoalIndex = ref(-1)
   // Scale the saved goal is on: '' = old World Tour win points (or never
   // checked), 'fans' = the first Season 12 fans table (every badge one

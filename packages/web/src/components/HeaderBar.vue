@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { SignedIn } from '@clerk/vue'
 import UserMenu from '@/components/UserMenu.vue'
@@ -16,16 +17,17 @@ const route = useRoute()
 // underneath the prompt without dismissing it. This also keeps the switcher out
 // of the signed-out view, where the shell never mounts.
 const { isDashboardVisible } = useOnboarding()
+const showModes = computed(() => !!route.meta.modeSwitcher && isDashboardVisible.value)
 </script>
 
 <template>
-  <div class="header-bar">
+  <div class="header-bar" :class="{ 'with-modes': showModes }">
     <router-link to="/" class="brand" aria-label="Go to home">
       <img src="/logo-transparent.svg" alt="Season Sprint logo" class="brand-logo" />
       <span class="brand-text"><span class="brand-accent">THE</span>&nbsp;FINALS</span> <span class="brand-sep">|</span>
       <span class="brand-text">Season Sprint</span>
     </router-link>
-    <ModeSwitcher v-if="route.meta.modeSwitcher && isDashboardVisible" class="header-mode" />
+    <ModeSwitcher v-if="showModes" class="header-mode" />
     <div class="user-actions">
       <template v-if="clerkEnabled">
         <SignedIn>
@@ -101,16 +103,27 @@ const { isDashboardVisible } = useOnboarding()
   color: var(--primary);
 }
 
-/* Mode switcher sits centered in the title bar; size it to its segments
-   rather than the full-width pill it uses when standalone. */
+/* Mode switcher sits centered in the title bar. */
 .header-mode {
   flex: 0 0 auto;
 }
-.header-mode :deep(.mode-switch) {
-  width: auto;
-  margin: 0;
+/* No room for the title beside the switcher: the logo stays, and the switcher is
+   only as wide as its words. It's the switcher's own root element, so two classes
+   are needed to win from its own style. */
+@media (max-width: 1140px) {
+  .with-modes .brand-text,
+  .with-modes .brand-sep {
+    display: none;
+  }
+  .header-mode.mode-switch {
+    width: auto;
+    margin: 0;
+  }
+  .header-mode :deep(.mode-seg) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
 }
-
 .user-actions {
   display: flex;
   flex: 1 1 0;
@@ -126,7 +139,22 @@ const { isDashboardVisible } = useOnboarding()
     font-size: 12px;
   }
 }
-
+@media (max-width: 400px) {
+  .with-modes .brand-logo {
+    height: 34px;
+  }
+  .header-mode :deep(.mode-seg) {
+    gap: 4px;
+    padding: 0 7px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+}
+@media (max-width: 350px) {
+  .header-mode :deep(.mode-soon) {
+    display: none;
+  }
+}
 .actions {
   display: flex;
   gap: 10px;

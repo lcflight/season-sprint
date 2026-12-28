@@ -37,24 +37,24 @@
 <line x1="560" x2="560" y1="40" y2="360">
 </line>
 </g>
-<path d="M103.17757009345794,136 L560,40" class="proj proj-total">
+<path d="M103.77358490566039,136 L560,40" class="proj proj-total">
 </path>
-<path d="M336.4485981308411,103.99999999999999 L560,40" class="proj proj-from-last">
+<path d="M339.2452830188679,103.99999999999999 L560,40" class="proj proj-from-last">
 </path>
-<path d="M40,136 L103.17757009345794,136" class="placement-baseline">
+<path d="M40,136 L103.77358490566039,136" class="placement-baseline">
 </path>
-<path d="M103.17757009345794,136 L190.65420560747663,77.33333333333334 L336.4485981308411,103.99999999999999" class="line">
+<path d="M103.77358490566039,136 L192.0754716981132,77.33333333333334 L339.2452830188679,103.99999999999999" class="line">
 </path>
 <g class="point">
-<circle cx="103.17757009345794" cy="136" r="3">
+<circle cx="103.77358490566039" cy="136" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="190.65420560747663" cy="77.33333333333334" r="3">
+<circle cx="192.0754716981132" cy="77.33333333333334" r="3">
 </circle>
 </g>
 <g class="point">
-<circle cx="336.4485981308411" cy="103.99999999999999" r="3">
+<circle cx="339.2452830188679" cy="103.99999999999999" r="3">
 </circle>
 </g>
 </g>
@@ -79,15 +79,15 @@
 <line class="pace-zero-line" x1="40" x2="560" y1="417.875" y2="417.875">
 </line>
 <text class="pace-zero-label" x="42" y="414.875">0</text>
-<path d="M103.17757009345794,417.1808510638298 L190.65420560747663,417.54111842105266 L336.4485981308411,416.92934782608694" class="pace-line pace-line-required">
+<path d="M103.77358490566039,417.1733870967742 L192.0754716981132,417.53666666666663 L339.2452830188679,416.90833333333336" class="pace-line pace-line-required">
 </path>
-<line class="pace-line pace-line-required" x1="336.4485981308411" y1="416.92934782608694" x2="560" y2="416.92934782608694">
+<line class="pace-line pace-line-required" x1="339.2452830188679" y1="416.90833333333336" x2="560" y2="416.90833333333336">
 </line>
-<rect class="pace-bar-earned" x="101.4766355140187" y="417.875" width="3.401869158878504" height="0">
+<rect class="pace-bar-earned" x="102.05660377358491" y="417.875" width="3.433962264150943" height="0">
 </rect>
-<rect class="pace-bar-earned" x="188.95327102803736" y="378" width="3.401869158878504" height="39.875">
+<rect class="pace-bar-earned" x="190.35849056603774" y="378" width="3.433962264150943" height="39.875">
 </rect>
-<rect class="pace-bar-earned" x="334.74766355140184" y="417.875" width="3.401869158878504" height="18.125">
+<rect class="pace-bar-earned" x="337.5283018867924" y="417.875" width="3.433962264150943" height="18.125">
 </rect>
 <text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Pts / Day</text>
 <text class="pace-legend" x="556" y="382" text-anchor="end">
