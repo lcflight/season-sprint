@@ -1,0 +1,3 @@
+# Keep this file: Render looks for it here to choose pnpm, and otherwise installs
+# with npm, which fails. The real lock file is the one in the root.
+lockfileVersion: '9.0'
