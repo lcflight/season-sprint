@@ -21,7 +21,7 @@ vi.mock('@/composables/useScreenTracker', () => ({
   }),
 }))
 
-let whole // the words of the whole card
+let whole // the whole card's html
 async function text(notice) {
   vi.stubGlobal('window', { location: { origin: 'https://example.test' } })
   vi.stubGlobal('navigator', { userAgent: '' }) // Node 20 has none
@@ -29,7 +29,7 @@ async function text(notice) {
   const { default: Card } = await import('@/components/ScreenTrackerCard.vue')
   const html = await renderToString(createSSRApp(Card))
   vi.unstubAllGlobals()
-  whole = html.replace(/<!--.*?-->|<[^>]+>/gs, '').replace(/\s+/g, ' ')
+  whole = html.replace(/\s+/g, ' ')
   const status = html.match(/<div role="status"[^>]*>(.*?)<\/div>/s)[1]
   return status
     .replace(/<!--.*?-->|<[^>]+>/gs, '')
