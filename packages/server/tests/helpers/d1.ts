@@ -3,6 +3,19 @@ import path from "path";
 import { Miniflare } from "miniflare";
 import { afterEach } from "vitest";
 
+// Miniflare waits here for each answer from its helper thread, which first sets a
+// flag and then sends a wake-up. On a busy computer the wake-up for one answer can
+// arrive during the wait for the next, which then fails for want of an answer
+// ("AssertionError: false == true"). So keep waiting until the flag is set.
+const wait = Atomics.wait.bind(Atomics) as (...args: unknown[]) => "ok" | "not-equal" | "timed-out";
+Atomics.wait = ((flags: Int32Array, index: number, value: number, timeout?: number) => {
+  let result = wait(flags, index, value, timeout);
+  while (timeout === undefined && result === "ok" && Atomics.load(flags, index) === value) {
+    result = wait(flags, index, value);
+  }
+  return result;
+}) as typeof Atomics.wait;
+
 const running: Miniflare[] = [];
 
 // Miniflare starts database processes that outlive the tests, for good, unless
@@ -26,9 +39,6 @@ export async function applySql(d1: D1Database, sql: string) {
     .split(";")
     .map((s) => s.replace(/\s+/g, " ").trim())
     .filter((s) => s.length > 0);
-  // exec() rather than a batch of prepare()s: on a busy computer prepare()
-  // now and then fails inside Miniflare ("AssertionError: false == true"),
-  // and this was nearly every such call. The tests' own can still hit it.
   if (statements.length) await d1.exec(statements.join("\n"));
 }
 
