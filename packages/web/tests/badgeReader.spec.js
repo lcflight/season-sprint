@@ -259,3 +259,38 @@ describe('ranked badges (same learning, own templates)', () => {
     expect(resolveRankedRead({ bank, badge: { ...gold(), tier: null }, value: 189, answers }).total).toBe(null)
   })
 })
+
+describe("this run's answer (#251)", () => {
+  const desc = (v) => Array.from({ length: 672 }, (_, i) => (i % 7 < 3 ? v : 255 - v))
+  const mine = desc(200)
+  const memory = (metal, d) => ({ ...emptyMemory(), metals: { [metal]: { desc: d, n: 3, source: 'learned' } } })
+  const answer = (label, inRank, d = mine) => ({ desc: d, label, inRank })
+
+  it('settles a badge whose metal is known but whose tier number is unreadable', () => {
+    const badge = { desc: mine, tier: null }
+    const args = { mem: memory('Platinum', mine), badge }
+    expect(resolveCapRead({ ...args, value: 6450 }).why).toMatch(/tier number is unreadable/)
+    const answers = [answer('Platinum 4', 6450)]
+    expect(resolveCapRead({ ...args, value: 6450, answers })).toMatchObject({ label: 'Platinum 4', source: 'answer' })
+    expect(resolveCapRead({ ...args, value: 9000, answers }).label).toBe('Platinum 4')
+    // Lower fans mean a promotion: which one isn't known, so ask, and go by the newest answer.
+    expect(resolveCapRead({ ...args, value: 100, answers }).total).toBe(null)
+    answers.push(answer('Platinum 3', 100))
+    expect(resolveCapRead({ ...args, value: 300, answers }).label).toBe('Platinum 3')
+  })
+  it('goes before a badge learned wrong, but not before a better match', () => {
+    const answers = [answer('Platinum 4', 6450)]
+    const almost = mine.map((v, i) => (i % 40 === 0 ? 128 : v))
+    const wrong = { mem: memory('Silver', almost), badge: { desc: mine, tier: 4 }, value: 6450 }
+    expect(resolveCapRead(wrong).total).toBe(null)
+    expect(resolveCapRead({ ...wrong, answers }).label).toBe('Platinum 4')
+    // Promoted since to a badge that looks much the same and is known.
+    const next = { mem: memory('Diamond', almost), badge: { desc: almost, tier: 4 }, value: 50, answers }
+    expect(resolveCapRead(next)).toMatchObject({ label: 'Diamond 4', source: 'template' })
+  })
+  it('in Ranked, holds without a tier number only for the same score', () => {
+    const args = { bank: memory('Gold', mine), badge: { desc: mine, tier: null }, answers: [answer('Gold 2', 189)] }
+    expect(resolveRankedRead({ ...args, value: 189 }).total).toBe(25189)
+    expect(resolveRankedRead({ ...args, value: 400 }).total).toBe(null)
+  })
+})

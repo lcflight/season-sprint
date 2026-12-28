@@ -133,6 +133,40 @@ describe('at 1920x1080', () => {
   }
 })
 
+describe('the post-match panel (#291)', () => {
+  const POST = { 'tracker/post_5736': '5736 / 8000', 'tracker/post_countup_5556': '5556 / 8000' }
+  const spots = [
+    [0, 0],
+    [0.3, 0.4],
+    [0.7, 1.3],
+    [1.6, 1.7],
+  ]
+  it.each([1440, 1200, 1080])('is read at %ip', (height) => {
+    for (const [name, want] of Object.entries(POST)) {
+      const img = load(name)
+      for (const [dx, dy] of spots) {
+        expect(numbers(read(capture(img, { scale: height / 1440, dx, dy }))), name).toBe(want)
+      }
+    }
+  })
+  it.each([1440, 1080, 960])('is never read wrong at %ip with a pointer on it or a digit hidden', (height) => {
+    const clean = load('tracker/post_5736')
+    let right = 0
+    const check = (img, what) => {
+      const r = read(capture(img, { scale: height / 1440 }))
+      if (!accepted(r)) return
+      expect(numbers(r), what).toBe('5736 / 8000')
+      right++
+    }
+    for (let x = 1170; x < 1345; x += 9) {
+      const copy = () => ({ ...clean, data: clean.data.slice() })
+      check(pointer(copy(), x, 698 + (x % 5) * 6, 1 + (x % 2), x % 3 === 0), `pointer at ${x}`)
+      check(fill(copy(), x, 700, x + 12, 734, [70, 4, 10]), `hidden from ${x}`)
+    }
+    if (height > 1000) expect(right).toBeGreaterThan(0)
+  })
+})
+
 describe('with another brightness', () => {
   const tones = {
     '5% brighter': (v) => v * 1.05,

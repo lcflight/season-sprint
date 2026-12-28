@@ -153,7 +153,7 @@ describe('service worker safety', () => {
     const live = await dispatchFetch(handlers, req(ORIGIN + '/ranked', {}, 'navigate'))
     expect(await live.text()).toBe(BUILD_HTML)
     expect(live.extendedCount).toBeGreaterThan(0) // cache work held open with waitUntil
-    expect([...stores.get('ss-shell-v1').keys()]).toContain(ORIGIN + '/')
+    expect([...stores.get('ss-shell-v2').keys()]).toContain(ORIGIN + '/')
 
     up = false
     const offline = await dispatchFetch(handlers, req(ORIGIN + '/world-tour', {}, 'navigate'))
@@ -170,7 +170,7 @@ describe('service worker safety', () => {
       fetchImpl: async () => new Response('oops', { status: 500, headers: { 'content-type': 'text/html' } }),
     })
     await dispatchFetch(handlers, req(ORIGIN + '/', {}, 'navigate'))
-    expect(stores.get('ss-shell-v1')?.size ?? 0).toBe(0)
+    expect(stores.get('ss-shell-v2')?.size ?? 0).toBe(0)
   })
 
   it("finds the hashed same-origin assets a build's index.html references", () => {
@@ -181,8 +181,8 @@ describe('service worker safety', () => {
     const site = siteFetch()
     const { handlers, stores } = loadSw({ fetchImpl: site.impl })
     await runInstall(handlers)
-    expect([...stores.get('ss-shell-v1').keys()]).toContain(ORIGIN + '/')
-    expect([...stores.get('ss-assets-v1').keys()].map((u) => new URL(u).pathname).sort()).toEqual(
+    expect([...stores.get('ss-shell-v2').keys()]).toContain(ORIGIN + '/')
+    expect([...stores.get('ss-assets-v2').keys()].map((u) => new URL(u).pathname).sort()).toEqual(
       [...BUILD_ASSETS].sort(),
     )
   })
@@ -194,9 +194,22 @@ describe('service worker safety', () => {
     })
     const { handlers, stores } = loadSw({ fetchImpl: site.impl })
     await runInstall(handlers)
-    const cached = [...stores.get('ss-assets-v1').keys()].map((u) => new URL(u).pathname).sort()
+    const cached = [...stores.get('ss-assets-v2').keys()].map((u) => new URL(u).pathname).sort()
     expect(cached).toEqual([...BUILD_ASSETS, ...lazy].sort())
     expect(site.seen).not.toContain('/not-hashed.js')
+  })
+
+  it("never keeps the app's page in place of a missing file (#287)", async () => {
+    const page = () => new Response(BUILD_HTML, { headers: { 'content-type': 'text/html' } })
+    const template = '/tracker/modes.0123abcd.pgm'
+    const { impl } = siteFetch({ manifest: [template] })
+    const { handlers, stores } = loadSw({
+      fetchImpl: async (input) => (new URL(input.url ?? input, ORIGIN).pathname === template ? page() : impl(input)),
+    })
+    await runInstall(handlers).catch(() => {})
+    await dispatchFetch(handlers, req(ORIGIN + template))
+    expect([...stores.get('ss-assets-v2').keys()]).not.toContain(ORIGIN + template)
+    expect(stores.get('ss-shell-v2')?.has(ORIGIN + '/') ?? false).toBe(false)
   })
 
   it("keeps the previous complete shell if a new build's bundles can't be cached", async () => {
@@ -210,7 +223,7 @@ describe('service worker safety', () => {
     const res = await dispatchFetch(handlers, req(ORIGIN + '/', {}, 'navigate'))
     expect(res.status).toBe(200) // the user still gets the fresh page
     const shell = await stores
-      .get('ss-shell-v1')
+      .get('ss-shell-v2')
       .get(ORIGIN + '/')
       .text()
     expect(shell).toBe(BUILD_HTML) // ...but the offline shell stays on the complete v1
@@ -219,7 +232,7 @@ describe('service worker safety', () => {
     await dispatchFetch(handlers, req(ORIGIN + '/', {}, 'navigate'))
     expect(
       await stores
-        .get('ss-shell-v1')
+        .get('ss-shell-v2')
         .get(ORIGIN + '/')
         .text(),
     ).toBe(v2html)

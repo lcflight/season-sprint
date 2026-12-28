@@ -22,7 +22,7 @@
  */
 "use strict";
 
-var VERSION = "v1";
+var VERSION = "v2";
 var SHELL_CACHE = "ss-shell-" + VERSION;
 var ASSET_CACHE = "ss-assets-" + VERSION;
 var MAX_ASSETS = 200;
@@ -114,7 +114,8 @@ function stageAssets(html, assets) {
       return assetCache.match(path).then(function (hit) {
         if (hit) return;
         return fetch(path, { credentials: "same-origin" }).then(function (res) {
-          if (!res.ok || res.type !== "basic") throw new Error("asset " + path + " -> " + res.status);
+          // A page here is the app's own, sent in place of a missing file.
+          if (!res.ok || res.type !== "basic" || isHtml(res)) throw new Error("asset " + path + " -> " + res.status);
           return assetCache.put(path, res);
         });
       });
@@ -157,7 +158,7 @@ function immutable(event) {
     return cache.match(request).then(function (hit) {
       if (hit) return hit;
       return fetch(request).then(function (res) {
-        if (res.ok && res.type === "basic") {
+        if (res.ok && res.type === "basic" && !isHtml(res)) {
           // Trimming happens in stageShell, which knows which assets the current shell needs.
           keepAlive(event, cache.put(request, res.clone()));
         }

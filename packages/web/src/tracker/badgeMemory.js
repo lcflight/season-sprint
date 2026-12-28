@@ -192,6 +192,23 @@ export function fansFloor(saved, seasons, day) {
 }
 
 /**
+ * This run's answer for the badge on screen, or null. A learned badge only goes
+ * first if it looks more like it: a wrong one must not outdo the user, but after a
+ * promotion the last answer must not outdo a badge the tracker knows.
+ */
+function answerFor(answers, badge, match) {
+  const best = nearest(answers, badge.desc)
+  if (!best) return null
+  const { metal } = parseBadgeLabel(best.label)
+  const known = match.confident && match.score > badgeSimilarity(badge.desc, best.desc)
+  if (known && (metal !== match.metal || (badge.tier ?? null) !== null)) return null
+  // Pictures leave the tier number out, so of the same metal the newest answer counts.
+  return answers.findLast(
+    (x) => parseBadgeLabel(x.label).metal === metal && badgeSimilarity(badge.desc, x.desc) >= PENDING_MATCH,
+  )
+}
+
+/**
  * Name the badge behind a MODES "X / 24,000" read.
  *   badge: { tier, desc } from the reader
  *   anchor: last saved World Tour total (fans never go down), or null
@@ -221,13 +238,7 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
     return { total, label: badgeLabel(n), source, match, why: '' }
   }
 
-  if (match.confident) {
-    if (badge.tier === null || badge.tier === undefined)
-      return fail(`looks ${match.metal}, but the tier number is unreadable`)
-    return place(match.metal, badge.tier, 'template')
-  }
-  // Answered earlier this run.
-  const a = nearest(answers, badge.desc)
+  const a = answerFor(answers, badge, match)
   if (a) {
     const was = parseBadgeLabel(a.label)
     // Same badge as answered unless the tier number says otherwise; without a
@@ -235,6 +246,10 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
     const tier = badge.tier ?? (value >= a.inRank ? was.tier : null)
     if (tier === null) return fail('tier number unreadable since your answer')
     return place(was.metal, tier, 'answer')
+  }
+  if (match.confident) {
+    if ((badge.tier ?? null) === null) return fail(`looks ${match.metal}, but the tier number is unreadable`)
+    return place(match.metal, badge.tier, 'template')
   }
   return fail(
     match.metal
@@ -318,17 +333,18 @@ export function resolveRankedRead({ bank, badge, value, answers = [] }) {
     if (total === null) return fail(`${metal} ${tier} isn't a ranked badge`)
     return { total, label: `${metal} ${tier}`, source, match, why: '' }
   }
-  if (match.confident) {
-    if (badge.tier === null || badge.tier === undefined)
-      return fail(`looks ${match.metal}, but the tier number is unreadable`)
-    return place(match.metal, badge.tier, 'template')
-  }
-  const a = nearest(answers, badge.desc)
+  const a = answerFor(answers, badge, match)
   if (a) {
-    // Ranked score goes down as well as up, so without a readable tier the
-    // earlier answer's tier may be stale: ask again.
-    if (badge.tier === null || badge.tier === undefined) return fail('tier number unreadable since your answer')
-    return place(parseBadgeLabel(a.label).metal, badge.tier, 'answer')
+    const was = parseBadgeLabel(a.label)
+    // Ranked score goes down as well as up, so without a readable tier the answer
+    // only holds for the score it was given for.
+    const tier = badge.tier ?? (value === a.inRank ? was.tier : null)
+    if (tier === null) return fail('tier number unreadable since your answer')
+    return place(was.metal, tier, 'answer')
+  }
+  if (match.confident) {
+    if ((badge.tier ?? null) === null) return fail(`looks ${match.metal}, but the tier number is unreadable`)
+    return place(match.metal, badge.tier, 'template')
   }
   return fail(
     match.metal

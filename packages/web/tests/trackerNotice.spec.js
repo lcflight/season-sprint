@@ -21,6 +21,7 @@ vi.mock('@/composables/useScreenTracker', () => ({
   }),
 }))
 
+let whole // the whole card's html
 async function text(notice) {
   vi.stubGlobal('window', { location: { origin: 'https://example.test' } })
   vi.stubGlobal('navigator', { userAgent: '' }) // Node 20 has none
@@ -28,6 +29,7 @@ async function text(notice) {
   const { default: Card } = await import('@/components/ScreenTrackerCard.vue')
   const html = await renderToString(createSSRApp(Card))
   vi.unstubAllGlobals()
+  whole = html.replace(/\s+/g, ' ')
   const status = html.match(/<div role="status"[^>]*>(.*?)<\/div>/s)[1]
   return status
     .replace(/<!--.*?-->|<[^>]+>/gs, '')
@@ -102,4 +104,16 @@ it('sends a taken-back answer to the MODES tab', async () => {
   expect(await text({ kind: 'reask', mode: 'ranked' })).toBe(
     'Open the MODES tab in the game with Ranked selected, and the tracker will ask for your badge again.',
   )
+})
+
+it("doesn't blame the game when it only can't read the second number (#291)", async () => {
+  Object.assign(state, { width: 1600, height: 900, formatWarnings: { 'world-tour': { value: 6450, maxValue: null } } })
+  await text(null)
+  expect(whole).toContain('can read 6,450, but not the number after it.')
+  expect(whole).toContain('at 1600×900, a higher game resolution may help')
+  expect(whole).not.toContain('may have changed')
+  state.formatWarnings = { 'world-tour': { value: 500, maxValue: 9000 } }
+  await text(null)
+  expect(whole).toContain('The game may have changed how it shows scores')
+  state.formatWarnings = {}
 })
