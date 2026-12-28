@@ -46,6 +46,7 @@ model Record {
   date      DateTime
   winPoints Int
   mode      String   @default("world-tour")
+  bar       String? // 'shown' | 'hidden' in the points-per-day graph; null: the app decides
   User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   createdAt DateTime @default(now())

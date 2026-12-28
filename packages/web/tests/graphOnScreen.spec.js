@@ -54,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   page.stop()
   setAppModeForTests()
+  delete settings.enableNavigation
   vi.unstubAllGlobals()
 })
 
@@ -117,4 +118,50 @@ it('zooms between two fingers', async () => {
   expect(scale).toBeCloseTo(1.5)
   expect(x + 325 * scale).toBeCloseTo(325)
   expect(y + 250 * scale).toBeCloseTo(250)
+})
+
+it("goes on from the finger that's left after a pinch", async () => {
+  await openZoomable()
+  const finger = (event, pointerId, clientX) => chart().fire(event, { pointerId, clientX, clientY: 500 })
+  finger('pointerdown', 1, 600)
+  finger('pointerdown', 2, 800)
+  finger('pointermove', 2, 800)
+  finger('pointermove', 1, 500)
+  await nextTick()
+  const { x, y } = view()
+  finger('pointerup', 2)
+  finger('pointermove', 1, 502)
+  await nextTick()
+  expect(view().x - x).toBeCloseTo(1)
+  expect(view().y).toBeCloseTo(y)
+})
+
+it('stays in its frame when the phone is turned, with the dates of what is on screen', async () => {
+  setAppModeForTests({ app: true })
+  settings.enableNavigation = true
+  await open()
+  const [[, resize]] = watched
+  resize(390, 512)
+  await nextTick()
+  chart().getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 512 })
+  const dates = () => {
+    const found = []
+    page.find((el) => (named('app-date')(el) && found.push(el.children.map((c) => c.text).join('')), false))
+    return found
+  }
+  const before = dates()
+  chart().fire('wheel', { clientX: 366, clientY: 480, deltaY: -2000 }) // into the bottom right corner
+  await nextTick()
+  expect(view().scale).toBe(2)
+  expect(dates()[0]).not.toBe(before[0]) // halfway the season now
+  expect(dates()[1]).toBe(before[1])
+
+  resize(844, 260)
+  await nextTick()
+  const { x, y } = view()
+  const [left, right, top, bottom] = [x + 24 * 2, x + 820 * 2, y + 24 * 2, y + 236 * 2]
+  expect(left).toBeLessThanOrEqual(24)
+  expect(right).toBeGreaterThanOrEqual(820)
+  expect(top).toBeLessThanOrEqual(24)
+  expect(bottom).toBeGreaterThanOrEqual(236)
 })

@@ -112,8 +112,18 @@ export function buildAveragePacePath(
   const x1 = scaleX(startDateStr)
   const y1 = scaleY(baseY)
   const x2 = scaleX(endDateStr)
-  const y2 = scaleY(yAtEnd)
-  return `M${x1},${y1} L${x2},${y2}`
+  const [end] = lineDownToZero(x1, baseY, x2, yAtEnd)
+  return `M${x1},${y1} L${end.x},${scaleY(end.y)}`
+}
+
+/** Where a line from (x1, y1) to (x2, y2) goes if it can't drop below 0: its corners after the start. */
+function lineDownToZero(x1, y1, x2, y2) {
+  if (y2 >= 0) return [{ x: x2, y: y2 }]
+  const x = x1 + (x2 - x1) * (y1 / (y1 - y2))
+  return [
+    { x, y: 0 },
+    { x: x2, y: 0 },
+  ]
 }
 
 // See buildAveragePacePath for `baseline` and `activeShare`. The wedge is anchored at the same
@@ -183,14 +193,15 @@ export function buildDeviationWedgePath(
   const minDeviation = n <= 3 ? projectedMag * 0.3 : n <= 6 ? projectedMag * 0.15 : projectedMag * 0.05
   const deviation = Math.max(stdDev * tFactor, minDeviation)
   const yUpperEnd = baseY + projected + deviation
-  const yLowerEnd = Math.max(0, baseY + projected - deviation)
+  const yLowerEnd = baseY + projected - deviation
 
   // Polygon: baseline anchor → upper end → lower end → anchor → close
+  const upper = lineDownToZero(x1, baseY, x2, yUpperEnd)
+  const lower = lineDownToZero(x1, baseY, x2, yLowerEnd).reverse()
+  const corners = [...upper, ...lower].map((p) => `L${p.x},${scaleY(p.y)}`).join(' ')
   const y0 = scaleY(baseY)
-  const yU = scaleY(yUpperEnd)
-  const yL = scaleY(yLowerEnd)
 
-  return `M${x1},${y0} L${x2},${yU} L${x2},${yL} L${x1},${y0} Z`
+  return `M${x1},${y0} ${corners} L${x1},${y0} Z`
 }
 
 // Required points/day to reach the goal from a baseline anchor by season end,
@@ -221,6 +232,37 @@ export function buildPointsEarnedData(sortedPoints, baselineY = 0) {
     const delta = p.y - prev
     prev = p.y
     return { date: p.date, y: delta }
+  })
+}
+
+const CATCH_UP_TIMES = 4
+const CATCH_UP_MIN_OTHERS = 3
+const median = (sorted) => (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+
+/**
+ * What each score earned (see buildPointsEarnedData), and whether to leave it out of
+ * the points-per-day graph. The person's own choice (`bar` on the point) decides; else
+ * a catch-up is left out: days without a score came before it, and it is far above
+ * what their other scores usually earn.
+ *
+ * @param {{date: string, y: number, bar?: 'shown'|'hidden'|null}[]} sortedPoints
+ * @param {number} baselineY  see buildPointsEarnedData
+ * @param {number} [startMs]  the first day scores count from: a late first score is a catch-up too
+ * @returns {{date: string, y: number, since: string, hidden: boolean}[]} `since`: the
+ *          score before it, if days are missing in between; else ''
+ */
+export function buildEarnedDays(sortedPoints, baselineY = 0, startMs = NaN) {
+  const earned = buildPointsEarnedData(sortedPoints, baselineY)
+  const sizes = earned.map((e) => Math.abs(e.y))
+  return earned.map((e, i) => {
+    const before = i ? sortedPoints[i - 1].date : ''
+    // On the first day itself nothing is missing yet.
+    const nextDay = before ? addDays(before, 1).getTime() : startMs
+    const missed = dateToMs(e.date) > nextDay
+    const others = sizes.filter((size, j) => j !== i && size > 0).sort((a, b) => a - b)
+    const isCatchUp = missed && others.length >= CATCH_UP_MIN_OTHERS && sizes[i] > CATCH_UP_TIMES * median(others)
+    const { bar } = sortedPoints[i]
+    return { ...e, since: missed ? before || msToDateInput(startMs) : '', hidden: bar ? bar === 'hidden' : isCatchUp }
   })
 }
 

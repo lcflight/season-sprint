@@ -99,14 +99,16 @@ export function usePointsData({
 
   function render() {
     const scores = sync.scores()
+    const bars = sync.bars()
+    const point = (date) => ({ date, y: scores.get(date), ...(bars.has(date) && { bar: bars.get(date) }) })
     // In place, so a score being edited in a list keeps its position.
     for (let i = points.length - 1; i >= 0; i--) {
-      const { date, y } = points[i]
+      const { date, y, bar } = points[i]
       if (!scores.has(date)) points.splice(i, 1)
-      else if (scores.get(date) !== y) points[i] = { date, y: scores.get(date) }
+      else if (scores.get(date) !== y || bars.get(date) !== bar) points[i] = point(date)
       scores.delete(date)
     }
-    for (const [date, y] of scores) points.push({ date, y })
+    for (const date of scores.keys()) points.push(point(date))
     unsaved.value = sync.unsaved()
 
     if (sync.loaded && !isLoaded.value) {
@@ -235,8 +237,23 @@ export function usePointsData({
     const yNum = Number(y)
     if (!isFinite(yNum)) return
     const old = points[index]
-    if (old && old.date !== dayOf(date)) await sync.move(old.date, dayOf(date), yNum)
-    else await save(date, yNum)
+    if (old && old.date !== dayOf(date)) {
+      await sync.move(old.date, dayOf(date), yNum)
+      if (old.bar) await onSetBar({ date: dayOf(date), bar: old.bar })
+    } else await save(date, yNum)
+  }
+
+  const barError = ref('')
+  /** Shows or hides a day in the points-per-day graph. bar: 'shown' | 'hidden' */
+  async function onSetBar({ date, bar }) {
+    if (!canChange()) return
+    barError.value = ''
+    try {
+      await sync.setBar(date, bar)
+    } catch (e) {
+      console.warn("Couldn't save which days the graph shows", e)
+      barError.value = "Couldn't save that. Check your connection and try again."
+    }
   }
 
   async function clearPoints() {
@@ -314,6 +331,8 @@ export function usePointsData({
     addPointAtDate,
     removePoint,
     onSaveEdit,
+    onSetBar,
+    barError,
     clearPoints,
     onImportedRows,
     addWinPoints,

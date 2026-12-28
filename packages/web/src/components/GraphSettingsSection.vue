@@ -129,7 +129,8 @@ onMounted(loadSettings)
           <div class="setting-info">
             <div class="setting-title">Points earned as bars</div>
             <div class="setting-desc">
-              Draw the points-earned-per-day series as bars (like the mobile apps) instead of a line.
+              Draw the points earned per day as bars instead of a line. Days that look like you were catching up after
+              not logging for a while are left out and marked ◇. You can change that for each score under "View points".
             </div>
           </div>
           <div class="setting-control">

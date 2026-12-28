@@ -4,6 +4,7 @@ import {
   deleteRecord,
   deleteAllRecords,
   bulkUpsertRecords,
+  setRecordBar,
   getAuthorizationHeader,
 } from '@/services/api'
 import { getClerkUserSync, isClerkEnabled } from '@/services/clerk'
@@ -57,7 +58,7 @@ let line = Promise.resolve()
  */
 export function createScoreSync({ user, mode, onChange }) {
   const key = `season-sprint:${mode}:unsent-scores:v1:${user}`
-  const saved = new Map() // day -> { id, y }
+  const saved = new Map() // day -> { id, y, bar }
   // day -> { y, base, tried, old, movedTo, cleared, alone, problem }
   //   base     undefined if the saved scores weren't in yet
   //   tried    scores we sent that may have arrived, though no answer did
@@ -120,7 +121,7 @@ export function createScoreSync({ user, mode, onChange }) {
   function put(record) {
     const day = String(record.date).slice(0, 10)
     for (const [d, s] of saved) if (s.id === record.id && d !== day) saved.delete(d)
-    saved.set(day, { id: record.id, y: record.winPoints })
+    saved.set(day, { id: record.id, y: record.winPoints, bar: record.bar ?? null })
   }
 
   function tell() {
@@ -328,6 +329,28 @@ export function createScoreSync({ user, mode, onChange }) {
       change(from, null, { movedTo: to })
       return commit()
     },
+    /**
+     * Shows or hides a day's bar in the points-per-day graph: 'shown' | 'hidden'.
+     * Rejects, and puts it back, if that couldn't be saved.
+     */
+    async setBar(day, bar) {
+      if (!saved.has(day)) await flush() // a score that is still on its way
+      const { id, bar: before } = saved.get(day) ?? {}
+      if (!id) throw new Error("That day's score isn't saved yet")
+      const set = (value) => {
+        apply(() => {
+          for (const s of saved.values()) if (s.id === id) s.bar = value
+        })
+        onChange()
+      }
+      set(bar)
+      try {
+        await call((auth) => setRecordBar(id, bar, auth))
+      } catch (e) {
+        if (saved.get(day)?.bar === bar) set(before)
+        throw e
+      }
+    },
     clear() {
       const days = new Set([...saved.keys(), ...waiting().map(([day]) => day)])
       for (const day of days) change(day, null, { cleared: true })
@@ -343,6 +366,8 @@ export function createScoreSync({ user, mode, onChange }) {
       }
       return all
     },
+    /** day -> 'shown' | 'hidden', for the days where that was chosen. */
+    bars: () => new Map([...saved].filter(([, s]) => s.bar).map(([day, s]) => [day, s.bar])),
     /** Changes that aren't saved, for UnsavedScores.vue. */
     unsaved() {
       const list = (problem) =>

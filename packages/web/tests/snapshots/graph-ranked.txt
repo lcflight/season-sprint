@@ -1,7 +1,11 @@
 <svg viewBox="0 0 600 464" width="600" height="464" role="img" aria-label="Line chart" class="nav-disabled">
 <defs>
 <clipPath id="plot-clip">
-<rect x="40" y="40" width="520" height="320">
+<rect x="36" y="36" width="528" height="328">
+</rect>
+</clipPath>
+<clipPath id="pace-clip">
+<rect x="33" y="372" width="534" height="70">
 </rect>
 </clipPath>
 </defs>
@@ -14,7 +18,7 @@
 <g clip-path="url(#plot-clip)">
 <g transform="translate(0, 0) scale(1)">
 <g class="rank-overlay">
-<rect x="40" width="520" y="40" height="320" fill="rgba(255, 215, 0, 0.10)">
+<rect x="40" width="520" y="40" height="106.66666666666669" fill="rgba(255, 215, 0, 0.10)">
 </rect>
 <rect x="40" width="520" y="40" height="0" fill="rgba(120, 200, 220, 0.10)">
 </rect>
@@ -64,7 +68,7 @@
 </line>
 <line class="pace-axis" x1="40" y1="372" x2="40" y2="442">
 </line>
-<g class="grid">
+<g class="grid" clip-path="url(#pace-clip)">
 <line x1="40" x2="40" y1="372" y2="442">
 </line>
 <line x1="170" x2="170" y1="372" y2="442">
@@ -79,16 +83,16 @@
 <line class="pace-zero-line" x1="40" x2="560" y1="417.875" y2="417.875">
 </line>
 <text class="pace-zero-label" x="42" y="414.875">0</text>
-<path d="M103.77358490566039,417.1733870967742 L192.0754716981132,417.53666666666663 L339.2452830188679,416.90833333333336" class="pace-line pace-line-required">
+<g clip-path="url(#pace-clip)">
+<path d="M103.77358490566039,417.1733870967742 L192.0754716981132,417.53666666666663 L339.2452830188679,416.90833333333336 L560,416.90833333333336" class="pace-line pace-line-required">
 </path>
-<line class="pace-line pace-line-required" x1="339.2452830188679" y1="416.90833333333336" x2="560" y2="416.90833333333336">
-</line>
 <rect class="pace-bar-earned" x="102.05660377358491" y="417.875" width="3.433962264150943" height="0">
 </rect>
 <rect class="pace-bar-earned" x="190.35849056603774" y="378" width="3.433962264150943" height="39.875">
 </rect>
 <rect class="pace-bar-earned" x="337.5283018867924" y="417.875" width="3.433962264150943" height="18.125">
 </rect>
+</g>
 <text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Pts / Day</text>
 <text class="pace-legend" x="556" y="382" text-anchor="end">
 <tspan class="pace-legend-required">-- required</tspan>

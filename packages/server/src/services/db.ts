@@ -1,8 +1,8 @@
 import { createD1Adapter } from "./d1Adapter";
 import { Prisma, PrismaClient } from "../generated/prisma";
-import type { CreateBadgeSampleInput } from "@season-sprint/shared";
+import type { BarChoice, CreateBadgeSampleInput } from "@season-sprint/shared";
 
-const RECORD_FIELDS = { id: true, date: true, winPoints: true, mode: true } as const;
+const RECORD_FIELDS = { id: true, date: true, winPoints: true, mode: true, bar: true } as const;
 
 /** Whether a write failed because a row with the same unique values exists. */
 const isUniqueViolation = (e: unknown) =>
@@ -80,12 +80,7 @@ export class DbService {
           clerkUserId,
         },
       },
-      select: {
-        id: true,
-        date: true,
-        winPoints: true,
-        mode: true,
-      },
+      select: RECORD_FIELDS,
       orderBy: {
         date: "desc",
       },
@@ -264,7 +259,7 @@ export class DbService {
   async updateRecordIfOwner(
     clerkUserId: string,
     recordId: string,
-    updates: { date?: Date; winPoints?: number }
+    updates: { date?: Date; winPoints?: number; bar?: BarChoice }
   ) {
     // Verify ownership by joining to the related User via clerkUserId
     const existing = await this.prisma.record.findFirst({
@@ -279,12 +274,15 @@ export class DbService {
       return null;
     }
 
-    const data: { date?: Date; winPoints?: number } = {};
+    const data: { date?: Date; winPoints?: number; bar?: BarChoice } = {};
     if (updates.date instanceof Date) {
       data.date = startOfDay(updates.date);
     }
     if (typeof updates.winPoints === "number") {
       data.winPoints = updates.winPoints;
+    }
+    if (updates.bar !== undefined) {
+      data.bar = updates.bar;
     }
 
     try {

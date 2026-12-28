@@ -142,6 +142,9 @@
       :sorted-points-reverse="sortedPointsReverse"
       :read-only="isViewingPastSeason"
       @save-edit="onSaveEdit"
+      :earned-days="earnedDays"
+      :bar-error="barError"
+      @set-bar="onSetBar"
       @remove-point="removePoint"
       @close="closePointsModal"
     />
@@ -248,6 +251,9 @@
       :sorted-points-reverse="sortedPointsReverse"
       :read-only="isViewingPastSeason"
       @save-edit="onSaveEdit"
+      :earned-days="earnedDays"
+      :bar-error="barError"
+      @set-bar="onSetBar"
       @remove-point="removePoint"
     />
 
@@ -419,6 +425,8 @@ const {
   addPointAtDate,
   removePoint,
   onSaveEdit,
+  onSetBar,
+  barError,
   clearPoints,
   onImportedRows,
   addWinPoints,
@@ -490,7 +498,7 @@ const geometry = useChartGeometry({
   overlayStart,
   overlayEnd,
 })
-const { scaledPoints, requiredPerDayZero, isFromLastDefined } = geometry
+const { scaledPoints, requiredPerDayZero, isFromLastDefined, earnedDays } = geometry
 
 // ── App layout: main screen ──
 const todayKey = useToday()

@@ -1,7 +1,11 @@
 <svg viewBox="0 0 600 464" width="600" height="464" role="img" aria-label="Line chart" class="nav-disabled">
 <defs>
 <clipPath id="plot-clip">
-<rect x="40" y="40" width="520" height="320">
+<rect x="36" y="36" width="528" height="328">
+</rect>
+</clipPath>
+<clipPath id="pace-clip">
+<rect x="33" y="372" width="534" height="70">
 </rect>
 </clipPath>
 </defs>
@@ -14,7 +18,7 @@
 <g clip-path="url(#plot-clip)">
 <g transform="translate(0, 0) scale(1)">
 <g class="rank-overlay">
-<rect x="40" width="520" y="334.19354838709677" height="25.80645161290323" fill="rgba(205, 127, 50, 0.10)">
+<rect x="40" width="520" y="334.19354838709677" height="24.086021505376323" fill="rgba(205, 127, 50, 0.10)">
 </rect>
 <rect x="40" width="520" y="282.5806451612903" height="51.61290322580646" fill="rgba(192, 192, 192, 0.10)">
 </rect>
@@ -104,7 +108,7 @@
 </line>
 <line class="pace-axis" x1="40" y1="372" x2="40" y2="442">
 </line>
-<g class="grid">
+<g class="grid" clip-path="url(#pace-clip)">
 <line x1="40" x2="40" y1="372" y2="442">
 </line>
 <line x1="170" x2="170" y1="372" y2="442">
@@ -119,10 +123,9 @@
 <line class="pace-zero-line" x1="40" x2="560" y1="436" y2="436">
 </line>
 <text class="pace-zero-label" x="42" y="433">0</text>
-<path d="M79.24528301886792,428.6938775510204 L133.20754716981133,428.41379310344826 L192.0754716981132,427.92 L265.66037735849056,426.8666666666667 L363.77358490566036,423.35" class="pace-line pace-line-required">
+<g clip-path="url(#pace-clip)">
+<path d="M79.24528301886792,428.6938775510204 L133.20754716981133,428.41379310344826 L192.0754716981132,427.92 L265.66037735849056,426.8666666666667 L363.77358490566036,423.35 L560,423.35" class="pace-line pace-line-required">
 </path>
-<line class="pace-line pace-line-required" x1="363.77358490566036" y1="423.35" x2="560" y2="423.35">
-</line>
 <rect class="pace-bar-earned" x="77.52830188679245" y="408" width="3.433962264150943" height="28">
 </rect>
 <rect class="pace-bar-earned" x="131.49056603773587" y="380" width="3.433962264150943" height="56">
@@ -133,6 +136,7 @@
 </rect>
 <rect class="pace-bar-earned" x="362.05660377358487" y="394" width="3.433962264150943" height="42">
 </rect>
+</g>
 <text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Fans / Day</text>
 <text class="pace-legend" x="556" y="382" text-anchor="end">
 <tspan class="pace-legend-required">-- required</tspan>

@@ -12,6 +12,7 @@ vi.mock('@/services/liveUpdates', () => ({
   connectLiveUpdates: async (handlers) => Object.assign(live, handlers, { close() {} }),
 }))
 import { usePointsData } from '@/composables/usePointsData'
+import { buildEarnedDays } from '@/utils/chart'
 import PointsModal from '@/components/modals/PointsModal.vue'
 import AppPointsList from '@/components/AppPointsList.vue'
 import { show } from './helpers/screen'
@@ -211,4 +212,63 @@ it('stays on its score when another row is removed in the same window', async ()
   button('save').fire('click')
   await settle()
   expect(account.saved()).toEqual({ [day(20)]: 100, [day(21)]: 250, [day(22)]: 300 })
+})
+
+describe.each(lists)('hiding a bar ($name)', ({ list, name, ...form }) => {
+  const press = async (n, label) => {
+    if (name === 'phone' && !page.find((el) => el.tag === 'form')) form.open(n)
+    await nextTick()
+    button(label, row(n)).fire('click')
+    await settle()
+  }
+  const [HIDE, SHOW] =
+    name === 'phone' ? ['leave out of points per day', 'show in points per day'] : ['hide bar', 'show bar']
+  const barOf = (n) => account.records.find((r) => r.date.startsWith(day(n))).bar
+
+  beforeEach(() => {
+    page = show({
+      render: () =>
+        h(list, {
+          points: data.points,
+          sortedPointsReverse: data.sortedPointsReverse.value,
+          earnedDays: buildEarnedDays(data.sortedPoints.value),
+          barError: data.barError.value,
+          onSaveEdit: data.onSaveEdit,
+          onSetBar: data.onSetBar,
+        }),
+    })
+  })
+
+  it('saves it, and shows it again', async () => {
+    await press(22, HIDE)
+    expect(barOf(22)).toBe('hidden')
+    await press(22, SHOW)
+    expect(barOf(22)).toBe('shown')
+    expect(account.saved()).toEqual(SAVED)
+  })
+
+  it('puts it back and says so when that fails', async () => {
+    account.offline = true
+    await press(22, HIDE)
+    expect(barOf(22)).toBeUndefined()
+    expect(button(HIDE, row(22))).toBeTruthy()
+    expect(words(page.find((el) => el.attrs.role === 'alert'))).toContain("Couldn't save that")
+  })
+
+  it('keeps the choice when the score changes or moves to another day', async () => {
+    await press(22, HIDE)
+    await data.addPointAtDate(day(22), 310)
+    expect(data.points.find((p) => p.date === day(22))).toEqual({ date: day(22), y: 310, bar: 'hidden' })
+    await data.onSaveEdit({ index: data.points.findIndex((p) => p.date === day(22)), date: day(24), y: 500 })
+    expect(barOf(24)).toBe('hidden')
+  })
+
+  it('follows a choice made on another device', async () => {
+    const record = account.records.find((r) => r.date.startsWith(day(22)))
+    live.onUpsert({ ...record, bar: 'hidden' })
+    await nextTick()
+    if (name === 'phone') form.open(22)
+    await nextTick()
+    expect(button(SHOW, row(22))).toBeTruthy()
+  })
 })

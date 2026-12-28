@@ -183,4 +183,11 @@ describe("badgeMetrics", () => {
     expect(m.autoRate).toEqual({ hit: 1, total: 2, rate: 0.5 });
     expect(m.daily).toEqual([{ day: "2026-12-18", known: 2, auto: 1, prompt: 0, skipped: 1 }]);
   });
+
+  it("counts a score on the edge of a bar in that bar", () => {
+    const m = badgeMetrics([{ ...base, predictedScore: 0.58, secondScore: 0.29 }]);
+    const text = JSON.stringify(m);
+    expect(text).toContain(JSON.stringify(Array.from({ length: 25 }, (_, i) => (i === 4 ? 1 : 0))));
+    expect(text).toContain(JSON.stringify(Array.from({ length: 25 }, (_, i) => (i === 24 ? 1 : 0))));
+  });
 });

@@ -183,6 +183,24 @@ describe("API Routes", () => {
   });
 
   describe("PUT /me/records/:id", () => {
+    it("keeps whether a score's bar is shown, also when the score changes", async () => {
+      const save = (path: string, method: string, body: unknown) =>
+        appFetch(d1, path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const date = "2026-12-03";
+      const { record } = await (await save("/me/records", "POST", { date, winPoints: 100 })).json<{ record: { id: string; bar: null } }>();
+      expect(record.bar).toBeNull();
+
+      const put = await save(`/me/records/${record.id}`, "PUT", { bar: "hidden" });
+      expect(await put.json()).toMatchObject({ bar: "hidden", winPoints: 100 });
+      expect((await save(`/me/records/${record.id}`, "PUT", { bar: "purple" })).status).toBe(400);
+      await save("/me/records", "POST", { date, winPoints: 200 });
+      await save("/me/records/bulk", "POST", { records: [{ date, winPoints: 300 }] });
+      expect(await (await appFetch(d1, "/me/records")).json()).toMatchObject([{ bar: "hidden", winPoints: 300 }]);
+
+      const cleared = await save(`/me/records/${record.id}`, "PUT", { bar: null });
+      expect(await cleared.json()).toMatchObject({ bar: null, winPoints: 300 });
+    });
+
     async function createRecord(d1: D1Database) {
       const res = await appFetch(d1, "/me/records", {
         method: "POST",

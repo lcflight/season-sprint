@@ -1,7 +1,11 @@
 <svg viewBox="0 0 600 400" width="600" height="400" role="img" aria-label="Line chart" class="nav-disabled">
 <defs>
 <clipPath id="plot-clip">
-<rect x="40" y="40" width="520" height="320">
+<rect x="36" y="36" width="528" height="328">
+</rect>
+</clipPath>
+<clipPath id="pace-clip">
+<rect x="33" y="372" width="534" height="70">
 </rect>
 </clipPath>
 </defs>

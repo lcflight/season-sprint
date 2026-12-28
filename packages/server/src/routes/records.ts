@@ -65,15 +65,17 @@ records.put("/:id", async (c) => {
   // so a malformed field doesn't wipe out an otherwise-valid one.
   const dateResult = UpdateRecordInputSchema.shape.date.safeParse(fields.date);
   const winPointsResult = UpdateRecordInputSchema.shape.winPoints.safeParse(fields.winPoints);
+  const barResult = UpdateRecordInputSchema.shape.bar.safeParse(fields.bar);
 
   const date = dateResult.success ? parseDate(dateResult.data) : undefined;
   const winPoints = winPointsResult.success ? winPointsResult.data : undefined;
+  const bar = barResult.success ? barResult.data : undefined;
 
-  if (date === undefined && winPoints === undefined) {
+  if (date === undefined && winPoints === undefined && bar === undefined) {
     return c.text("No fields to update", 400);
   }
 
-  const updated = await db.updateRecordIfOwner(userId, id, { date, winPoints });
+  const updated = await db.updateRecordIfOwner(userId, id, { date, winPoints, bar });
   if (!updated) {
     return c.text("Not found", 404);
   }

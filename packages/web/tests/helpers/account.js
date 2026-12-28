@@ -41,6 +41,11 @@ export function createAccount() {
     getRecords: call((auth, mode) => account.records.filter((r) => r.mode === mode).map((r) => ({ ...r }))),
     upsertRecord: call((date, winPoints, auth, mode) => ({ record: put(date, winPoints, mode) })),
     bulkUpsertRecords: call((rows, auth, mode) => ({ records: rows.map((r) => put(r.date, r.winPoints, mode)) })),
+    setRecordBar: call((recordId, bar) => {
+      const record = account.records.find((r) => r.id === recordId)
+      record.bar = bar
+      return { ...record }
+    }),
     deleteRecord: call((recordId) => {
       account.records = account.records.filter((r) => r.id !== recordId)
     }),
