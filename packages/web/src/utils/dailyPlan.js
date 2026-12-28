@@ -35,7 +35,9 @@ export function dailyPlan({ points, goal, seasonStart, seasonEnd, today, ranked 
 
   const hasGoal = Number.isFinite(goal)
   const daysLeft = Math.max(1, daysBetween(todayMs, endMs) + 1)
-  const perDay = hasGoal ? Math.max(0, Math.ceil((goal - startOfToday) / daysLeft)) : 0
+  // Dropped below the goal today (Ranked): there is something to earn again.
+  const from = startOfToday >= goal && total < goal ? total : startOfToday
+  const perDay = hasGoal ? Math.max(0, Math.ceil((goal - from) / daysLeft)) : 0
 
   // Average since the season (or placement) began, idle days included. Today only
   // counts once it has a score. The placement's own day never does: that score is
@@ -52,8 +54,11 @@ export function dailyPlan({ points, goal, seasonStart, seasonEnd, today, ranked 
     startOfToday,
     gained,
     perDay,
-    toGo: Math.max(0, perDay - gained),
-    reached: hasGoal && total >= goal,
+    // Never more than what the goal itself still takes.
+    toGo: hasGoal ? Math.max(0, Math.min(perDay - gained, goal - total)) : 0,
+    // A goal of 0 (Bronze 4 in Ranked) isn't reached without a score.
+    reached: hasGoal && !!last && total >= goal,
+    placed: !!last,
     projected,
     over: todayMs > endMs,
   }

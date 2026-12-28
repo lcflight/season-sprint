@@ -53,7 +53,7 @@
       "nextTarget": null,
       "nextBadge": null,
       "toNext": 0,
-      "progressFraction": 0.0
+      "progressFraction": 1.0
     },
     {
       "points": 3000,
@@ -62,7 +62,7 @@
       "nextTarget": null,
       "nextBadge": null,
       "toNext": 0,
-      "progressFraction": 0.0
+      "progressFraction": 1.0
     }
   ],
   "requiredPerDay": [
