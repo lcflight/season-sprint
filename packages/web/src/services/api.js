@@ -9,6 +9,7 @@ import {
   CreateDeletionRequestInputSchema,
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
+  UpdateRecordInputSchema,
 } from '@season-sprint/shared'
 
 const isLocalDevHost =
@@ -78,6 +79,14 @@ export async function upsertRecord(date, winPoints, authorizationHeader, mode = 
   }
 
   return response.json()
+}
+
+/** bar: 'shown' | 'hidden' in the points-per-day graph, or null to let the app decide. */
+export function setRecordBar(id, bar, authorizationHeader) {
+  return meFetch(`/me/records/${id}`, authorizationHeader, {
+    method: 'PUT',
+    body: JSON.stringify(validateBody(UpdateRecordInputSchema, { bar })),
+  })
 }
 
 export async function deleteRecord(id, authorizationHeader) {

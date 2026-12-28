@@ -1,4 +1,4 @@
-import { computed, reactive, ref, unref } from 'vue'
+import { computed, reactive, ref, unref, watch } from 'vue'
 import { clamp } from '@/utils/date'
 
 /**
@@ -45,6 +45,14 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     translate.x = clamp(translate.x, minTx, maxTx)
     translate.y = clamp(translate.y, minTy, maxTy)
   }
+
+  // Turning the phone changes the size: don't leave the chart outside its frame.
+  watch(size, clampTranslate)
+
+  /** Where a horizontal position on the chart is now. */
+  const zoomX = (x) => translate.x + zoomScale.value * x
+  /** The other way round: what is now at this horizontal position. */
+  const unzoomX = (x) => (x - translate.x) / zoomScale.value
 
   function wheelZoom(deltaY, mx, my) {
     const zoomIntensity = 0.0015 * navSensitivity.value
@@ -156,9 +164,10 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
       lastMid = null
       lastDist = 0
     }
-    if (pointers.size === 0) {
-      isDragging = false
-    }
+    // After a pinch, go on from where the finger that's left is now.
+    const [left] = pointers.values()
+    isDragging = !!left
+    if (left) lastPos = { ...left }
   }
 
   return {
@@ -166,6 +175,8 @@ export function usePanZoom(dimensions, enableNavigation, navSensitivity) {
     zoomScale,
     translate,
     plotTransform,
+    zoomX,
+    unzoomX,
     isOutOfDefault,
     resetView,
     onWheel,

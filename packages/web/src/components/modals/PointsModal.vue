@@ -5,6 +5,7 @@
         <h3>Points</h3>
       </header>
       <section class="modal-body">
+        <p v-if="barError" class="edit-error" role="alert">{{ barError }}</p>
         <p v-if="!points.length" class="muted">No points yet.</p>
         <ul class="points-ul" v-else>
           <li v-for="pt in sortedPointsReverse" :key="pt.date">
@@ -26,8 +27,19 @@
               <p v-if="scoreError(editY)" class="edit-error" role="alert">{{ scoreError(editY) }}</p>
             </template>
             <template v-else>
-              <span>({{ pt.date }} , {{ pt.y }} pts)</span>
+              <span
+                >({{ pt.date }} , {{ pt.y }} pts)
+                <span v-if="hiddenDays.get(pt.date)" class="muted">◇ not in points per day</span>
+              </span>
               <div class="row-actions" v-if="!readOnly">
+                <button
+                  v-if="hiddenDays.has(pt.date)"
+                  class="btn-ghost"
+                  title="Whether this day is drawn in the points-per-day graph. The score itself stays."
+                  @click="toggleBar(pt.date)"
+                >
+                  {{ hiddenDays.get(pt.date) ? 'show bar' : 'hide bar' }}
+                </button>
                 <button class="btn-primary" @click="openEdit(getOriginalIndex(pt))"> edit </button>
                 <button class="btn-ghost" @click="$emit('remove-point', getOriginalIndex(pt))"> remove </button>
               </div>
@@ -53,10 +65,16 @@ const props = defineProps({
   sortedPointsReverse: { type: Array, required: true },
   // When true (viewing a past season), the list is view-only: edit/remove hidden.
   readOnly: { type: Boolean, default: false },
+  // The viewed season's days and what they earned (buildEarnedDays): these have a bar.
+  earnedDays: { type: Array, default: () => [] },
+  barError: { type: String, default: '' },
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['close', 'save-edit', 'remove-point'])
+const emit = defineEmits(['close', 'save-edit', 'remove-point', 'set-bar'])
+
+const hiddenDays = computed(() => new Map(props.earnedDays.filter((d) => d.y).map((d) => [d.date, d.hidden])))
+const toggleBar = (date) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
 
 // The date of the score being edited: its place in the list can change meanwhile.
 const editing = ref('')

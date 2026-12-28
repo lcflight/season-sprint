@@ -8,6 +8,10 @@ const DateStringSchema = z.string().date();
 export const MAX_WIN_POINTS = 2_147_483_647;
 export const WinPointsSchema = z.number().int().min(0).max(MAX_WIN_POINTS);
 
+/** Whether a score's bar is drawn in the points-per-day graph. null: the app decides. */
+export const BarChoiceSchema = z.enum(["shown", "hidden"]).nullable();
+export type BarChoice = z.infer<typeof BarChoiceSchema>;
+
 /** POST /me/records body. `mode` is optional on the wire — older clients omit it and it defaults to "world-tour". */
 export const CreateRecordInputSchema = z.object({
   date: DateStringSchema,
@@ -16,10 +20,11 @@ export const CreateRecordInputSchema = z.object({
 });
 export type CreateRecordInput = z.infer<typeof CreateRecordInputSchema>;
 
-/** PUT /me/records/:id body. Both fields optional — caller must send at least one. */
+/** PUT /me/records/:id body. All fields optional — caller must send at least one. */
 export const UpdateRecordInputSchema = z.object({
   date: DateStringSchema.optional(),
   winPoints: WinPointsSchema.optional(),
+  bar: BarChoiceSchema.optional(),
 });
 export type UpdateRecordInput = z.infer<typeof UpdateRecordInputSchema>;
 

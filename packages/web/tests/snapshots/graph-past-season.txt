@@ -1,7 +1,11 @@
 <svg viewBox="0 0 600 464" width="600" height="464" role="img" aria-label="Line chart" class="nav-disabled">
 <defs>
 <clipPath id="plot-clip">
-<rect x="40" y="40" width="520" height="320">
+<rect x="36" y="36" width="528" height="328">
+</rect>
+</clipPath>
+<clipPath id="pace-clip">
+<rect x="33" y="372" width="534" height="70">
 </rect>
 </clipPath>
 </defs>
@@ -14,7 +18,7 @@
 <g clip-path="url(#plot-clip)">
 <g transform="translate(0, 0) scale(1)">
 <g class="rank-overlay">
-<rect x="40" width="520" y="334.40000000000003" height="25.599999999999966" fill="rgba(205, 127, 50, 0.10)">
+<rect x="40" width="520" y="334.40000000000003" height="21.333333333333314" fill="rgba(205, 127, 50, 0.10)">
 </rect>
 <rect x="40" width="520" y="296" height="38.400000000000034" fill="rgba(192, 192, 192, 0.10)">
 </rect>
@@ -78,7 +82,7 @@
 </line>
 <line class="pace-axis" x1="40" y1="372" x2="40" y2="442">
 </line>
-<g class="grid">
+<g class="grid" clip-path="url(#pace-clip)">
 <line x1="40" x2="40" y1="372" y2="442">
 </line>
 <line x1="170" x2="170" y1="372" y2="442">
@@ -93,12 +97,14 @@
 <line class="pace-zero-line" x1="40" x2="560" y1="436" y2="436">
 </line>
 <text class="pace-zero-label" x="42" y="433">0</text>
+<g clip-path="url(#pace-clip)">
 <rect class="pace-bar-earned" x="68.80392156862746" y="427.0769230769231" width="3.5686274509803915" height="8.923076923076906">
 </rect>
 <rect class="pace-bar-earned" x="252.33333333333331" y="391.38461538461536" width="3.5686274509803915" height="44.61538461538464">
 </rect>
 <rect class="pace-bar-earned" x="512.3333333333334" y="378" width="3.5686274509803915" height="58">
 </rect>
+</g>
 <text class="axis-label" x="22" y="407" text-anchor="middle" transform="rotate(-90 22 407)">Pts / Day</text>
 <text class="pace-legend" x="556" y="394" text-anchor="end">
 <tspan class="pace-legend-earned">▮ earned</tspan>

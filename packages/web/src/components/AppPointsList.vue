@@ -23,6 +23,13 @@
             <button type="button" class="btn-ghost" @click="editing = ''">Cancel</button>
             <button type="button" class="btn-danger" @click="remove(pt)">Delete</button>
           </div>
+          <template v-if="hiddenDays.has(pt.date)">
+            <button type="button" class="btn-ghost" @click="toggleBar(pt.date)">
+              {{ hiddenDays.get(pt.date) ? 'Show in points per day' : 'Leave out of points per day' }}
+            </button>
+            <p class="ap-hint">For the points-per-day graph on a computer. The score itself stays.</p>
+            <p v-if="barError" class="ap-error" role="alert">{{ barError }}</p>
+          </template>
         </form>
         <button v-else type="button" class="ap-row" :disabled="readOnly" @click="open(pt)">
           <span>{{ label(pt.date) }}</span>
@@ -45,9 +52,15 @@ const props = defineProps({
   points: { type: Array, required: true },
   sortedPointsReverse: { type: Array, required: true },
   readOnly: { type: Boolean, default: false },
+  // The viewed season's days and what they earned (buildEarnedDays): these have a bar.
+  earnedDays: { type: Array, default: () => [] },
+  barError: { type: String, default: '' },
 })
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['save-edit', 'remove-point'])
+const emit = defineEmits(['save-edit', 'remove-point', 'set-bar'])
+
+const hiddenDays = computed(() => new Map(props.earnedDays.filter((d) => d.y).map((d) => [d.date, d.hidden])))
+const toggleBar = (date) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
 
 const editing = ref('')
 const editDate = ref('')
@@ -150,6 +163,11 @@ function remove(pt) {
   margin: 0;
   font-size: 14px;
   color: var(--danger, #e5484d);
+}
+.ap-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 .ap-empty {
   margin: 0;

@@ -148,6 +148,8 @@ html.app-mode .chart-wrapper > svg {
   height: 100%;
 }
 html.app-mode .recenter-btn {
+  /* Above the dates */
+  bottom: 30px;
   height: 44px;
   padding: 0 14px;
 }

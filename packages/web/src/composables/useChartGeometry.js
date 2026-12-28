@@ -12,7 +12,7 @@ import {
   buildAveragePacePath,
   buildDeviationWedgePath,
   buildRequiredPaceData,
-  buildPointsEarnedData,
+  buildEarnedDays,
   requiredPerDayFromBaseline,
   mapOverlayByDayOfSeason,
 } from '@/utils/chart'
@@ -91,7 +91,7 @@ export function useChartGeometry({
   const scaleY = (y) => scaleYFactory(yDomain.value, unref(height), unref(padding))(y)
 
   // Rank overlay bands
-  const rankBands = computed(() => buildRankBands(goalOptions()))
+  const rankBands = computed(() => buildRankBands(goalOptions(), yDomain.value[1]))
 
   // Points within season, but sorted by date for path rendering
   const sortedPointsInSeason = computed(() => {
@@ -254,7 +254,14 @@ export function useChartGeometry({
     return buildRequiredPaceData(sortedPointsInSeason.value, goalWinPoints.value, xDomain.value[1])
   })
 
-  const paceEarnedData = computed(() => buildPointsEarnedData(sortedPointsInSeason.value, paceBaseline.value.y))
+  const earnedDays = computed(() =>
+    buildEarnedDays(sortedPointsInSeason.value, paceBaseline.value.y, paceBaseline.value.ms),
+  )
+  const paceEarnedData = computed(() => earnedDays.value.filter((d) => !d.hidden))
+  // Left out, so they don't count for the scale either: marked on the zero line instead.
+  const scaledHiddenDays = computed(() =>
+    earnedDays.value.filter((d) => d.hidden).map((d) => ({ ...d, x: scaleX(d.date), y: paceScaleY(0), earned: d.y })),
+  )
 
   const paceYDomain = computed(() =>
     calcPaceYDomain([...paceRequiredData.value.map((p) => p.y), ...paceEarnedData.value.map((p) => p.y)]),
@@ -270,9 +277,6 @@ export function useChartGeometry({
   )
 
   const scaledPaceEarned = computed(() => paceEarnedData.value.map((p) => ({ x: scaleX(p.date), y: paceScaleY(p.y) })))
-
-  const paceRequiredPath = computed(() => buildPathD(scaledPaceRequired.value))
-  const paceEarnedPath = computed(() => buildPathD(scaledPaceEarned.value))
 
   // Bar variant of the "points earned per day" series: a rect per day, grown
   // from the zero line up (gain) or down (loss). Width
@@ -337,14 +341,14 @@ export function useChartGeometry({
     pathDeviationWedge,
     xTicks,
     paceRequiredData,
+    earnedDays,
     paceEarnedData,
+    scaledHiddenDays,
     paceYDomain,
     paceScaleY,
     scaledPaceRequired,
     scaledPaceEarned,
     scaledPaceEarnedBars,
-    paceRequiredPath,
-    paceEarnedPath,
     requiredPerDayZero,
     isFromLastDefined,
   }

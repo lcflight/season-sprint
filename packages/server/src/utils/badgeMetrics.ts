@@ -57,6 +57,9 @@ const SCORE_MIN = 0.5;
 const SCORE_STEP = 0.02;
 const SCORE_BINS = Math.round((1 - SCORE_MIN) / SCORE_STEP);
 
+// Bars are sorted into by whole thousandths: (0.58 - 0.5) / 0.02 is 3.9999…
+const thousandths = (n: number) => Math.round(n * 1000);
+
 export function badgeMetrics(rows: BadgeSampleRow[]) {
   const users = new Set<string>();
   const sessions = new Set<string>();
@@ -122,10 +125,10 @@ export function badgeMetrics(rows: BadgeSampleRow[]) {
       if (right) matchHit++;
       (confusion[tMetal] ??= {})[r.predictedMetal] = (confusion[tMetal][r.predictedMetal] ?? 0) + 1;
       if (r.predictedScore !== null) {
-        const bin = Math.min(SCORE_BINS - 1, Math.max(0, Math.floor((r.predictedScore - SCORE_MIN) / SCORE_STEP)));
+        const bin = Math.min(SCORE_BINS - 1, Math.max(0, Math.floor(thousandths(r.predictedScore - SCORE_MIN) / thousandths(SCORE_STEP))));
         (right ? scoreRight : scoreWrong)[bin]++;
         if (r.secondScore !== null) {
-          const m = Math.min(24, Math.max(0, Math.floor((r.predictedScore - r.secondScore) / 0.01)));
+          const m = Math.min(24, Math.max(0, Math.floor(thousandths(r.predictedScore - r.secondScore) / 10)));
           (right ? marginRight : marginWrong)[m]++;
         }
       }

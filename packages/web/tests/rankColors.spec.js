@@ -50,8 +50,8 @@ describe('buildRankBands', () => {
 
   it('sets correct floor and ceil for each band', () => {
     const bands = buildRankBands(WORLD_TOUR_SAMPLE)
-    // Bronze: floor 0, ceil 150 (where Silver starts)
-    expect(bands[0].floor).toBe(0)
+    // Bronze: floor 25 (below it is unranked), ceil 150 (where Silver starts)
+    expect(bands[0].floor).toBe(25)
     expect(bands[0].ceil).toBe(150)
     // Silver: floor 150, ceil 375 (where Gold starts)
     expect(bands[1].floor).toBe(150)
@@ -59,6 +59,11 @@ describe('buildRankBands', () => {
     // Gold: floor 375, ceil 600 (last entry, no next tier)
     expect(bands[2].floor).toBe(375)
     expect(bands[2].ceil).toBe(600)
+  })
+
+  it('takes the top tier up to the highest value on the graph', () => {
+    expect(buildRankBands(WORLD_TOUR_SAMPLE, 900).at(-1).ceil).toBe(900)
+    expect(buildRankBands(WORLD_TOUR_SAMPLE, 400).at(-1).ceil).toBe(600)
   })
 
   it('bands are contiguous (no gaps between them)', () => {
@@ -80,7 +85,7 @@ describe('buildRankBands', () => {
     const bands = buildRankBands([{ badge: 'Diamond 4', points: 1150 }])
     expect(bands).toHaveLength(1)
     expect(bands[0].tier).toBe('Diamond')
-    expect(bands[0].floor).toBe(0)
+    expect(bands[0].floor).toBe(1150)
     expect(bands[0].ceil).toBe(1150)
   })
 

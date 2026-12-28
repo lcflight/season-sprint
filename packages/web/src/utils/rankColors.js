@@ -22,9 +22,11 @@ export function getRankSolidColor(badge) {
 
 /**
  * Groups an array of { badge, points } thresholds into merged rank bands.
- * E.g. Bronze 4/3/2/1 become one band { tier: 'Bronze', floor: 0, ceil: 100, fill, stroke }.
+ * E.g. Bronze 4/3/2/1 become one band { tier: 'Bronze', floor: 25, ceil: 150, fill, stroke }.
+ * Below the first badge there is no band: that's unranked. The top tier has no end, so it
+ * goes up to `top`, the highest value on the graph.
  */
-export function buildRankBands(thresholds) {
+export function buildRankBands(thresholds, top = 0) {
   if (!thresholds.length) return []
 
   // Collect each tier's first-entry points value
@@ -38,11 +40,11 @@ export function buildRankBands(thresholds) {
     }
   }
 
-  const lastPoints = thresholds[thresholds.length - 1].points
+  const end = Math.max(top, thresholds[thresholds.length - 1].points)
   const bands = []
   for (let i = 0; i < tiers.length; i++) {
-    const floor = i === 0 ? 0 : tiers[i].firstPoints
-    const ceil = i + 1 < tiers.length ? tiers[i + 1].firstPoints : lastPoints
+    const floor = tiers[i].firstPoints
+    const ceil = i + 1 < tiers.length ? tiers[i + 1].firstPoints : end
     const colors = getRankColor(tiers[i].tier)
     bands.push({
       tier: tiers[i].tier,

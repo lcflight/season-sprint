@@ -25,7 +25,12 @@
   >
     <defs>
       <clipPath id="plot-clip">
-        <rect :x="padding" :y="padding" :width="width - padding * 2" :height="height - padding * 2" />
+        <!-- A little wider than the plot, so a dot on its edge isn't cut in half -->
+        <rect :x="padding - 4" :y="padding - 4" :width="width - padding * 2 + 8" :height="height - padding * 2 + 8" />
+      </clipPath>
+      <clipPath id="pace-clip">
+        <!-- The same for half a bar -->
+        <rect :x="padding - 7" :y="paceTop" :width="width - padding * 2 + 14" :height="paceHeight" />
       </clipPath>
     </defs>
 
@@ -134,42 +139,46 @@
       <line class="pace-axis" :x1="padding" :y1="paceBottom" :x2="width - padding" :y2="paceBottom" />
       <line class="pace-axis" :x1="padding" :y1="paceTop" :x2="padding" :y2="paceBottom" />
       <!-- Pace grid (vertical ticks) -->
-      <g class="grid">
+      <g class="grid" clip-path="url(#pace-clip)">
         <template v-for="(tick, i) in xTicks" :key="`pv-${i}`">
-          <line :x1="tick.x" :x2="tick.x" :y1="paceTop" :y2="paceBottom" />
+          <line :x1="zoomX(tick.x)" :x2="zoomX(tick.x)" :y1="paceTop" :y2="paceBottom" />
         </template>
       </g>
       <!-- Zero reference line: above = net gain, below = net loss -->
       <line class="pace-zero-line" :x1="padding" :x2="width - padding" :y1="paceScaleY(0)" :y2="paceScaleY(0)" />
       <text class="pace-zero-label" :x="padding + 2" :y="paceScaleY(0) - 3">0</text>
-      <!-- Required pace line -->
-      <path v-if="paceRequiredPath" :d="paceRequiredPath" class="pace-line pace-line-required" />
-      <line
-        v-if="scaledPaceRequired.length"
-        class="pace-line pace-line-required"
-        :x1="scaledPaceRequired[scaledPaceRequired.length - 1].x"
-        :y1="scaledPaceRequired[scaledPaceRequired.length - 1].y"
-        :x2="width - padding"
-        :y2="scaledPaceRequired[scaledPaceRequired.length - 1].y"
-      />
-      <!-- Points earned per day: bars (default) or line -->
-      <template v-if="paceEarnedStyle === 'bars'">
-        <rect
-          v-for="(b, i) in scaledPaceEarnedBars"
-          :key="'peb-' + i"
-          class="pace-bar-earned"
-          :x="b.x"
-          :y="b.y"
-          :width="b.width"
-          :height="b.height"
-        />
-      </template>
-      <template v-else>
-        <path v-if="paceEarnedPath" :d="paceEarnedPath" class="pace-line pace-line-earned" />
-        <g v-for="(p, i) in scaledPaceEarned" :key="'ppe-' + i" class="pace-point pace-point-earned">
-          <circle :cx="p.x" :cy="p.y" r="2.5" />
-        </g>
-      </template>
+      <!-- Moves sideways with the zoomed plot above, so the days stay under each other -->
+      <g clip-path="url(#pace-clip)">
+        <!-- Required pace line, level from the last score on -->
+        <path v-if="requiredLine" :d="requiredLine" class="pace-line pace-line-required" />
+        <!-- Points earned per day: bars (default) or line -->
+        <template v-if="paceEarnedStyle === 'bars'">
+          <rect
+            v-for="(b, i) in scaledPaceEarnedBars"
+            :key="'peb-' + i"
+            class="pace-bar-earned"
+            :x="zoomX(b.x)"
+            :y="b.y"
+            :width="b.width * zoomScale"
+            :height="b.height"
+          />
+        </template>
+        <template v-else>
+          <path v-if="earnedLine" :d="earnedLine" class="pace-line pace-line-earned" />
+          <g v-for="(p, i) in scaledPaceEarned" :key="'ppe-' + i" class="pace-point pace-point-earned">
+            <circle :cx="zoomX(p.x)" :cy="p.y" r="2.5" />
+          </g>
+        </template>
+        <!-- Days that are left out -->
+        <path
+          v-for="d in scaledHiddenDays"
+          :key="'hidden-' + d.date"
+          class="pace-hidden-day"
+          :d="`M${zoomX(d.x)},${d.y - 4} l4,4 l-4,4 l-4,-4 Z`"
+        >
+          <title>{{ hiddenDayText(d) }}</title>
+        </path>
+      </g>
       <!-- Pace Y axis label -->
       <!-- prettier-ignore -->
       <text
@@ -185,6 +194,15 @@
       </text>
       <text class="pace-legend" :x="width - padding - 4" :y="paceTop + 22" text-anchor="end">
         <tspan class="pace-legend-earned">{{ paceEarnedStyle === 'bars' ? '▮ earned' : '-- earned' }}</tspan>
+      </text>
+      <text
+        v-if="scaledHiddenDays.length"
+        class="pace-legend"
+        :x="width - padding - 4"
+        :y="paceTop + 34"
+        text-anchor="end"
+      >
+        <tspan class="pace-legend-required">◇ left out</tspan>
       </text>
     </g>
 
@@ -225,7 +243,8 @@
 import { computed } from 'vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { usePanZoom } from '@/composables/usePanZoom'
-import { dateToMs } from '@/utils/date'
+import { buildPathD } from '@/utils/chart'
+import { dateToMs, msToDateInput } from '@/utils/date'
 import { getRankSolidColor } from '@/utils/rankColors'
 
 // eslint-disable-next-line no-undef
@@ -278,29 +297,54 @@ const {
   scaledPaceRequired,
   scaledPaceEarned,
   scaledPaceEarnedBars,
-  paceRequiredPath,
-  paceEarnedPath,
+  scaledHiddenDays,
 } = props.geometry
 /* eslint-enable vue/no-setup-props-destructure */
 
 const shortDate = (dateStr) =>
   new Date(dateToMs(dateStr)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const {
+  svgRef,
+  zoomScale,
+  plotTransform,
+  zoomX,
+  unzoomX,
+  isOutOfDefault,
+  resetView,
+  onWheel,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+} = usePanZoom({ width, height, padding, svgHeight }, enableNavigation, navSensitivity)
+
 const appDates = computed(() => {
   const left = padding.value
   const right = width.value - padding.value
   const span = dateToMs(props.end) - dateToMs(props.start)
-  const x = left + ((dateToMs(props.today) - dateToMs(props.start)) / span) * (right - left)
+  const x = zoomX(left + ((dateToMs(props.today) - dateToMs(props.start)) / span) * (right - left))
+  // The day at the edge: not the season's first or last one when zoomed in.
+  const dateAt = (edge) =>
+    shortDate(msToDateInput(Math.round(dateToMs(props.start) + ((unzoomX(edge) - left) / (right - left)) * span)))
   const out = [
-    { key: 'start', x: left, anchor: 'start', label: shortDate(props.start) },
-    { key: 'end', x: right, anchor: 'end', label: shortDate(props.end) },
+    { key: 'start', x: left, anchor: 'start', label: dateAt(left) },
+    { key: 'end', x: right, anchor: 'end', label: dateAt(right) },
   ]
   // Leave "Today" out where it would run into either end.
   if (x > left + 64 && x < right - 64) out.push({ key: 'today', x, anchor: 'middle', label: 'Today' })
   return out
 })
 
-const { svgRef, plotTransform, isOutOfDefault, resetView, onWheel, onPointerDown, onPointerMove, onPointerUp } =
-  usePanZoom({ width, height, padding, svgHeight }, enableNavigation, navSensitivity)
+const zoomedLine = (scaled) => buildPathD(scaled.map((p) => ({ x: zoomX(p.x), y: p.y })))
+const earnedLine = computed(() => zoomedLine(scaledPaceEarned.value))
+const requiredLine = computed(() => {
+  const last = scaledPaceRequired.value.at(-1)
+  return last ? zoomedLine([...scaledPaceRequired.value, { x: width.value - padding.value, y: last.y }]) : ''
+})
+
+function hiddenDayText({ date, earned, since }) {
+  const amount = `${earned > 0 ? '+' : ''}${earned.toLocaleString()}`
+  return `${shortDate(date)}: ${amount}${since ? ` since ${shortDate(since)}` : ''}, not shown`
+}
 </script>
 
 <style scoped src="./GraphDrawing.css"></style>

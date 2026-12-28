@@ -135,4 +135,21 @@ describe('pace "points earned" bar geometry', () => {
     expect(firstBar.y).toBeLessThan(zeroY) // top of the bar is above the zero line
     expect(firstBar.height).toBeGreaterThan(0)
   })
+
+  it('leaves a hidden day out of the bars and the scale, and marks it on the zero line', () => {
+    const points = [
+      { date: '2025-01-05', y: 100 },
+      { date: '2025-01-06', y: 200 },
+      { date: '2025-01-20', y: 90000, bar: 'hidden' },
+      { date: '2025-01-21', y: 90100 },
+    ]
+    const g = geometryFor(points)
+    expect(g.scaledPaceEarnedBars.value).toHaveLength(3)
+    expect(g.scaledPaceEarned.value).toHaveLength(3)
+    expect(Math.max(...g.paceEarnedData.value.map((d) => d.y))).toBe(100)
+    expect(g.scaledHiddenDays.value).toMatchObject([
+      { x: g.scaleX('2025-01-20'), y: g.paceScaleY(0), earned: 89800, since: '2025-01-06' },
+    ])
+    expect(g.scaledPoints.value).toHaveLength(4) // the score's dot stays
+  })
 })

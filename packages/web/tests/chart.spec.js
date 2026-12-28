@@ -9,6 +9,7 @@ import {
   buildXTicks,
   buildAveragePacePath,
   buildDeviationWedgePath,
+  buildEarnedDays,
   buildPointsEarnedData,
   buildRequiredPaceData,
   requiredPerDayFromBaseline,
@@ -312,6 +313,68 @@ describe('buildPointsEarnedData', () => {
       { date: '2025-01-03', y: 500 },
       { date: '2025-01-05', y: 700 },
     ])
+  })
+})
+
+describe('buildEarnedDays', () => {
+  const START = new Date('2026-12-01T00:00:00').getTime()
+  const days = (...rows) => rows.map(([n, y, bar]) => ({ date: `2026-12-${String(n).padStart(2, '0')}`, y, bar }))
+  const hidden = (points, base = 0, start = START) =>
+    buildEarnedDays(points, base, start)
+      .filter((d) => d.hidden)
+      .map((d) => d.date.slice(-2))
+  const STEADY = [[1, 1000], [2, 2000], [3, 3000], [4, 4200]] // prettier-ignore
+
+  it('leaves out a catch-up, with what it earned and since when', () => {
+    const out = buildEarnedDays(days(...STEADY, [20, 50000], [21, 51000]), 0, START)
+    expect(out.filter((d) => d.hidden)).toEqual([{ date: '2026-12-20', y: 45800, since: '2026-12-04', hidden: true }])
+    expect(out.map((d) => d.y)).toEqual([1000, 1000, 1000, 1200, 45800, 1000]) // the real amounts
+  })
+  it('keeps a big day that no days are missing before', () => {
+    expect(hidden(days(...STEADY, [5, 50000]))).toEqual([])
+  })
+  it('keeps an ordinary gain after missing days', () => {
+    expect(hidden(days(...STEADY, [8, 7000]))).toEqual([])
+  })
+  it("doesn't guess with too few other scores", () => {
+    expect(hidden(days([1, 1000], [2, 2000], [20, 50000]))).toEqual([])
+  })
+  it('leaves out a late first score, but not one on the first day', () => {
+    const more = [[21, 91000], [22, 92000], [23, 93000]] // prettier-ignore
+    expect(hidden(days([20, 90000], ...more))).toEqual(['20'])
+    expect(hidden(days([1, 90000], [2, 91000], [3, 92000], [4, 93000]))).toEqual([])
+  })
+  it('never leaves out the ranked placement, and does leave out a big loss', () => {
+    const points = days([10, 20000], [11, 20100], [12, 20200], [13, 20300], [25, 9000])
+    expect(hidden(points, 20000, new Date('2026-12-10T00:00:00').getTime())).toEqual(['25'])
+  })
+  it("follows the person's own choice", () => {
+    expect(hidden(days(...STEADY, [20, 50000, 'shown']))).toEqual([])
+    expect(hidden(days([1, 1000], [2, 2000, 'hidden']))).toEqual(['02'])
+  })
+})
+
+describe('an average pace that falls to 0', () => {
+  const scaleX = (d) => new Date(d).getUTCDate()
+  const scaleY = (y) => y // points, so a corner reads as [day, points]
+  const [from, to] = ['2025-01-01', '2025-01-31'].map((d) => new Date(`${d}T00:00:00`).getTime())
+  const points = [
+    { date: '2025-01-01', y: 1000 },
+    { date: '2025-01-05', y: 700 },
+    { date: '2025-01-09', y: 420 },
+  ]
+  const args = [points, from, to, scaleX, scaleY, { ms: from, y: 1000 }]
+  const corners = (d) => d.match(/-?[\d.]+,-?[\d.]+/g).map((c) => c.split(',').map(Number))
+
+  it('stops there, inside its band', () => {
+    const [, end] = corners(buildAveragePacePath(...args))
+    expect(end[1]).toBe(0)
+    expect(end[0]).toBeGreaterThan(9)
+    expect(end[0]).toBeLessThan(31)
+    const band = corners(buildDeviationWedgePath(...args))
+    expect(Math.min(...band.map(([, y]) => y))).toBe(0)
+    const lowerReachesZero = Math.min(...band.filter(([, y]) => y === 0).map(([x]) => x))
+    expect(lowerReachesZero).toBeLessThan(end[0])
   })
 })
 
