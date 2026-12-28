@@ -21,12 +21,12 @@ import {
   countSharedBadgeSamples,
   deleteSharedBadgeSamples,
 } from '@/services/api'
-import { formatDate } from '@/utils/date'
+import { formatDate, serverDay } from '@/utils/date'
 import { loadTemplateFiles } from '@/tracker/templateFiles'
 import { loadSeasonJson } from '@/utils/season'
 import { currentSeasonStart, rankedAnchorFrom } from '@/tracker/rankedAnchor'
 import { createFormatCheck } from '@/tracker/formatCheck'
-import { FANS_CAP, FANS_CAP_BADGE, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
+import { FANS_CAP, FANS_CAP_BADGE, fansBadgeName, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
 import { METALS, badgeLabel, badgeNumber, badgeSimilarity, parseBadgeLabel } from '@/tracker/badgeReader'
 import {
   loadMemory,
@@ -37,6 +37,9 @@ import {
   resolvePostCapRead,
   pendingConfirmations,
   PENDING_MATCH,
+  HALF_BADGE,
+  fansFloor,
+  lastReset,
   bankFor,
   resolveRankedRead,
   rankedTotalFromBadge,
@@ -56,9 +59,11 @@ const LOG_MAX = 40
 const HEARTBEAT_MS = 60 * 1000
 const FALLBACK_FRAME_MS = 200
 // Ranked reads are placed next to the last saved ranked score (the "anchor").
-// When a ranked read can't be placed, re-fetch it at most this often, so an
-// entry made in the app while tracking is picked up.
+// When a read can't be placed or saved next to the saved score, re-fetch it at
+// most this often, so an entry made in the app while tracking is picked up.
 const ANCHOR_REFRESH_MS = 60 * 1000
+// Sooner while the card is asking the user to correct a saved score.
+const CORRECTION_REFRESH_MS = 15 * 1000
 
 // Learn a metal from reads below 24,000 at most this often.
 const LEARN_EVERY_MS = 30 * 1000
@@ -96,6 +101,12 @@ const state = reactive({
   // "Which badge is this?" for an unknown badge at "/ 24,000":
   // { mode, thumb: { w, h, data }, value, required, choices, why, confirmations } or null.
   badgePrompt: null,
+  // Why the last score wasn't saved, for the card: { kind, mode, … } or null.
+  //   below:    { value, maxValue, total, saved, badge, answered } lower than the saved total
+  //   post:     { value, maxValue, saved } post-match score that can't be placed
+  //   answered: { badge, saved, same } the badge was named, but its score wasn't needed
+  //   unnamed:  { value, maxValue } stopped with the badge question open
+  notice: null,
   // Score numbers the tracker doesn't recognise, so isn't saving:
   // mode -> { value, maxValue }. Kept after stopping, until the next start.
   formatWarnings: {},
@@ -117,9 +128,16 @@ const previewListeners = new Set()
 let snapshotWaiter = null
 let formatCheck = createFormatCheck()
 let anchorFetchedAt = 0
-// mode -> latest saved score. Fetched on every start, never kept between runs:
-// the user may have deleted or edited that point in the meantime.
+// mode -> latest saved score, { day, value }. Fetched on every start, never kept
+// between runs: the user may have deleted or edited that point in the meantime.
 let savedScores = {}
+let seasons = []
+let refreshing = false
+let saving = Promise.resolve() // the save under way, if any
+// When a read last agreed with the saved World Tour total; null if none has
+// this run, so it isn't known how much was played since.
+let confirmedAt = null
+let repeat = { reading: null, reads: 0 } // identical reads in a row
 let savedKnown = false // the fetch has finished (or failed, or taken too long)
 let savedTimer = null
 const tracks = new Map() // "screen|mode" -> { reads, lastVal, restUntil }
@@ -129,7 +147,9 @@ let memory = loadMemory(readStorage(MEMORY_KEY))
 let sessionId = ''
 let answers = [] // this run's prompt answers: { mode, desc, label, inRank }
 let skipped = [] // { mode, desc } the user skipped this run: don't ask again
-let promptRead = null // the reading behind state.badgePrompt
+// The reading behind state.badgePrompt, with when it was made (day, at) and the
+// score saved at that time.
+let promptRead = null
 let learnedAt = {} // mode -> last time a known read taught a metal
 let sharedKeys = new Set() // "kind|label" shared this run (auto/known: once each)
 let titleBefore = null
@@ -156,18 +176,22 @@ function log(text) {
 }
 
 /** The latest score saved this season, or null: a read equal to it is not saved again. */
-const readLast = (mode) => savedScores[mode] ?? null
+const readLast = (mode) => savedScores[mode]?.value ?? null
 
 function setRankedAnchor(value) {
   state.rankedAnchor = value
   worker?.postMessage({ type: 'anchor', ranked: value })
 }
 
+const toSaved = (record) => ({ day: serverDay(record.date), value: record.winPoints })
+
 /** Fetch the latest saved ranked score and World Tour total from this season. */
 async function refreshRankedAnchor() {
   const first = !anchorFetchedAt
   anchorFetchedAt = performance.now()
   const run = sessionId
+  const before = { ...savedScores }
+  refreshing = true
   try {
     const auth = await getAuthorizationHeader()
     if (!auth) return
@@ -177,10 +201,18 @@ async function refreshRankedAnchor() {
       loadSeasonJson().catch(() => null),
     ])
     if (run !== sessionId) return // restarted since: this may be out of date
+    if (seasonJson?.seasons) seasons = seasonJson.seasons
     const seasonStart = currentSeasonStart(seasonJson?.seasons, new Date(formatDate(new Date())).getTime())
-    if (wtRecords) savedScores['world-tour'] = state.worldTourAnchor = rankedAnchorFrom(wtRecords, seasonStart)
+    // A score saved while this was on its way is newer than the answer.
+    if (wtRecords && savedScores['world-tour'] === before['world-tour']) {
+      const total = rankedAnchorFrom(wtRecords, seasonStart)
+      if (total !== readLast('world-tour')) confirmedAt = null
+      savedScores['world-tour'] = total === null ? null : toSaved(wtRecords[0])
+      state.worldTourAnchor = total
+    }
+    if (savedScores.ranked !== before.ranked) return
     const latest = rankedAnchorFrom(records, seasonStart)
-    savedScores.ranked = latest
+    savedScores.ranked = latest === null ? null : toSaved(records[0])
     if (first || latest !== state.rankedAnchor) {
       setRankedAnchor(latest)
       log(
@@ -192,23 +224,91 @@ async function refreshRankedAnchor() {
   } catch (e) {
     log(`Couldn't fetch your saved ranked score: ${e?.message || e}`)
   } finally {
-    if (run === sessionId) savedKnown = true
+    if (run === sessionId) {
+      savedKnown = true
+      refreshing = false
+    }
   }
 }
 
-async function save(mode, value, label) {
+/** Fetch the saved scores again if that was a while ago. True while they're on their way. */
+function recheckSaved() {
+  const every = state.notice?.kind === 'below' ? CORRECTION_REFRESH_MS : ANCHOR_REFRESH_MS
+  if (performance.now() - anchorFetchedAt > every) refreshRankedAnchor()
+  return refreshing
+}
+
+const today = () => formatDate(new Date())
+
+/** Save a score read on `day`, at performance.now() `at` (both default to now). */
+function save(mode, value, label, day = today(), at = performance.now()) {
+  saving = store(mode, value, label, day, at)
+}
+
+async function store(mode, value, label, day, at) {
+  const run = sessionId
+  const question = promptRead
   try {
     const auth = await getAuthorizationHeader()
     if (!auth) throw new Error('signed out')
-    await upsertRecord(formatDate(new Date()), value, auth, mode)
-    savedScores[mode] = value
-    if (mode === 'ranked') setRankedAnchor(value)
-    else state.worldTourAnchor = value
+    await upsertRecord(day, value, auth, mode)
+    // Last season's score is no guide to this one's.
+    if (run === sessionId && day >= lastReset(seasons, today())) {
+      savedScores[mode] = { day, value }
+      if (mode === 'ranked') setRankedAnchor(value)
+      else {
+        state.worldTourAnchor = value
+        confirmedAt = at
+      }
+    }
     state.lastSaved = { mode, value, at: Date.now() }
-    log(`Saved ${label}: ${value.toLocaleString()}`)
+    if (state.notice?.mode === mode) state.notice = null
+    log(`Saved ${label}${day === today() ? '' : ` for ${day}`}: ${value.toLocaleString()}`)
+    // Still the question from before this score: its reading is out of date now.
+    if (question?.reading.mode === mode && question.at <= at && promptRead === question) {
+      log('Closed the badge question: a newer score was saved')
+      closePrompt()
+    }
   } catch (e) {
     log(`Couldn't save ${label} ${value.toLocaleString()}: ${e?.message || e}`)
   }
+}
+
+/** Tell the user, in the card, why a score wasn't saved. */
+function showNotice(notice) {
+  const old = state.notice
+  if (old && ['kind', 'mode', 'value', 'total', 'saved', 'badge'].every((k) => old[k] === notice[k])) return
+  state.notice = notice
+  const { kind, mode, saved } = notice
+  const score = (notice.total ?? notice.value)?.toLocaleString()
+  if (kind === 'below') log(`${MODE_LABELS[mode]}: ${score} not saved, it's below your saved ${saved.toLocaleString()}`)
+  else if (kind === 'post') log(`${MODE_LABELS[mode]} (post-match): couldn't place ${score}, not saved`)
+}
+
+function belowNotice(r, total, saved, answered = false) {
+  const badge = fansBadgeName(fansReadoutFromTotal(total).badge)
+  return { kind: 'below', mode: r.mode, value: r.value, maxValue: r.maxValue, total, saved, badge, answered }
+}
+
+/** The World Tour total a read can't be below, or null (see fansFloor). */
+const savedFloor = () => fansFloor(savedScores['world-tour'], seasons, today())
+
+/** Let the next read of the MODES tab be saved, however recent the last one was. */
+function liftRest(mode) {
+  const tr = tracks.get(`modes|${mode}`)
+  if (tr) tr.restUntil = 0
+}
+
+const sameBadge = (a, b) =>
+  !a?.desc || !b?.desc
+    ? !a?.desc && !b?.desc
+    : ((a.tier ?? null) === null || (b.tier ?? null) === null || a.tier === b.tier) &&
+      badgeSimilarity(a.desc, b.desc) >= PENDING_MATCH
+
+function countRepeat(r) {
+  const p = repeat.reading
+  const same = p && ['screen', 'mode', 'value', 'maxValue'].every((k) => p[k] === r[k]) && sameBadge(p.badge, r.badge)
+  repeat = { reading: r, reads: same ? repeat.reads + 1 : 1 }
 }
 
 function onReading({ reading: r, ms, width, height, at }) {
@@ -233,19 +333,16 @@ function onReading({ reading: r, ms, width, height, at }) {
   state.verdict = r.verdict
 
   // A ranked read that couldn't be placed: maybe the saved score changed.
-  if (
-    r.mode === 'ranked' &&
-    r.total === null &&
-    r.value !== null &&
-    performance.now() - anchorFetchedAt > ANCHOR_REFRESH_MS
-  ) {
-    refreshRankedAnchor()
+  if (r.mode === 'ranked' && r.total === null && r.value !== null) {
+    recheckSaved()
   }
 
+  countRepeat(r)
   if (r.mode === 'world-tour') worldTourBadge(r, width, height)
   else if (r.mode === 'ranked') rankedBadge(r, width, height)
   state.verdict = r.verdict
   checkFormat(r, at)
+  if (r.screen === 'modes' && r.total !== null && repeat.reads >= CONFIRM_READS) questionSettled(r.mode)
 
   const key = r.mode && r.total !== null ? `${r.screen}|${r.mode}` : null
   for (const [k, tr] of tracks) {
@@ -278,11 +375,20 @@ function onReading({ reading: r, ms, width, height, at }) {
   }
   if (tr.reads < (post ? POST_CONFIRM_READS : CONFIRM_READS)) return
 
-  tr.restUntil = now + (post ? POST_REST_MS : COOLDOWN_MS)
   tr.reads = 0
   tr.lastVal = null
+  const floor = r.mode === 'world-tour' ? savedFloor() : null
+  if (floor !== null && r.total < floor) {
+    if (!recheckSaved()) showNotice(belowNotice(r, r.total, floor))
+    return
+  }
+  tr.restUntil = now + (post ? POST_REST_MS : COOLDOWN_MS)
+  if (state.notice?.mode === r.mode && state.notice.kind !== 'answered') state.notice = null
   if (r.total !== readLast(r.mode)) save(r.mode, r.total, label)
-  else log(`${label}: ${r.total.toLocaleString()} (unchanged)`)
+  else {
+    if (r.mode === 'world-tour') confirmedAt = now
+    log(`${label}: ${r.total.toLocaleString()} (unchanged)`)
+  }
 }
 
 /** Warn while a mode's numbers aren't in a form the tracker knows. */
@@ -306,12 +412,22 @@ function checkFormat(r, at) {
 function worldTourBadge(r, width, height) {
   const badge = r.badge
   if (r.screen === 'post' && r.needsBadge) {
-    const res = resolvePostCapRead(r.value, state.worldTourAnchor)
+    const minutes = confirmedAt === null ? null : (performance.now() - confirmedAt) / 60000
+    const res = resolvePostCapRead(r.value, state.worldTourAnchor, minutes)
     if (res.total !== null) {
       r.total = res.total
       r.verdict = `${r.verdict}: ${res.label} from your saved total = ${res.total} fans this season`
     } else {
       r.verdict = `${r.verdict}: ${res.why}, not saving`
+      if (!savedKnown || recheckSaved() || repeat.reads < POST_CONFIRM_READS) return
+      showNotice({
+        kind: 'post',
+        mode: r.mode,
+        value: r.value,
+        maxValue: r.maxValue,
+        saved: state.worldTourAnchor,
+      })
+      liftRest(r.mode) // the card sends them to the MODES tab
     }
     return
   }
@@ -335,7 +451,7 @@ function worldTourBadge(r, width, height) {
     mem: memory,
     badge,
     value: r.value,
-    anchor: state.worldTourAnchor,
+    anchor: savedFloor(),
     answers: answersFor('world-tour'),
   })
   if (res.total !== null) {
@@ -345,6 +461,17 @@ function worldTourBadge(r, width, height) {
     return
   }
   r.verdict = `${r.verdict}: ${res.why}`
+  if (res.below) {
+    if (!savedKnown || repeat.reads < CONFIRM_READS || recheckSaved()) return
+    const { total, saved, answered } = res.below
+    // Naming the badge can't explain less than half a badge, and asking again
+    // won't change the answer.
+    if (saved - total <= HALF_BADGE || answered || wasSkipped(r)) {
+      questionSettled(r.mode)
+      showNotice(belowNotice(r, total, saved, answered))
+      return
+    }
+  }
   askBadge(r, res, width, height)
 }
 
@@ -392,16 +519,25 @@ function rankedBadge(r, width, height) {
   askBadge(r, res, width, height)
 }
 
+const wasSkipped = (r) =>
+  skipped.some((x) => x.mode === r.mode && badgeSimilarity(x.desc, r.badge.desc) >= PENDING_MATCH)
+
+/** Ask about this reading. An open question about another one is replaced whole. */
 function askBadge(r, res, width, height) {
-  if (state.badgePrompt) {
-    // Keep the open question's numbers current.
-    promptRead = { ...promptRead, reading: r }
-    state.badgePrompt = { ...state.badgePrompt, value: r.value }
-    return
-  }
+  if (!savedKnown || repeat.reads < CONFIRM_READS || wasSkipped(r)) return
   const mode = r.mode
-  if (skipped.some((x) => x.mode === mode && badgeSimilarity(x.desc, r.badge.desc) >= PENDING_MATCH)) return
-  promptRead = { reading: r, match: res.match, width, height }
+  const open = promptRead?.reading
+  const sameQuestion = open?.mode === mode && sameBadge(open.badge, r.badge)
+  if (sameQuestion && open.value === r.value) return // keeps the day it was first read
+  promptRead = {
+    reading: r,
+    match: res.match,
+    width,
+    height,
+    day: today(),
+    at: performance.now(),
+    saved: savedScores[mode] ?? null,
+  }
   state.badgePrompt = {
     mode,
     thumb: r.badge.thumb,
@@ -411,7 +547,7 @@ function askBadge(r, res, width, height) {
     why: res.why,
     confirmations: pendingConfirmations(bankFor(memory, mode), r.badge.desc),
   }
-  log(`Which ${MODE_LABELS[mode]} badge is this? (${res.why})`)
+  if (!sameQuestion) log(`Which ${MODE_LABELS[mode]} badge is this? (${res.why})`)
   if (typeof document !== 'undefined' && titleBefore === null) {
     titleBefore = document.title
     document.title = `(1) Which badge? · ${titleBefore}`
@@ -425,10 +561,51 @@ function closePrompt() {
   titleBefore = null
 }
 
+/** The tracker now knows the badge it asked about in this mode: drop the question. */
+function questionSettled(mode) {
+  if (promptRead?.reading.mode !== mode) return
+  log('Closed the badge question: the tracker knows the badge now')
+  closePrompt()
+  liftRest(mode)
+}
+
+/**
+ * Save the score a badge question was about, under the day it was read, unless
+ * a newer or higher one is saved. Works after the tracker stopped, too.
+ */
+async function saveAnswer(total, label, question) {
+  const { reading: r, day, at } = question
+  const { mode } = r
+  await saving
+  let saved = savedScores[mode] ?? question.saved
+  try {
+    // It may have been changed in the app while the question was open.
+    const auth = await getAuthorizationHeader()
+    const records = auth ? await getRecords(auth, mode) : null
+    if (records) saved = records.length ? toSaved(records[0]) : null
+  } catch {
+    // Go by what the tracker knows.
+  }
+  if (saved && saved.day < lastReset(seasons, day)) saved = null // an earlier season's
+  const floor = mode === 'world-tour' ? fansFloor(saved, seasons, day) : null
+  // Ranked scores also go down, so there any change on that day since is newer.
+  const changed = mode === 'ranked' && saved?.day === day && saved.value !== question.saved?.value
+  const newer = saved && (saved.day > day || changed)
+  if (saved?.value === total) {
+    log(`${MODE_LABELS[mode]}: ${total.toLocaleString()} (unchanged)`)
+    showNotice({ kind: 'answered', mode, badge: label, saved: total, same: true })
+  } else if (newer) {
+    log(`${MODE_LABELS[mode]}: ${total.toLocaleString()} not saved, a newer score is`)
+    showNotice({ kind: 'answered', mode, badge: label, saved: saved.value, same: false })
+  } else if (floor !== null && total < floor) showNotice(belowNotice(r, total, floor, true))
+  else save(mode, total, `${MODE_LABELS[mode]} (${label})`, day, at)
+}
+
 /** The user's answer to state.badgePrompt: a label like "Platinum 4", or null to skip. */
 export function answerBadgePrompt(label) {
   if (!promptRead) return
-  const { reading: r, match, width, height } = promptRead
+  const question = promptRead
+  const { reading: r, match, width, height } = question
   const desc = r.badge.desc
   const mode = r.mode
   closePrompt()
@@ -452,8 +629,7 @@ export function answerBadgePrompt(label) {
       log(`${label} isn't a ranked badge, so nothing was saved`)
       return
     }
-    if (rs !== readLast('ranked')) save('ranked', rs, `Ranked (${label})`)
-    else log(`Ranked: ${rs.toLocaleString()} (unchanged)`)
+    saveAnswer(rs, label, question)
     return
   }
   const total = fansTotalFromReadout(r.value, FANS_CAP, badgeNumber(metal, tier))
@@ -465,8 +641,7 @@ export function answerBadgePrompt(label) {
     log(`${label} doesn't need ${FANS_CAP.toLocaleString()} fans, so nothing was saved`)
     return
   }
-  if (total !== readLast('world-tour')) save('world-tour', total, `World Tour (${label})`)
-  else log(`World Tour: ${total.toLocaleString()} (unchanged)`)
+  saveAnswer(total, label, question)
 }
 
 /** Send a badge sample if the user has opted in. auto/known: once per label per run. */
@@ -546,7 +721,14 @@ function cleanup() {
   clearTimeout(savedTimer)
   savedScores = {}
   savedKnown = false
+  refreshing = false
+  confirmedAt = null
+  repeat = { reading: null, reads: 0 }
   sessionId = '' // a fetch still under way belongs to no run now
+  const unnamed = promptRead?.reading
+  state.notice = unnamed
+    ? { kind: 'unnamed', mode: unnamed.mode, value: unnamed.value, maxValue: unnamed.maxValue }
+    : null
   closePrompt()
   answers = []
   skipped = []
@@ -591,6 +773,7 @@ export async function start(options = {}) {
   state.maxHiddenGapMs = 0
   state.verdict = ''
   state.formatWarnings = {}
+  state.notice = null
   formatCheck = createFormatCheck()
   try {
     stream =

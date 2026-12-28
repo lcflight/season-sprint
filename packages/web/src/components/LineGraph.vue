@@ -47,6 +47,13 @@
     <div v-if="!isAuthenticated && !isLoading" class="status-banner auth-banner">
       Sign in to save and sync your data.
     </div>
+    <UnsavedScores
+      v-bind="unsaved"
+      :retrying="isRetrying"
+      @retry="retryUnsaved"
+      @overwrite="overwriteSaved"
+      @dismiss="dismissUnsaved"
+    />
 
     <div v-if="isViewingPastSeason && isAuthenticated && !scaledPoints.length && !isLoading" class="status-banner">
       No data logged for {{ selectedSeason && selectedSeason.name }}.
@@ -279,6 +286,7 @@ import AppHome from '@/components/AppHome.vue'
 import AppAddSheet from '@/components/AppAddSheet.vue'
 import AppPointsList from '@/components/AppPointsList.vue'
 import StatsPanel from '@/components/StatsPanel.vue'
+import UnsavedScores from '@/components/UnsavedScores.vue'
 import SeasonControls from '@/components/SeasonControls.vue'
 import ImportModal from '@/components/modals/ImportModal.vue'
 import PointsModal from '@/components/modals/PointsModal.vue'
@@ -403,6 +411,11 @@ const {
   onImportedRows,
   addWinPoints,
   incrementWinPoints,
+  unsaved,
+  isRetrying,
+  retryUnsaved,
+  dismissUnsaved,
+  overwriteSaved,
 } = usePointsData({
   isSeasonValid,
   seasonStart,
@@ -589,11 +602,14 @@ onMounted(async () => {
   requestAnimationFrame(() => emit('win-points', currentWinPoints.value))
 })
 
-// Re-load data when Clerk auth state changes (e.g. user signs in after mount)
+// Re-load data when Clerk auth state changes (e.g. user signs in after mount, or
+// somebody else does)
 try {
-  const { isSignedIn } = useAuth()
-  watch(isSignedIn, (signedIn) => {
-    if (signedIn && !isAuthenticated.value) {
+  const { userId } = useAuth()
+  let shown = userId.value
+  watch(userId, (id) => {
+    if (id && (id !== shown || !isAuthenticated.value)) {
+      shown = id
       loadPointsFromAPI()
       goalSync.sync()
     }

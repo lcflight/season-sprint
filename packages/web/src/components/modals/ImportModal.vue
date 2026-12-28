@@ -6,15 +6,15 @@
       </header>
       <section class="modal-body">
         <p
-          >Provide a CSV with columns: <strong>date,y</strong> (y = points). Supported date formats include YYYY-MM-DD,
-          YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional. Delimiters supported:
-          comma, semicolon, colon, or tab.</p
+          >Provide a CSV with columns: <strong>date,y</strong> (y = points, whole numbers only). Supported date formats
+          include YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional.
+          Delimiters supported: comma, semicolon, colon, or tab.</p
         >
         <p>Imported points are added to the ones you have. If a date is in both, the file's points are used.</p>
         <pre class="example">
 date,y
 2025-03-01,2
-2025-03-07,5.5
+2025-03-07,5
 2025-03-15,7
 </pre>
         <div class="dropzone" @dragover.prevent @dragenter.prevent @drop.prevent="onDropCSV">
@@ -34,7 +34,7 @@ date,y
           >If enabled, consecutive rows with the same y value are collapsed into a single point (keeps the first, skips
           the rest).</div
         >
-        <p v-if="importError" class="error">{{ importError }}</p>
+        <p v-if="importError" class="error" role="alert">{{ importError }}</p>
       </section>
       <footer class="modal-footer">
         <button @click="emit('close')">Cancel</button>
@@ -69,6 +69,8 @@ function onToggleSimplify(e) {
 function onFilePick(e) {
   const f = e.target.files && e.target.files[0]
   if (f) readCSVFile(f)
+  // Otherwise picking the same file again, once corrected, does nothing.
+  e.target.value = ''
 }
 
 function onDropCSV(e) {

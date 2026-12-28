@@ -137,10 +137,10 @@ describe('the lists of saved scores', () => {
     vm.editY = 99000
     vm.onSaveEdit(2)
     expect(emitted).toEqual([['save-edit', { index: 2, date: '2026-12-05', y: 99000 }]])
-    expect(vm.editIndex).toBe(-1)
+    expect(vm.editing).toBe('')
     vm.openEdit(0)
     vm.cancelEdit()
-    expect(vm.editIndex).toBe(-1)
+    expect(vm.editing).toBe('')
   })
 
   it('computer: a past season has no edit or remove', async () => {

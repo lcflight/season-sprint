@@ -8,6 +8,40 @@
       scores. Enter your score by hand until the tracker is updated.
     </p>
 
+    <div role="status">
+      <p v-if="notice?.kind === 'below'" class="tc-warn">
+        <strong>Your World Tour score wasn't saved.</strong>
+        The game shows {{ readout(notice) }} ({{ notice.badge }}), which makes {{ notice.total.toLocaleString() }} fans.
+        Your saved score is higher ({{ notice.saved.toLocaleString() }}), and fans never go down within a season. If the
+        saved score is wrong, edit or delete it, then open the <strong>MODES</strong> tab in the game again.
+        <template v-if="notice.answered">
+          If {{ notice.badge }} isn't your badge, stop and start the tracker to name it again.
+        </template>
+      </p>
+      <p v-else-if="notice?.kind === 'post'" class="tc-warn">
+        <strong>Your last World Tour match isn't saved yet.</strong>
+        The game showed {{ readout(notice) }} but not which badge, and
+        {{
+          notice.saved === null
+            ? "there's no saved score to work it out from."
+            : `it can't be worked out from your saved ${notice.saved.toLocaleString()} fans.`
+        }}
+        Open the <strong>MODES</strong> tab in the game, which shows your badge, and the tracker will read it there.
+      </p>
+      <p v-else-if="notice?.kind === 'answered'" class="tc-text">
+        Thanks, {{ notice.badge }} is noted.
+        <template v-if="notice.same">That score was already saved.</template>
+        <template v-else>
+          A newer score ({{ notice.saved.toLocaleString() }} {{ UNITS[notice.mode] }}) is already saved, so it stays.
+        </template>
+      </p>
+      <p v-else-if="notice?.kind === 'unnamed'" class="tc-warn">
+        <strong>Your {{ MODE_NAMES[notice.mode] }} score {{ readout(notice) }} wasn't saved.</strong>
+        The tracker stopped before its badge was named. Start it again and open the <strong>MODES</strong> tab, or enter
+        your score by hand.
+      </p>
+    </div>
+
     <template v-if="!supported">
       <p class="tc-text">
         This browser can't share its screen with a web page. Try Chrome or Edge on a desktop computer.
@@ -315,6 +349,8 @@ const badgeGroups = computed(() => {
   }
   return groups
 })
+
+const notice = computed(() => state.notice)
 
 const badgeCanvas = ref(null)
 watch(

@@ -64,7 +64,11 @@ describe("what an API key can reach", () => {
     const reached: string[] = [];
     for (const route of all) {
       const [method, path] = route.split(" ");
-      const res = await call(method, path.replace(/:\w+/g, "x"), key, method === "GET" || method === "DELETE" ? undefined : {});
+      const send = () =>
+        call(method, path.replace(/:\w+/g, "x"), key, method === "GET" || method === "DELETE" ? undefined : {});
+      let res = await send();
+      // Miniflare's rare "AssertionError: false == true" would look like a way in.
+      if (res.status === 500) res = await send();
       if (res.status !== 403) reached.push(route);
     }
     expect(all.length).toBeGreaterThan(KEY_MAY_USE.length);

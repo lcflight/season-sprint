@@ -7,8 +7,8 @@
       <section class="modal-body">
         <p v-if="!points.length" class="muted">No points yet.</p>
         <ul class="points-ul" v-else>
-          <li v-for="(pt, i) in sortedPointsReverse" :key="i">
-            <template v-if="editIndex === getOriginalIndex(pt)">
+          <li v-for="pt in sortedPointsReverse" :key="pt.date">
+            <template v-if="editing === pt.date">
               <div class="edit-row">
                 <label>
                   date
@@ -16,15 +16,14 @@
                 </label>
                 <label>
                   points
-                  <input v-model.number="editY" type="number" step="any" required />
+                  <input v-model.number="editY" type="number" min="0" step="1" inputmode="numeric" required />
                 </label>
               </div>
               <div class="row-actions">
-                <button class="btn-primary" @click="onSaveEdit(getOriginalIndex(pt))" :disabled="!canSaveEdit">
-                  save
-                </button>
+                <button class="btn-primary" @click="onSaveEdit" :disabled="!canSaveEdit"> save </button>
                 <button class="btn-ghost" @click="cancelEdit">cancel</button>
               </div>
+              <p v-if="scoreError(editY)" class="edit-error" role="alert">{{ scoreError(editY) }}</p>
             </template>
             <template v-else>
               <span>({{ pt.date }} , {{ pt.y }} pts)</span>
@@ -44,8 +43,9 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { isValidDateStr } from '@/utils/date'
+import { isScore, scoreError } from '@/utils/score'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -58,11 +58,22 @@ const props = defineProps({
 // eslint-disable-next-line no-undef
 const emit = defineEmits(['close', 'save-edit', 'remove-point'])
 
-const editIndex = ref(-1)
+// The date of the score being edited: its place in the list can change meanwhile.
+const editing = ref('')
 const editDate = ref('')
 const editY = ref(0)
 
-const canSaveEdit = computed(() => isValidDateStr(editDate.value) && isFinite(editY.value))
+const canSaveEdit = computed(() => isValidDateStr(editDate.value) && isScore(editY.value))
+
+// Another device can change this score while the form is open. Follow it, unless
+// another number was typed here, and close the form if the score is gone.
+watch(
+  () => props.points.find((p) => p.date === editing.value)?.y,
+  (y, before) => {
+    if (y === undefined) editing.value = ''
+    else if (editY.value === before) editY.value = y
+  },
+)
 
 function getOriginalIndex(point) {
   return props.points.findIndex((p) => p.date === point.date && p.y === point.y)
@@ -70,18 +81,28 @@ function getOriginalIndex(point) {
 
 function openEdit(index) {
   const p = props.points[index]
-  editIndex.value = index
+  editing.value = p.date
   editDate.value = p.date
   editY.value = p.y
 }
 
-function onSaveEdit(index) {
+function onSaveEdit() {
   if (!canSaveEdit.value) return
-  emit('save-edit', { index, date: editDate.value, y: Number(editY.value) })
-  editIndex.value = -1
+  const index = props.points.findIndex((p) => p.date === editing.value)
+  if (index !== -1) emit('save-edit', { index, date: editDate.value, y: editY.value })
+  editing.value = ''
 }
 
 function cancelEdit() {
-  editIndex.value = -1
+  editing.value = ''
 }
 </script>
+
+<style scoped>
+.edit-error {
+  width: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger, #e5484d);
+}
+</style>
