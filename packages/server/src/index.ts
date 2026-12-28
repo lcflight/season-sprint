@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { CreateDeletionRequestInputSchema } from "@season-sprint/shared";
 import { DbService } from "./services/db";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { getCachedSeasons, scrapeAndStore } from "./services/seasonScraper";
@@ -50,6 +51,10 @@ export interface Env {
 const app = new Hono<Env>();
 
 app.use("*", cors());
+
+// The largest real request, 5,000 imported scores, is about 250 KB. Validation
+// reads the whole body first, so refuse a huge one before that.
+app.use("*", bodyLimit({ maxSize: 1024 * 1024 }));
 
 // Baseline response-hardening headers. This is a JSON API consumed cross-origin
 // by the browser SPA via `fetch` (CORS mode), so the cross-origin isolation
