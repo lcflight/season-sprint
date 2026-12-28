@@ -15,6 +15,7 @@ vi.mock('@/composables/useScreenTracker', () => ({
 
 async function text(notice) {
   vi.stubGlobal('window', { location: { origin: 'https://example.test' } })
+  vi.stubGlobal('navigator', { userAgent: '' }) // Node 20 has none
   state.notice = notice
   const { default: Card } = await import('@/components/ScreenTrackerCard.vue')
   const html = await renderToString(createSSRApp(Card))
