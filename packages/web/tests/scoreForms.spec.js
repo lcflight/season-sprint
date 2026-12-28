@@ -186,11 +186,25 @@ describe('ImportModal', () => {
     { date: '2026-12-05', y: 69000 },
   ]
 
-  it('sends the usable rows of a picked or dropped file, then closes', () => {
-    const { vm, emitted } = start(ImportModal)
+  it('sends the usable rows of a picked or dropped file, then says what it did', async () => {
+    const { vm, emitted, html } = start(ImportModal)
     vm.onFilePick({ target: { files: [{ text }] } })
     vm.onDropCSV({ dataTransfer: { files: [{ text }] } })
-    expect(emitted).toEqual([['import-data', rows], ['close'], ['import-data', rows], ['close']])
+    expect(emitted).toEqual([
+      ['import-data', rows],
+      ['import-data', rows],
+    ])
+    expect(await html()).toMatch(/3 scores imported, 1 line skipped.*no real date, on line 4\./s)
+  })
+
+  it('asks which day it is before importing dates that can be read two ways', async () => {
+    const { vm, emitted, html } = start(ImportModal)
+    vm.onFilePick({ target: { files: [{ text: '11/12/2026,5\n' }] } })
+    expect(emitted).toEqual([])
+    expect(await html()).toMatch(/Which date is 11\/12\/2026\?.*December.*November/s)
+    vm.importText(vm.question.text, 'day')
+    expect(emitted).toEqual([['import-data', [{ date: '2026-12-11', y: 5 }]]])
+    expect(await html()).toContain('1 score imported.')
   })
 
   it('can leave out repeats of the same score', () => {

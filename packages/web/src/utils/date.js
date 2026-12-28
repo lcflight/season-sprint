@@ -1,26 +1,38 @@
 // Date utilities (pure) for local, date-only handling
 // All functions assume date strings like YYYY-MM-DD unless parsing flexible formats.
 
+const MONTHS = 'january february march april may june july august september october november december'.split(' ')
+
+/** 0-11 for a full or shortened name ("Sept", "Sep."), -1 if there is no such month. */
 function monthNameToNum(name) {
-  const map = {
-    jan: 0,
-    feb: 1,
-    mar: 2,
-    apr: 3,
-    may: 4,
-    jun: 5,
-    jul: 6,
-    aug: 7,
-    sep: 8,
-    sept: 8,
-    oct: 9,
-    nov: 10,
-    dec: 11,
-  }
-  return map[name?.toLowerCase?.()] ?? -1
+  const short = name.toLowerCase().replace(/\.$/, '')
+  return MONTHS.findIndex((month) => month.startsWith(short))
 }
 
-export function parseFlexibleDate(str) {
+/** That day in local time; an invalid date if it doesn't exist, like 31 February. */
+function realDay(y, month, day) {
+  const d = new Date(y, month, day)
+  return d.getMonth() === month && d.getDate() === day ? d : new Date(NaN)
+}
+
+const NUMERIC_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/
+
+/**
+ * Whether dates like 11/12/2026 have the day first, going by all of them together:
+ * 'day', 'month', 'mixed' if they contradict each other, 'unknown' if any could be
+ * either, or null if there are none.
+ */
+export function dateOrder(strings) {
+  const dates = strings.map((s) => NUMERIC_DATE.exec(s.trim())).filter(Boolean)
+  const dayFirst = dates.some((m) => +m[1] > 12)
+  const monthFirst = dates.some((m) => +m[2] > 12)
+  if (dayFirst && monthFirst) return 'mixed'
+  if (dayFirst || monthFirst) return dayFirst ? 'day' : 'month'
+  return dates.length ? 'unknown' : null
+}
+
+/** `order` ('day' or 'month') settles dates like 11/12/2026, which are month-first otherwise. */
+export function parseFlexibleDate(str, order) {
   if (str instanceof Date) return new Date(str.getFullYear(), str.getMonth(), str.getDate())
   if (typeof str !== 'string') return new Date(NaN)
   const s = str.trim()
@@ -30,42 +42,41 @@ export function parseFlexibleDate(str) {
     const y = +m[1],
       mo = +m[2],
       da = +m[3]
-    return new Date(y, mo - 1, da)
+    return realDay(y, mo - 1, da)
   }
   // 2) DD-MM-YYYY or MM-DD-YYYY (disambiguate by values)
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/)
+  m = s.match(NUMERIC_DATE)
   if (m) {
     let a = +m[1],
       b = +m[2],
       y = +m[3]
     if (y < 100) y += 2000
     // if a > 12, it's definitely day-first
-    // else if b > 12, it's month-first
-    // else ambiguous: default to month-first
+    // else it's month-first, or ambiguous: default to month-first
     let mo, da
-    if (a > 12 && b <= 12) {
+    if (order === 'day' || (order !== 'month' && a > 12)) {
       da = a
       mo = b
     } else {
       mo = a
       da = b
     }
-    return new Date(y, mo - 1, da)
+    return realDay(y, mo - 1, da)
   }
   // 3) 'DD Mon YYYY' or 'Mon DD YYYY' (comma optional)
-  m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s*,?\s*(\d{4})$/)
+  m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,}\.?)\s*,?\s*(\d{4})$/)
   if (m) {
     const da = +m[1],
       mo = monthNameToNum(m[2]),
       y = +m[3]
-    return new Date(y, mo, da)
+    return realDay(y, mo, da)
   }
-  m = s.match(/^([A-Za-z]{3,})\s+(\d{1,2}),?\s*(\d{4})$/)
+  m = s.match(/^([A-Za-z]{3,}\.?)\s+(\d{1,2}),?\s*(\d{4})$/)
   if (m) {
     const mo = monthNameToNum(m[1]),
       da = +m[2],
       y = +m[3]
-    return new Date(y, mo, da)
+    return realDay(y, mo, da)
   }
   return new Date(NaN)
 }

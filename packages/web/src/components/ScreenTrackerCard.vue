@@ -15,7 +15,8 @@
         Your saved score is higher ({{ notice.saved.toLocaleString() }}), and fans never go down within a season. If the
         saved score is wrong, edit or delete it, then open the <strong>MODES</strong> tab in the game again.
         <template v-if="notice.answered">
-          If {{ notice.badge }} isn't your badge, stop and start the tracker to name it again.
+          If {{ notice.badge }} isn't your badge,
+          <button type="button" class="tc-link" @click="fixBadge(notice.mode)">name it again</button>.
         </template>
       </p>
       <p v-else-if="notice?.kind === 'post'" class="tc-warn">
@@ -40,6 +41,20 @@
         The tracker stopped before its badge was named. Start it again and open the <strong>MODES</strong> tab, or enter
         your score by hand.
       </p>
+      <p v-else-if="notice?.kind === 'reask'" class="tc-warn">
+        Open the <strong>MODES</strong> tab in the game with {{ MODE_NAMES[notice.mode] }} selected, and the tracker
+        will ask for your badge again.
+      </p>
+      <p v-for="(u, m) in state.unsaved" :key="m" class="tc-warn">
+        <strong>Your {{ MODE_NAMES[m] }} score of {{ u.value.toLocaleString() }} {{ UNITS[m] }} isn't saved.</strong>
+        <template v-if="u.why === 'unsent'">
+          Season Sprint can't be reached, or you're signed out. It keeps trying.
+        </template>
+        <template v-else-if="u.why === 'conflict'">
+          The score for that day was changed somewhere else meanwhile, so that one was kept.
+        </template>
+        <template v-else>The server didn't accept it. Check your score, and enter it by hand if it's wrong.</template>
+      </p>
     </div>
 
     <template v-if="!supported">
@@ -58,6 +73,9 @@
         {{ UNITS[state.lastSaved.mode] }}
         <template v-if="state.lastSaved.mode !== mode"> ({{ MODE_NAMES[state.lastSaved.mode] }}) </template>
         at {{ timeOf(state.lastSaved.at) }}
+        <template v-if="state.answered.includes(state.lastSaved.mode)">
+          · <button type="button" class="tc-link" @click="fixBadge(state.lastSaved.mode)">Wrong badge?</button>
+        </template>
       </p>
       <p v-if="mode === 'ranked' && state.rankedAnchor === null" class="tc-text">
         No ranked score saved this season yet. Open the MODES tab with Ranked selected and the tracker will save it.
@@ -334,6 +352,7 @@ const {
   requestPreview,
   snapshot,
   answerBadgePrompt,
+  fixBadge,
   setShareBadges,
   refreshSharedCount,
   deleteSharedBadges,
@@ -532,6 +551,18 @@ function begin() {
 }
 .tc-warn {
   color: var(--warning, #f5a524);
+}
+.tc-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-height: 0;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .tc-status {
   display: flex;
