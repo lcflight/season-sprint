@@ -1,6 +1,7 @@
 // What the screen tracker saves, and when it asks or refuses instead: the badge
 // question (#247), promotions seen after a match (#290), and World Tour totals
-// below the saved one (#288).
+// below the saved one (#288), saves that fail (#249), wrong answers (#250) and old
+// saved scores (#252).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fansFloor, lastReset, resolvePostCapRead } from '@/tracker/badgeMemory'
 
@@ -34,7 +35,11 @@ beforeEach(async () => {
   api.seasons = SEASONS
   server = { 'world-tour': [], ranked: [] }
   store = new Map()
-  vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) })
+  vi.stubGlobal('localStorage', {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  })
   vi.stubGlobal(
     'MediaStreamTrackProcessor',
     class {
@@ -534,6 +539,208 @@ describe('a World Tour total below the saved one (#288)', () => {
     clock += 13 * 60 * MINUTE
     await low(500, 2000, 500)
     expect(saves()[1]).toBe('2027-02-04 world-tour 500')
+  })
+})
+
+describe('a save that fails (#249)', () => {
+  const offline = () => api.upsertRecord.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  /** Skips the wait before the next try. */
+  const soon = () =>
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn, ms) => realTimeout(fn, ms >= 1000 && ms < 15000 ? 1 : ms))
+  const realTimeout = global.setTimeout
+
+  it('says so and is tried again, without another look at the screen', async () => {
+    await start()
+    offline()
+    await low(3053, 18000, 75053)
+    expect(saves()).toHaveLength(1)
+    expect(state().unsaved).toEqual({ 'world-tour': { value: 75053, day: '2026-12-26', why: 'unsent' } })
+    expect(state().lastSaved).toBe(null)
+    tracker.stop() // the game is over: it still counts
+    expect(state().unsaved['world-tour']).toBeTruthy()
+
+    await start()
+    await settle()
+    expect(server['world-tour'].map((r) => r.winPoints)).toEqual([75053])
+    expect(state().unsaved).toEqual({})
+  })
+
+  it('retries by itself after the tracker stopped', async () => {
+    soon()
+    await start()
+    offline()
+    api.upsertRecord.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await low(3053, 18000, 75053)
+    tracker.stop()
+    await vi.waitFor(() => expect(state().lastSaved).toMatchObject({ value: 75053 }))
+    expect(state().unsaved).toEqual({})
+    expect(server['world-tour'][0].winPoints).toBe(75053)
+  })
+
+  it('leaves a score alone that was entered by hand meanwhile', async () => {
+    soon()
+    await start()
+    api.upsertRecord.mockImplementationOnce(async () => {
+      enter(80000)
+      throw new TypeError('Failed to fetch')
+    })
+    await low(3053, 18000, 75053)
+    await vi.waitFor(() => expect(state().unsaved['world-tour']?.why).toBe('conflict'))
+    expect(server['world-tour'][0].winPoints).toBe(80000)
+  })
+
+  it("isn't stopped by today's older score when nothing could be fetched at first", async () => {
+    soon()
+    enter(70000)
+    api.getRecords.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    api.getRecords.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await start()
+    offline()
+    await low(3053, 18000, 75053)
+    await vi.waitFor(() => expect(state().lastSaved).toMatchObject({ value: 75053 }))
+    expect(server['world-tour'][0].winPoints).toBe(75053)
+    expect(state().unsaved).toEqual({})
+  })
+
+  it('a changed score is saved right away', async () => {
+    await start()
+    await low(3053, 18000, 75053)
+    wait(MINUTE)
+    await low(4000, 18000, 76000)
+    await low(4000, 18000, 76000, 'modes', 50)
+    expect(saves().map((s) => s.split(' ')[2])).toEqual(['75053', '76000'])
+  })
+})
+
+describe('a wrong badge answer (#250)', () => {
+  /** The page, open next to the tracker. */
+  async function page(mode = 'world-tour') {
+    const { createScoreSync, currentUser } = await import('@/services/scoreSync')
+    const sync = createScoreSync({ user: currentUser(), mode, onChange() {} })
+    await sync.refresh()
+    return sync
+  }
+
+  it('is forgotten when the score is corrected on the page', async () => {
+    await start()
+    const sync = await page()
+    await modes(6450, PLAT, 4)
+    await answer('Diamond 4')
+    expect(saves()).toEqual(['2026-12-26 world-tour 282450'])
+    await sync.set([{ date: '2026-12-26', y: 186450 }])
+    await settle()
+    expect(state().worldTourAnchor).toBe(186450)
+    expect(state().answered).toEqual([])
+    await post(9900)
+    expect(saves().at(-1)).toBe('2026-12-26 world-tour 189900')
+    await modes(9950, PLAT, 4)
+    expect(state().badgePrompt).toMatchObject({ value: 9950 })
+  })
+
+  it('stays when a score entered on the page agrees with it', async () => {
+    await start()
+    const sync = await page()
+    await modes(6450, PLAT, 4)
+    await answer('Platinum 4')
+    await sync.set([{ date: '2026-12-26', y: 187000 }])
+    await settle()
+    expect(state().answered).toEqual(['world-tour'])
+    await modes(7100, PLAT, 4)
+    expect(saves().at(-1)).toBe('2026-12-26 world-tour 187100')
+  })
+
+  it('can be taken back: the same question comes back, and the score is replaced', async () => {
+    enter(185000, '2026-12-25')
+    await start()
+    await modes(6450, PLAT, 4)
+    await answer('Diamond 4')
+    expect(state().answered).toEqual(['world-tour'])
+    tracker.useScreenTracker().fixBadge('world-tour')
+    expect(state().badgePrompt).toMatchObject({ value: 6450 })
+    expect(state().worldTourAnchor).toBe(185000)
+    await answer('Platinum 4')
+    expect(saves()).toEqual(['2026-12-26 world-tour 282450', '2026-12-26 world-tour 186450'])
+    expect(state().notice).toBe(null)
+    await post(9900)
+    expect(saves().at(-1)).toBe('2026-12-26 world-tour 189900')
+  })
+
+  it('can be taken back after more matches: the MODES tab settles it', async () => {
+    await start()
+    await modes(6450, PLAT, 4)
+    await answer('Diamond 4')
+    wait(12 * MINUTE)
+    await post(9900)
+    expect(saves().at(-1)).toBe('2026-12-26 world-tour 285900')
+    tracker.useScreenTracker().fixBadge('world-tour')
+    expect(state().notice).toMatchObject({ kind: 'reask' })
+    wait(2 * MINUTE)
+    await post(12000) // nothing to work this out from
+    expect(saves()).toHaveLength(2)
+    await modes(12000, PLAT, 4)
+    await answer('Platinum 4')
+    expect(saves().at(-1)).toBe('2026-12-26 world-tour 192000')
+    expect(server['world-tour']).toHaveLength(1)
+  })
+
+  it('works for ranked too', async () => {
+    await start()
+    await ranked(189, 4)
+    await answer('Diamond 4')
+    tracker.useScreenTracker().fixBadge('ranked')
+    await answer('Gold 4')
+    expect(saves()).toEqual(['2026-12-26 ranked 40189', '2026-12-26 ranked 20189'])
+  })
+
+  it("doesn't make a score that was already saved replaceable", async () => {
+    enter(300000, '2026-12-26')
+    await start()
+    await modes(6450, PLAT, 4)
+    await answer('Platinum 4')
+    expect(state().notice).toMatchObject({ kind: 'below', answered: true })
+    tracker.useScreenTracker().fixBadge('world-tour')
+    expect(state().worldTourAnchor).toBe(300000)
+    await modes(6450, PLAT, 4)
+    await answer('Platinum 4')
+    expect(saves()).toEqual([])
+  })
+
+  it('unlearns the badge if that answer had taught it', async () => {
+    learned({ Diamond: { desc: PLAT, n: 3, source: 'learned' } })
+    const { forgetLearned } = await import('@/tracker/badgeMemory')
+    const mem = JSON.parse(store.get(MEMORY))
+    forgetLearned(mem, GOLD, 'Diamond 4')
+    expect(mem.metals.Diamond).toBeTruthy()
+    forgetLearned(mem, PLAT, 'Diamond 4')
+    expect(mem.metals.Diamond).toBe(undefined)
+  })
+})
+
+describe('a post-match score after a break (#252)', () => {
+  it('waits for the MODES tab instead of assuming the old badge', async () => {
+    knowBadges()
+    enter(185000, '2026-12-09')
+    await start()
+    await post(9000)
+    expect(saves()).toEqual([])
+    expect(state().notice).toMatchObject({ kind: 'post', value: 9000, saved: 185000 })
+    await modes(9000, PLAT, 3)
+    expect(saves()).toEqual(['2026-12-26 world-tour 213000'])
+    expect(state().notice).toBe(null)
+    wait(12 * MINUTE)
+    await post(11000)
+    expect(saves().at(-1)).toBe('2026-12-26 world-tour 215000')
+  })
+
+  it.each([
+    ['2026-12-26', 1],
+    ['2026-12-25', 1],
+    ['2026-12-24', 0],
+  ])('saved on %s', async (day, times) => {
+    enter(185000, day)
+    await start()
+    await post(9000)
+    expect(saves()).toHaveLength(times)
   })
 })
 

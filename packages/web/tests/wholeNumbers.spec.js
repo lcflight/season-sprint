@@ -5,7 +5,7 @@ import SetPointsCard from '@/components/SetPointsCard.vue'
 import OnboardingPrompt from '@/components/OnboardingPrompt.vue'
 import AppAddSheet from '@/components/AppAddSheet.vue'
 import ImportModal from '@/components/modals/ImportModal.vue'
-import { buildCSV, parseCSVText } from '@/utils/csv'
+import { buildCSV, readCSV } from '@/utils/csv'
 import { isScore } from '@/utils/score'
 
 const WHOLE = 'Enter a whole number, 0 or more.'
@@ -113,6 +113,8 @@ describe('welcome prompt', () => {
   })
 })
 
+const parseCSVText = (text) => readCSV(text).rows
+
 describe('CSV import', () => {
   const RANGE = 'Nothing was imported. Points must be whole numbers, 0 or more.'
   const oneScore = (y) => () => parseCSVText(`date,y\n2026-12-01,"${y}"\n`)
@@ -180,7 +182,7 @@ describe('CSV import', () => {
       box.files = [{ text: '2026-12-01,5\n2026-12-02,6\n' }]
       vm.onFilePick({ target: box })
       expect(vm.importError).toBe('')
-      expect(emitted.map(([event]) => event)).toEqual(['import-data', 'close'])
+      expect(emitted.map(([event]) => event)).toEqual(['import-data'])
     })
 
     it('has an example that can be imported', async () => {

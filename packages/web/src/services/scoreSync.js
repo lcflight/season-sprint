@@ -26,6 +26,18 @@ export function currentUser() {
 /** The server answered that it won't take this, so sending it again is no use. */
 const isRefused = (e) => e?.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)
 
+// Told when one of these hears of saved scores, so another in this tab can catch up.
+const listeners = new Set()
+
+/**
+ * Calls fn({ user, mode, source, scores }) when a createScoreSync, `source`, has news
+ * of what the server has: scores is day -> score. Returns an unsubscribe.
+ */
+export function onSavedScores(fn) {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
 // One queue at a time, also when a page is left and opened again mid-save.
 let line = Promise.resolve()
 
@@ -111,6 +123,11 @@ export function createScoreSync({ user, mode, onChange }) {
     saved.set(day, { id: record.id, y: record.winPoints })
   }
 
+  function tell() {
+    const scores = new Map([...saved].map(([day, s]) => [day, s.y]))
+    for (const fn of listeners) fn({ user, mode, source: api, scores })
+  }
+
   /** Runs a request as `user`. The token is theirs, or the request isn't made. */
   async function call(request) {
     for (const fresh of [false, true]) {
@@ -135,6 +152,7 @@ export function createScoreSync({ user, mode, onChange }) {
     } finally {
       replay = null
     }
+    tell()
     onChange()
   }
   const refresh = () => (fetching ??= fetchSaved().finally(() => (fetching = null)))
@@ -184,6 +202,7 @@ export function createScoreSync({ user, mode, onChange }) {
       else if (now) Object.assign(now, { base: sent.y, tried: [] })
     }
     store(batch)
+    tell()
   }
 
   function sendNext() {
@@ -285,7 +304,7 @@ export function createScoreSync({ user, mode, onChange }) {
     store(gone)
   }
 
-  return {
+  const api = {
     user,
     get loaded() {
       return loaded
@@ -354,17 +373,20 @@ export function createScoreSync({ user, mode, onChange }) {
       // Someone else's score while ours is on its way: which came last?
       if (changes.has(day) && changes.get(day).y !== record.winPoints) stale = true
       apply(() => put(record))
+      tell()
       onChange()
     },
     receivedDelete(id) {
       apply(() => {
         for (const [day, s] of saved) if (s.id === id) saved.delete(day)
       })
+      tell()
       onChange()
     },
     receivedDeleteAll() {
       if (saved.size && Date.now() - sentAt < ECHO_MS) return void refetch()
       apply(() => saved.clear())
+      tell()
       onChange()
     },
 
@@ -373,4 +395,5 @@ export function createScoreSync({ user, mode, onChange }) {
       clearTimeout(retryTimer)
     },
   }
+  return api
 }

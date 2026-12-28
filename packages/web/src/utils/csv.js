@@ -1,6 +1,6 @@
 // CSV utilities: import/export points [ { date: 'YYYY-MM-DD', y: number } ]
 // Pure functions, no DOM. Returns normalized data.
-import { parseDateLocal, isValidDateStr, formatDate } from './date'
+import { dateOrder, parseFlexibleDate, formatDate } from './date'
 import { isScore } from './score'
 
 export function detectDelimiter(lines) {
@@ -45,47 +45,74 @@ export function splitCSVLine(s, delim) {
 }
 
 // "5,5" and "69.000" (European for 69,000) would be read as 55 and 69.
-const EUROPEAN_NUMBER = /,\d\d?$|^\d{1,3}\.000$/
+const EUROPEAN_NUMBER = /,\d\d?$|^\d{1,3}(\.\d{3})+$/
 
 /**
- * The rows with a date and a number. Throws, naming the lines, when a number can't
- * be saved as a score: changing or leaving out one of them would go unnoticed.
+ * The rows with a date and a number, and the numbers of the lines that have none.
+ * Throws, naming the lines, when a number can't be saved as a score: changing or
+ * leaving out one of them would go unnoticed.
+ *
+ * If nothing in the file tells the day from the month in dates like 11/12/2026, the
+ * answer is only { ambiguous }, such a date. Ask, and call again with `order`.
+ *
+ * @param {string} text
+ * @param {'day'|'month'} [order]
+ * @returns {{ rows: Array<{date: string, y: number}>, skipped: number[] } | { ambiguous: string }}
  */
-export function parseCSVText(text) {
+export function readCSV(text, order) {
   let t = text || ''
   if (t.charCodeAt(0) === 0xfeff) t = t.slice(1) // strip BOM
   const rawLines = t.split(/\r?\n/)
   const lines = rawLines
     .map((l, i) => ({ text: l.trim(), number: i + 1 }))
     .filter((l) => l.text.length > 0 && !l.text.startsWith('#'))
-  if (lines.length === 0) return []
   const delim = detectDelimiter(lines.map((l) => l.text))
+  const table = lines.map((l) => ({ number: l.number, fields: splitCSVLine(l.text, delim) }))
 
-  const out = []
-  const unusable = []
-  for (let i = 0; i < lines.length; i++) {
-    const fields = splitCSVLine(lines[i].text, delim)
-    if (fields.length < 2) continue
-    let [dstr, ystr] = fields
-    if (dstr.startsWith('"') && dstr.endsWith('"')) dstr = dstr.slice(1, -1)
-    if (ystr.startsWith('"') && ystr.endsWith('"')) ystr = ystr.slice(1, -1)
-    const lower = dstr.toLowerCase()
-    if (i === 0 && (lower.includes('date') || ystr.toLowerCase().includes('y'))) continue
-    if (!isValidDateStr(dstr)) continue
-    const yClean = ystr.replace(/[\s,]/g, '')
-    const yNum = Number(yClean)
-    if (yClean === '' || isNaN(yNum)) continue
-    if (isScore(yNum) && !EUROPEAN_NUMBER.test(ystr)) out.push({ date: formatDate(parseDateLocal(dstr)), y: yNum })
-    else unusable.push(lines[i].number)
-  }
-  if (unusable.length) {
-    const more = unusable.length > 5 ? ` and ${unusable.length - 5} more` : ''
+  const found = dateOrder(table.map((l) => l.fields[0]))
+  if (found === 'mixed') {
     throw new Error(
-      'Nothing was imported. Points must be whole numbers, 0 or more. ' +
-        `Check line${unusable.length > 1 ? 's' : ''} ${unusable.slice(0, 5).join(', ')}${more}.`,
+      'Nothing was imported. Some dates have the day first and others the month. Write them all as YYYY-MM-DD.',
     )
   }
-  return out
+  if (found === 'unknown' && !order) {
+    // 11/11/2026 is the same day either way.
+    const day = (s, first) => parseFlexibleDate(s, first).getTime()
+    const ambiguous = table.map((l) => l.fields[0]).find((s) => dateOrder([s]) && day(s, 'day') !== day(s, 'month'))
+    if (ambiguous) return { ambiguous }
+  }
+  const dayOrMonth = found === 'unknown' ? order : found
+  const rows = []
+  const skipped = []
+  const unusable = []
+  let columns = 2
+  table.forEach(({ number, fields }, i) => {
+    const [dstr, ystr = ''] = fields
+    const day = parseFlexibleDate(dstr, dayOrMonth)
+    const isDate = !isNaN(day.getTime())
+    const yClean = ystr.replace(/[\s,]/g, '')
+    const yNum = Number(yClean)
+    const isNumber = yClean !== '' && !isNaN(yNum)
+    if (i === 0 && !isDate && !isNumber) {
+      columns = fields.length // the header
+      return
+    }
+    if (!isDate || !isNumber) return void skipped.push(number)
+    // 132,500 without quotes is two fields, unless there really is a third column.
+    const isSplit = delim === ',' && columns < 3 && /^\d{1,3}$/.test(ystr) && /^\d{3}$/.test(fields[2] ?? '')
+    if (!isScore(yNum) || EUROPEAN_NUMBER.test(ystr) || isSplit) return void unusable.push(number)
+    rows.push({ date: formatDate(day), y: yNum })
+  })
+  if (unusable.length) {
+    throw new Error(`Nothing was imported. Points must be whole numbers, 0 or more. Check ${listLines(unusable)}.`)
+  }
+  return { rows, skipped }
+}
+
+/** "line 4", "lines 4, 7", "lines 1, 2, 3, 4, 5 and 3 more" */
+export function listLines(numbers) {
+  const more = numbers.length > 5 ? ` and ${numbers.length - 5} more` : ''
+  return `line${numbers.length > 1 ? 's' : ''} ${numbers.slice(0, 5).join(', ')}${more}`
 }
 
 export function buildCSV(points) {

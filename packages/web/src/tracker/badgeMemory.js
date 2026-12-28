@@ -161,6 +161,13 @@ export function recordAnswer(mem, desc, label, sessionId, now = Date.now()) {
   return { event: event || 'pending', confirmations: 1 }
 }
 
+/** The user takes back an answer: unlearn the metal if this badge was learned as it. */
+export function forgetLearned(mem, desc, label) {
+  const { metal } = parseBadgeLabel(label)
+  const own = mem.metals[metal]
+  if (own?.source === 'learned' && badgeSimilarity(desc, own.desc) >= MATCH_MIN) delete mem.metals[metal]
+}
+
 /** Confirmations so far for the pending candidate this badge matches (0 if none). */
 export function pendingConfirmations(mem, desc) {
   return nearest(mem.pending, desc)?.sessions.length ?? 0
@@ -246,9 +253,13 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
  * saved total limits how many matches fit in between (null: not known, say from
  * before this run), and never more than half a badge. Gold 3 -> Gold 2 needs no
  * such check: "/ 24,000" itself proves the promotion.
+ *
+ * `recent` is false if the saved total is from days ago: any number of badges may
+ * have been gained without the app, and nothing on this screen would show it.
  */
-export function resolvePostCapRead(value, anchor, minutes = null) {
+export function resolvePostCapRead(value, anchor, minutes = null, recent = true) {
   if (anchor === null || anchor === undefined) return { total: null, why: 'no saved World Tour total to place it from' }
+  if (!recent) return { total: null, why: `your saved ${anchor.toLocaleString()} is too old to tell the badge` }
   const a = fansReadoutFromTotal(anchor)
   let n
   if (a.badge >= FANS_CAP_BADGE) n = value >= a.inRank ? a.badge : a.badge + 1

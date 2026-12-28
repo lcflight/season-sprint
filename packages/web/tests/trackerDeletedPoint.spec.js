@@ -22,7 +22,11 @@ let tracker
 beforeEach(async () => {
   server = []
   const store = new Map()
-  vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) })
+  vi.stubGlobal('localStorage', {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  })
   vi.stubGlobal(
     'MediaStreamTrackProcessor',
     class {
