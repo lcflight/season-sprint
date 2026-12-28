@@ -65,6 +65,8 @@ export function buildPathD(pointsScaled) {
 // Tour it is season start at 0 points; for ranked it is the placement point
 // (first recorded point) so the line measures gains *since placement* rather
 // than from 0. Defaults preserve the original season-start/zero behavior.
+// `activeShare` slows the pace down for the days without a score since the last
+// one: the share of the time so far that came before it.
 export function buildAveragePacePath(
   pointsInSeason,
   seasonStartMs,
@@ -72,6 +74,7 @@ export function buildAveragePacePath(
   scaleX,
   scaleY,
   baseline = { ms: seasonStartMs, y: 0 },
+  activeShare = 1,
 ) {
   if (!pointsInSeason.length) return ''
 
@@ -100,7 +103,7 @@ export function buildAveragePacePath(
   }
   if (sumXX === 0) return ''
 
-  const slope = sumXY / sumXX
+  const slope = (sumXY / sumXX) * activeShare
   const totalDays = (seasonEndMs - baseMs) / MS_PER_DAY
   const yAtEnd = baseY + slope * totalDays
 
@@ -113,7 +116,7 @@ export function buildAveragePacePath(
   return `M${x1},${y1} L${x2},${y2}`
 }
 
-// See buildAveragePacePath for `baseline`. The wedge is anchored at the same
+// See buildAveragePacePath for `baseline` and `activeShare`. The wedge is anchored at the same
 // point so its uncertainty band fans out from the baseline, not from 0.
 export function buildDeviationWedgePath(
   pointsInSeason,
@@ -122,6 +125,7 @@ export function buildDeviationWedgePath(
   scaleX,
   scaleY,
   baseline = { ms: seasonStartMs, y: 0 },
+  activeShare = 1,
 ) {
   if (pointsInSeason.length < 2) return ''
 
@@ -174,12 +178,12 @@ export function buildDeviationWedgePath(
   // the band should reflect low confidence. Floor is a percentage of the
   // projected endpoint that shrinks as data grows.
   // TODO: make this logic smarter
-  const projected = slope * totalDays
+  const projected = slope * activeShare * totalDays
   const projectedMag = Math.abs(projected)
   const minDeviation = n <= 3 ? projectedMag * 0.3 : n <= 6 ? projectedMag * 0.15 : projectedMag * 0.05
   const deviation = Math.max(stdDev * tFactor, minDeviation)
-  const yUpperEnd = baseY + slope * totalDays + deviation
-  const yLowerEnd = Math.max(0, baseY + slope * totalDays - deviation)
+  const yUpperEnd = baseY + projected + deviation
+  const yLowerEnd = Math.max(0, baseY + projected - deviation)
 
   // Polygon: baseline anchor → upper end → lower end → anchor → close
   const y0 = scaleY(baseY)
@@ -197,12 +201,13 @@ export function requiredPerDayFromBaseline(goalWinPoints, baselineY, baselineMs,
   return (goalWinPoints - baselineY) / days
 }
 
+// 0 once the goal is passed.
 export function buildRequiredPaceData(sortedPoints, goalWinPoints, seasonEndMs) {
   const out = []
   for (const p of sortedPoints) {
     const daysRemaining = (seasonEndMs - dateToMs(p.date)) / MS_PER_DAY
     if (daysRemaining <= 0) continue
-    out.push({ date: p.date, y: (goalWinPoints - p.y) / daysRemaining })
+    out.push({ date: p.date, y: Math.max(0, (goalWinPoints - p.y) / daysRemaining) })
   }
   return out
 }

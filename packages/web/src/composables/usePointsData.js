@@ -3,6 +3,7 @@ import { dateToMs, formatDate, isValidDateStr, msToDateInput } from '@/utils/dat
 import { connectLiveUpdates } from '@/services/liveUpdates'
 import { clearRecordsCache } from '@/services/recordsCache'
 import { createScoreSync, currentUser } from '@/services/scoreSync'
+import { useToday } from '@/composables/useToday'
 
 /**
  * Manages the points array and everything that changes it. Changes show at once;
@@ -58,15 +59,15 @@ export function usePointsData({
     return pts.length ? Number(pts[pts.length - 1].y) : 0
   })
 
-  const todayStr = formatDate(new Date())
+  const today = useToday()
   const todayPoint = computed(() => {
-    return sortedPoints.value.find((p) => p.date === todayStr) || null
+    return sortedPoints.value.find((p) => p.date === today.value) || null
   })
   const todayGain = computed(() => {
     if (!todayPoint.value) return 0
     const seasonStartMs = dateToMs(seasonStart?.value)
     const prev = [...sortedPoints.value]
-      .filter((p) => p.date < todayStr)
+      .filter((p) => p.date < today.value)
       // Points reset to (near) zero at the start of a new season, so a prior
       // point from a previous season isn't a real "previous day" to diff
       // against — without this, the first log of a new season reads as a

@@ -132,6 +132,7 @@ let anchorFetchedAt = 0
 // between runs: the user may have deleted or edited that point in the meantime.
 let savedScores = {}
 let seasons = []
+let seasonReset = '' // the last changeover day when the scores were fetched
 let refreshing = false
 let saving = Promise.resolve() // the save under way, if any
 // When a read last agreed with the saved World Tour total; null if none has
@@ -202,7 +203,8 @@ async function refreshRankedAnchor() {
     ])
     if (run !== sessionId) return // restarted since: this may be out of date
     if (seasonJson?.seasons) seasons = seasonJson.seasons
-    const seasonStart = currentSeasonStart(seasonJson?.seasons, new Date(formatDate(new Date())).getTime())
+    seasonReset = lastReset(seasons, today())
+    const seasonStart = currentSeasonStart(seasons, new Date(formatDate(new Date())).getTime())
     // A score saved while this was on its way is newer than the answer.
     if (wtRecords && savedScores['world-tour'] === before['world-tour']) {
       const total = rankedAnchorFrom(wtRecords, seasonStart)
@@ -335,6 +337,16 @@ function onReading({ reading: r, ms, width, height, at }) {
   // A ranked read that couldn't be placed: maybe the saved score changed.
   if (r.mode === 'ranked' && r.total === null && r.value !== null) {
     recheckSaved()
+  }
+
+  // The season changed while tracking: this read may have been placed from last
+  // season's score.
+  if (r.mode === 'ranked' && lastReset(seasons, today()) > seasonReset) {
+    seasonReset = lastReset(seasons, today())
+    savedScores.ranked = null
+    setRankedAnchor(null)
+    refreshRankedAnchor()
+    return
   }
 
   countRepeat(r)

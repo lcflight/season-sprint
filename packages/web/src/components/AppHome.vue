@@ -82,7 +82,8 @@ const paceLine = computed(() => {
   const end = props.plan.projected
   if (props.readOnly || end === null || !goal.value || props.plan.reached) return ''
   const gap = Number(goal.value.points) - end
-  if (gap <= 0) return `On pace for ${goal.value.badge}, ${fmt(-gap)} to spare`
+  if (gap === 0) return `On pace for ${goal.value.badge}`
+  if (gap < 0) return `On pace for ${goal.value.badge}, ${fmt(-gap)} to spare`
   const finish = props.thresholds.filter((t) => Number(t.points) <= end).pop()
   return `On pace for ${finish ? finish.badge : 'no badge yet'}, ${fmt(gap)} short`
 })

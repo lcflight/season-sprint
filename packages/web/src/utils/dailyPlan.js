@@ -1,4 +1,4 @@
-import { dateToMs } from '@/utils/date'
+import { clamp, dateToMs } from '@/utils/date'
 
 const DAY = 24 * 60 * 60 * 1000
 const daysBetween = (fromMs, toMs) => Math.round((toMs - fromMs) / DAY)
@@ -11,9 +11,10 @@ const daysBetween = (fromMs, toMs) => Math.round((toMs - fromMs) / DAY)
  * days left including today, so it holds still while you log during the day.
  *
  * @param {{ points: Array<{date: string, y: number}>, goal: number|null,
- *   seasonStart: string, seasonEnd: string, today: string, ranked?: boolean }} opts
+ *   seasonStart: string, seasonEnd: string, today: string, ranked?: boolean,
+ *   max?: number }} opts  max: the top of the rank table
  */
-export function dailyPlan({ points, goal, seasonStart, seasonEnd, today, ranked = false }) {
+export function dailyPlan({ points, goal, seasonStart, seasonEnd, today, ranked = false, max = Infinity }) {
   const startMs = dateToMs(seasonStart)
   const endMs = dateToMs(seasonEnd)
   const todayMs = dateToMs(today)
@@ -36,11 +37,14 @@ export function dailyPlan({ points, goal, seasonStart, seasonEnd, today, ranked 
   const daysLeft = Math.max(1, daysBetween(todayMs, endMs) + 1)
   const perDay = hasGoal ? Math.max(0, Math.ceil((goal - startOfToday) / daysLeft)) : 0
 
-  // Average since the season (or placement) began, idle days included.
-  const daysPlayed = daysBetween(base.ms, todayMs)
+  // Average since the season (or placement) began, idle days included. Today only
+  // counts once it has a score. The placement's own day never does: that score is
+  // what the climb starts from.
+  const days = daysBetween(base.ms, endMs) + (ranked ? 0 : 1)
+  const daysPlayed = days - daysLeft + (loggedToday ? 1 : 0)
   const projected =
     last && daysPlayed >= 1 && todayMs <= endMs
-      ? Math.round(total + ((total - base.y) / daysPlayed) * daysBetween(todayMs, endMs))
+      ? clamp(Math.round(base.y + ((total - base.y) / daysPlayed) * days), 0, max)
       : null
 
   return {
@@ -51,5 +55,6 @@ export function dailyPlan({ points, goal, seasonStart, seasonEnd, today, ranked 
     toGo: Math.max(0, perDay - gained),
     reached: hasGoal && total >= goal,
     projected,
+    over: todayMs > endMs,
   }
 }

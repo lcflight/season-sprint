@@ -708,7 +708,7 @@ describe('around a change of season', () => {
     account.goals['world-tour'] = 'Platinum 4' // 180,000
     account.give({ '2027-02-02': 170000 })
     const vm = await open()
-    expect([vm.plan.perDay, vm.plan.toGo, vm.requiredPerDayFromLast]).toEqual([10000, 10000, 10000])
+    expect([vm.plan.perDay, vm.plan.toGo]).toEqual([10000, 10000])
     await vm.addWinPoints(175000)
     await nextTick()
     expect(vm.plan.toGo).toBe(5000)

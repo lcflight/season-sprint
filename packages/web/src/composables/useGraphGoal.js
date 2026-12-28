@@ -1,4 +1,4 @@
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGoalSync } from '@/composables/useGoalSync'
 import { NO_GOAL } from '@/composables/useGraphSettings'
 import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
@@ -7,8 +7,9 @@ import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/
  * The goal rank of one graph: picking it, showing the account's, and moving goals
  * saved on an older scale to today's.
  *
- * goalWinPoints, goalScale and selectedGoalIndex are the saved settings (refs, from
- * useGraphSettings), and this changes them.
+ * goalWinPoints, goalScale and selectedGoalIndex are the live season's goal: the saved
+ * settings (refs, from useGraphSettings), and this changes them. A rank picked in a
+ * past season is only for looking, so it's kept apart and never saved.
  *
  * @param {object} opts
  * @param {string} opts.mode
@@ -17,6 +18,7 @@ import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/
  * @param {() => Array<{badge: string, points: number}>} opts.firstGoalOptions
  *        the ranks from before seasons had their own (World Tour points)
  * @param {import('vue').Ref<string>} opts.currentSeasonKey  '' until loaded
+ * @param {import('vue').Ref<string>} opts.selectedSeasonKey  the season on screen
  * @param {import('vue').Ref<boolean>} opts.isViewingPastSeason
  * @param {() => void} opts.onPicked  a goal was chosen just now, here or on another
  *        device, not loaded with the page
@@ -26,6 +28,7 @@ export function useGraphGoal({
   seasonGoals,
   firstGoalOptions,
   currentSeasonKey,
+  selectedSeasonKey,
   isViewingPastSeason,
   goalWinPoints,
   goalScale,
@@ -33,15 +36,19 @@ export function useGraphGoal({
   onPicked,
 }) {
   const activeGoalOptions = computed(() => seasonGoals.value.thresholds)
-  const selectedGoal = computed(() => activeGoalOptions.value[selectedGoalIndex.value] || null)
+  const pastGoalIndex = ref(-1)
+  // The rank picked in the season on screen.
+  const goalIndex = computed(() => (isViewingPastSeason.value ? pastGoalIndex.value : selectedGoalIndex.value))
+  const selectedGoal = computed(() => activeGoalOptions.value[goalIndex.value] || null)
 
   // The goal the chart is drawn for: null unless it's one of the ranks of the
-  // season on screen. Before a goal is picked the saved number is only a
-  // placeholder, and this season's goal means nothing in a past one, which may
-  // even count something else (win points, not fans).
-  const chartGoal = computed(() =>
-    activeGoalOptions.value.length && !activeGoalOptions.value[selectedGoalIndex.value] ? null : goalWinPoints.value,
-  )
+  // season on screen. Before a goal is picked the saved number is only a placeholder.
+  const chartGoal = computed(() => {
+    if (selectedGoal.value) return Number(selectedGoal.value.points)
+    return activeGoalOptions.value.length ? null : goalWinPoints.value
+  })
+
+  watch(selectedSeasonKey, () => (pastGoalIndex.value = -1))
 
   // The goal belongs to the account, so every device shows the same one.
   const goalSync = useGoalSync({
@@ -51,14 +58,12 @@ export function useGraphGoal({
       activeGoalOptions.value.find((o) => Number(o.points) === Number(goalWinPoints.value))?.badge || '',
     show(badge, { live }) {
       const idx = activeGoalOptions.value.findIndex((o) => o.badge === badge)
-      if (idx < 0) return
-      // This is on the current table: nothing to migrate (see the goalScale watch).
-      if (seasonGoals.value.fans) goalScale.value = 'fans4'
-      showGoal(idx, live)
+      if (idx >= 0) showGoal(idx, live)
     },
     forget() {
       goalWinPoints.value = NO_GOAL
       selectedGoalIndex.value = -1
+      pastGoalIndex.value = -1
     },
   })
 
@@ -79,6 +84,8 @@ export function useGraphGoal({
       const pts = Number(activeGoalOptions.value[idx]?.points)
       if (Number.isFinite(pts)) {
         goalWinPoints.value = pts
+        // This is on the current table: nothing to migrate (see the goalScale watch).
+        if (seasonGoals.value.fans) goalScale.value = 'fans4'
       }
     }
   }
@@ -91,15 +98,20 @@ export function useGraphGoal({
   }
 
   function onSelectGoal(idx) {
-    showGoal(idx, true)
     // A past season's ranks aren't what the account is aiming for.
-    if (selectedGoal.value && !isViewingPastSeason.value) goalSync.pick(selectedGoal.value.badge)
+    if (isViewingPastSeason.value) {
+      pastGoalIndex.value = Number(idx)
+      return
+    }
+    showGoal(idx, true)
+    if (selectedGoal.value) goalSync.pick(selectedGoal.value.badge)
   }
 
   // Keep selectedGoalIndex in sync with goalWinPoints and provided options
   watch(
-    [activeGoalOptions, goalWinPoints],
+    [activeGoalOptions, goalWinPoints, isViewingPastSeason],
     () => {
+      if (isViewingPastSeason.value) return
       // First time on a fans season (Season 12+): a goal saved on an older
       // scale moves to the same badge. "" = World Tour win points (e.g.
       // "Emerald 1" = 2,400 WP); "fans" = the first fans table, which had every
@@ -108,7 +120,7 @@ export function useGraphGoal({
       // left out the 2,000 fans Bronze 4 takes. Done once, keyed on the saved
       // scale, since a number alone is ambiguous (2,000 is Emerald 3 in points
       // but Bronze 3 on the first fans table).
-      if (seasonGoals.value.fans && !isViewingPastSeason.value && goalScale.value !== 'fans4') {
+      if (seasonGoals.value.fans && goalScale.value !== 'fans4') {
         const from = goalScale.value
         goalScale.value = 'fans4'
         const goal = Number(goalWinPoints.value)
@@ -139,6 +151,7 @@ export function useGraphGoal({
   return {
     goalSync,
     goalSettled: goalSync.settled,
+    goalIndex,
     selectedGoal,
     chartGoal,
     onSelectGoal,

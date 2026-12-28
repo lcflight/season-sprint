@@ -66,11 +66,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
-import { formatDate } from '@/utils/date'
 import { getRankSolidColor } from '@/utils/rankColors'
 import { isScore, scoreError } from '@/utils/score'
+import { useToday } from '@/composables/useToday'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -84,7 +84,12 @@ const props = defineProps({
 const emit = defineEmits(['add-at-date', 'add-today'])
 
 const useCustomDate = ref(false)
-const customDate = ref(formatDate(new Date()))
+const today = useToday()
+const customDate = ref(today.value)
+// Unless the user has it open or picked another.
+watch(today, (now, before) => {
+  if (!useCustomDate.value && customDate.value === before) customDate.value = now
+})
 const customY = ref('')
 const fansInRank = ref('')
 

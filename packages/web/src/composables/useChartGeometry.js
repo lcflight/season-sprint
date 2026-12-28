@@ -26,6 +26,7 @@ import { buildRankBands } from '@/utils/rankColors'
  * Inputs are the reactive sources the geometry depends on:
  * - dimensions: pixel sizes for the main plot + pace area, as numbers or refs
  * - today: the single Date the x-domain is clamped against
+ * - todayKey: getter for the current day (YYYY-MM-DD), which moves on while the page is open
  * - mode: "world-tour" | "ranked" (fixed per mount)
  * - goalOptions: getter for the rank-threshold list (rank overlay bands)
  * - seasonStart/seasonEnd/goalWinPoints: persisted graph settings (refs)
@@ -43,6 +44,7 @@ export function useChartGeometry({
   paceHeight,
   pacePadY,
   today,
+  todayKey = () => '',
   mode,
   goalOptions,
   seasonStart,
@@ -207,6 +209,16 @@ export function useChartGeometry({
     return `M${x1},${y1} L${x2},${y2}`
   })
 
+  // Days without a score since the last one lower the average too. Today isn't over yet.
+  const activeShare = computed(() => {
+    const last = sortedPointsInSeason.value.at(-1)
+    if (!last) return 1
+    const from = paceBaseline.value.ms
+    const lastMs = dateToMs(last.date)
+    const yesterday = Math.min(dateToMs(addDays(todayKey(), -1)), xDomain.value[1])
+    return yesterday > lastMs ? (lastMs - from) / (yesterday - from) : 1
+  })
+
   const pathAveragePace = computed(() => {
     if (!isSeasonValid.value) return ''
     return buildAveragePacePath(
@@ -216,6 +228,7 @@ export function useChartGeometry({
       scaleX,
       scaleY,
       paceBaseline.value,
+      activeShare.value,
     )
   })
 
@@ -228,6 +241,7 @@ export function useChartGeometry({
       scaleX,
       scaleY,
       paceBaseline.value,
+      activeShare.value,
     )
   })
 
@@ -293,7 +307,7 @@ export function useChartGeometry({
     const { ms, y } = paceBaseline.value
     // World Tour is at 0 before its first day, so that day counts too.
     const from = mode === 'ranked' ? ms : dateToMs(addDays(new Date(ms), -1))
-    return requiredPerDayFromBaseline(goalWinPoints.value, y, from, xDomain.value[1])
+    return Math.max(0, requiredPerDayFromBaseline(goalWinPoints.value, y, from, xDomain.value[1]))
   })
 
   const isFromLastDefined = computed(
@@ -301,15 +315,6 @@ export function useChartGeometry({
       sortedPointsInSeason.value.length > 0 &&
       dateToMs(sortedPointsInSeason.value[sortedPointsInSeason.value.length - 1].date) < xDomain.value[1],
   )
-
-  const requiredPerDayFromLast = computed(() => {
-    if (!isFromLastDefined.value) return 0
-    const last = sortedPointsInSeason.value[sortedPointsInSeason.value.length - 1]
-    const remaining = goalWinPoints.value - last.y
-    const endMs = xDomain.value[1]
-    const left = Math.max(1, Math.round((endMs - dateToMs(last.date)) / MS_PER_DAY))
-    return remaining / left
-  })
 
   return {
     xDomain,
@@ -342,6 +347,5 @@ export function useChartGeometry({
     paceEarnedPath,
     requiredPerDayZero,
     isFromLastDefined,
-    requiredPerDayFromLast,
   }
 }

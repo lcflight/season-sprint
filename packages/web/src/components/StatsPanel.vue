@@ -5,16 +5,20 @@
       <div class="sample-row" aria-hidden="true">
         <span class="sample-line sample-zero"></span>
       </div>
-      <div class="stat-value">{{ requiredPerDayZero.toFixed(2) }}</div>
+      <div class="stat-value">{{ fmt(Math.ceil(requiredPerDayZero)) }}</div>
     </div>
     <div class="stat stat-from-last" :class="{ active: isFromLastDefined }">
-      <div class="stat-label">Required/day (last → goal)</div>
+      <div class="stat-label">Required/day (today → goal)</div>
       <div class="sample-row" aria-hidden="true">
         <span class="sample-line sample-from-last" :class="{ inactive: !isFromLastDefined }"></span>
       </div>
       <div class="stat-value">
-        <template v-if="isFromLastDefined">{{ requiredPerDayFromLast.toFixed(2) }}</template>
-        <template v-else>—</template>
+        <template v-if="plan.reached">Goal reached</template>
+        <template v-else-if="plan.over">—</template>
+        <template v-else>{{ fmt(plan.perDay) }}</template>
+      </div>
+      <div v-if="plan.gained && !plan.reached" class="stat-note">
+        {{ plan.toGo > 0 ? `${fmt(plan.toGo)} to go today` : 'Done for today' }}
       </div>
     </div>
   </div>
@@ -24,9 +28,11 @@
 // eslint-disable-next-line no-undef
 defineProps({
   requiredPerDayZero: { type: Number, required: true },
-  requiredPerDayFromLast: { type: Number, required: true },
+  plan: { type: Object, required: true }, // see utils/dailyPlan
+  // Whether the graph has the line from the last score to the goal, sampled here.
   isFromLastDefined: { type: Boolean, required: true },
 })
+const fmt = (n) => n.toLocaleString()
 </script>
 
 <style scoped>
@@ -82,6 +88,11 @@ defineProps({
   font-weight: 800;
   color: var(--text-strong);
   text-shadow: 0 0 20px color-mix(in oklab, var(--primary) 35%, transparent);
+}
+.stat-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .sample-row {
   margin: 6px 0 4px;

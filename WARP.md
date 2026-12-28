@@ -26,7 +26,6 @@ Web app (packages/web)
 - Watch tests interactively: pnpm -F web exec vitest
 - Run a single test file: pnpm -F web exec vitest run tests/file.spec.js
 - Run tests matching a name: pnpm -F web exec vitest run -t "substring or /regex/"
-- Run data scraping script: pnpm -F web run scrape:finals
 
 Cloudflare Worker API (packages/server)
 - Local dev: pnpm -F server run dev

@@ -15,14 +15,34 @@
       </label>
 
       <div v-if="fans" class="as-badge">
-        <button type="button" aria-label="Lower badge" :disabled="badge <= 0" @click="badge--">‹</button>
-        <strong :style="{ color: getRankSolidColor(badgeName) }">{{ badgeName }}</strong>
-        <button type="button" aria-label="Higher badge" :disabled="badge >= FANS_BADGES" @click="badge++">›</button>
+        <button type="button" aria-label="Lower badge" :disabled="!badge" @click="badge--">‹</button>
+        <strong v-if="totalKnown" :style="{ color: getRankSolidColor(badgeName) }">{{ badgeName }}</strong>
+        <!-- Without the saved total any badge is as likely: pick it from a list. -->
+        <span v-else>
+          <AppPicker
+            :model-value="badge === null ? '' : String(badge)"
+            :options="badgeChoices"
+            label="Your current badge"
+            placeholder="Choose your badge"
+            @update:model-value="badge = Number($event)"
+          >
+            <strong :style="badge === null ? null : { color: getRankSolidColor(badgeName) }">{{
+              badge === null ? 'Choose your badge' : badgeName
+            }}</strong>
+          </AppPicker>
+        </span>
+        <button
+          type="button"
+          aria-label="Higher badge"
+          :disabled="badge === null || badge >= FANS_BADGES"
+          @click="badge++"
+          >›</button
+        >
       </div>
 
       <p class="as-entry" aria-live="polite">
         <span :class="{ 'is-hint': entry === '' }">{{ entry === '' ? hint : fmt(entry) }}</span>
-        <small v-if="fans">&nbsp;/ {{ fmt(needed) }}</small>
+        <small v-if="fans && badge !== null">&nbsp;/ {{ fmt(needed) }}</small>
         <small v-else>&nbsp;{{ unit }}</small>
       </p>
       <p class="as-note">{{ note }}</p>
@@ -56,6 +76,7 @@
 // Number pad for logging a score. On fans seasons the current badge is already
 // known, so only the first number of the game's "X / Y" has to be typed.
 import { computed, onMounted, ref } from 'vue'
+import AppPicker from '@/components/AppPicker.vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
 import { getRankSolidColor } from '@/utils/rankColors'
 
@@ -64,6 +85,8 @@ const props = defineProps({
   fans: { type: Boolean, default: false },
   unit: { type: String, default: '' },
   total: { type: Number, default: 0 }, // saved season total
+  // False while the saved scores aren't in, e.g. offline: `total` means nothing then.
+  totalKnown: { type: Boolean, default: true },
   startOfToday: { type: Number, default: 0 },
   today: { type: String, required: true }, // YYYY-MM-DD
   minDate: { type: String, default: '' },
@@ -72,28 +95,41 @@ const props = defineProps({
 const emit = defineEmits(['save', 'close'])
 
 const fmt = (n) => Number(n).toLocaleString()
-const saved = fansReadoutFromTotal(props.total)
 const date = ref(props.today)
-const badge = ref(saved.badge)
+// Follows the saved badge until the user picks another; null if there's none to go by.
+const saved = computed(() => (props.totalKnown ? fansReadoutFromTotal(props.total) : { badge: null, inRank: 0 }))
+const picked = ref(null)
+const badge = computed({
+  get: () => picked.value ?? saved.value.badge,
+  set: (n) => (picked.value = n),
+})
+const badgeChoices = Array.from({ length: FANS_BADGES + 1 }, (_, n) => ({
+  value: String(n),
+  label: fansBadgeName(n),
+})).reverse()
 const entry = ref('')
 const dialog = ref(null)
 
 const badgeName = computed(() => fansBadgeName(badge.value))
 const needed = computed(() => fansRequired(badge.value))
-const hint = computed(() => (props.fans ? fmt(badge.value === saved.badge ? saved.inRank : 0) : fmt(props.total)))
+const hint = computed(() =>
+  props.fans ? fmt(badge.value === saved.value.badge ? saved.value.inRank : 0) : fmt(props.total),
+)
 
 const total = computed(() => {
   if (entry.value === '') return null
   if (!props.fans) return Number(entry.value)
+  if (badge.value === null) return null
   return fansTotalFromReadout(Number(entry.value), needed.value, badge.value)
 })
 const note = computed(() => {
+  if (props.fans && badge.value === null) return "Your saved scores haven't loaded yet. Choose your badge first."
   if (entry.value === '')
     return props.fans ? 'Type the first number from the World Tour panel.' : 'Type your current total.'
   if (total.value === null && badge.value === FANS_BADGES)
     return `${badgeName.value} is the top badge: enter ${fmt(needed.value)}.`
   if (total.value === null) return `${badgeName.value} only needs ${fmt(needed.value)}. Ranked up? Tap ›`
-  if (date.value !== props.today) return `= ${fmt(total.value)} ${props.unit} this season`
+  if (date.value !== props.today || !props.totalKnown) return `= ${fmt(total.value)} ${props.unit} this season`
   const gain = total.value - props.startOfToday
   // Fans never go down, so a lower total nearly always means a new badge.
   if (props.fans && gain < 0) return "That's below yesterday's total. Ranked up? Tap ›"
