@@ -190,7 +190,7 @@ describe('changing scores', () => {
     expect(account.saved()).not.toHaveProperty('2026-12-10')
   })
 
-  it('can widen the season to fit the imported rows, but never narrows it', async () => {
+  it('can widen a season whose dates are not known to fit the imported rows, but never narrows it', async () => {
     const page = await open({ autoSetSeasonFromImport: ref(true) })
     await page.onImportedRows([
       { date: '2026-12-10', y: 2 },

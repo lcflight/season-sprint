@@ -7,10 +7,10 @@ import { useAppMode } from '@/composables/useAppMode'
  * Export, import and clear: what the buttons under the graph do with every score
  * of a game mode. The import window itself is ImportModal.
  *
- * @param {{ points: Array<{date: string, y: number}>, clearPoints: () => void }} opts
+ * @param {{ mode: string, points: Array<{date: string, y: number}>, clearPoints: () => void }} opts
  *   points: reactive, from usePointsData, like clearPoints
  */
-export function useRecordActions({ points, clearPoints }) {
+export function useRecordActions({ mode, points, clearPoints }) {
   const { isApp } = useAppMode()
 
   // Export CSV
@@ -20,7 +20,7 @@ export function useRecordActions({ points, clearPoints }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `line-data-${formatDate(new Date())}.csv`
+    a.download = `line-data-${mode}-${formatDate(new Date())}.csv`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -37,17 +37,18 @@ export function useRecordActions({ points, clearPoints }) {
     showImportModal.value = false
   }
 
-  // Clearing deletes every record in this mode, on the server too. On a phone the
-  // button is easy to hit by accident, so the app layout asks for a second tap.
+  // Clearing deletes every record in this mode, of every season, on the server too, and
+  // can't be undone. So it asks for a second tap.
   const confirmingClear = ref(false)
   let confirmTimer = null
   const clearLabel = computed(() => {
-    if (!isApp.value) return 'Clear'
-    return confirmingClear.value ? `Tap again to delete all ${points.length} records` : 'Delete all records'
+    if (!confirmingClear.value) return 'Delete all records'
+    return `${isApp.value ? 'Tap' : 'Click'} again to delete all ${points.length} records`
   })
-  function onClear() {
+  function onClear(event) {
+    if (event?.detail > 1) return // a double click isn't an answer to the question
     clearTimeout(confirmTimer)
-    if (isApp.value && !confirmingClear.value) {
+    if (!confirmingClear.value) {
       confirmingClear.value = true
       confirmTimer = setTimeout(() => (confirmingClear.value = false), 4000)
       return

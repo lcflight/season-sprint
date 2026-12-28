@@ -131,6 +131,7 @@
     <!-- Import Modal -->
     <ImportModal
       v-if="showImportModal"
+      :can-widen="!firstDay"
       :auto-set-season-from-import="autoSetSeasonFromImport"
       :simplify-import="simplifyImport"
       @update:autoSetSeasonFromImport="(v) => (autoSetSeasonFromImport = v)"
@@ -526,6 +527,7 @@ const { goalSync, goalSettled, goalIndex, selectedGoal, chartGoal, onSelectGoal,
 // The buttons under the graph
 const showPointsModal = ref(false)
 const { showImportModal, openImportModal, closeImportModal, exportCSV, clearLabel, onClear } = useRecordActions({
+  mode: props.mode,
   points,
   clearPoints,
 })

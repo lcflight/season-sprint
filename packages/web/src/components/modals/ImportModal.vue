@@ -49,7 +49,7 @@ date,y
           <p>or</p>
           <input ref="fileInput" type="file" accept=".csv,text/csv" @change="onFilePick" />
         </div>
-        <label class="import-options">
+        <label v-if="canWiden" class="import-options">
           <input type="checkbox" :checked="autoSetSeasonFromImport" @change="onToggleAutoSet" />
           Widen the season range to fit the imported dates
         </label>
@@ -77,6 +77,8 @@ import { parseFlexibleDate } from '@/utils/date'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
+  // The season's dates are only a guess, so the imported ones may say more.
+  canWiden: { type: Boolean, default: false },
   autoSetSeasonFromImport: { type: Boolean, default: true },
   simplifyImport: { type: Boolean, default: false },
 })

@@ -275,7 +275,8 @@ export function usePointsData({
     if (!canChange()) return
     if (!Array.isArray(rows) || !rows.length) return
     const saving = sync.set(rows)
-    if (autoSetSeasonFromImport.value) {
+    // Only while the season's own dates aren't known: scores outside those are another season's.
+    if (autoSetSeasonFromImport.value && !firstDay?.value) {
       // Widen only: narrowing would hide the scores that were already there.
       const dates = [seasonStart.value, seasonEnd.value, ...rows.map((r) => r.date)].map(dateToMs).filter(isFinite)
       const min = Math.min(...dates)

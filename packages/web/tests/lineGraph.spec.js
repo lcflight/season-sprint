@@ -293,6 +293,7 @@ describe('seasons', () => {
     expect(graph.emitted.findLast(([name]) => name === 'read-only')).toEqual(['read-only', true])
     await vm.addWinPoints(5)
     vm.onClear()
+    vm.onClear()
     expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON })
     await pick(vm, 'Emerald 1')
     expect(account.goals['world-tour']).toBe('Platinum 4')
@@ -468,16 +469,20 @@ describe('actions', () => {
     vi.stubGlobal('URL', { createObjectURL: (b) => ((blob = b), 'blob:x'), revokeObjectURL: vi.fn() })
     Object.assign(document, { createElement: () => link, body: { appendChild() {}, removeChild() {} } })
     vm.exportCSV()
-    expect(link).toMatchObject({ href: 'blob:x', download: 'line-data-2026-12-26.csv' })
+    expect(link).toMatchObject({ href: 'blob:x', download: 'line-data-world-tour-2026-12-26.csv' })
     expect(link.click).toHaveBeenCalledOnce()
     const lines = (await blob.text()).trim().split('\n')
     expect(lines).toEqual(['date,y', ...Object.entries({ ...LAST_SEASON, ...THIS_SEASON }).map((p) => p.join(','))])
   })
 
-  it('clears at once on a computer', async () => {
+  it('asks for a second click on a computer, not a double one (#235)', async () => {
     const vm = await open()
-    expect(vm.clearLabel).toBe('Clear')
-    vm.onClear()
+    expect(vm.clearLabel).toBe('Delete all records')
+    vm.onClear({ detail: 1 })
+    vm.onClear({ detail: 2 })
+    expect(vm.clearLabel).toBe('Click again to delete all 8 records')
+    expect(vm.points).toHaveLength(8)
+    vm.onClear({ detail: 1 })
     await vi.waitFor(() => expect(account.saved()).toEqual({}))
   })
 
@@ -519,6 +524,18 @@ describe('actions', () => {
     expect(account.saved()).toEqual({ ...LAST_SEASON, ...THIS_SEASON, '2026-12-24': 118000 })
   })
 
+  it("keeps this season as it is when importing another season's scores (#245)", async () => {
+    account.reset()
+    const vm = await open()
+    vm.openImportModal()
+    expect(await graph.html()).not.toContain('Widen the season range')
+    await vm.onImportedRows(Object.entries(LAST_SEASON).map(([date, y]) => ({ date, y })))
+    await nextTick()
+    expect([vm.viewedStart, vm.viewedEnd]).toEqual(['2026-10-20', '2027-02-03'])
+    expect([vm.plan.total, vm.scaledPoints.length]).toEqual([0, 0])
+    expect(account.saved()).toEqual(LAST_SEASON)
+  })
+
   it('waits for the import window to close before celebrating', async () => {
     account.goals['world-tour'] = 'Gold 2'
     const vm = await open()
@@ -540,7 +557,7 @@ describe('actions', () => {
 
     it('all of them with scores this season', async () => {
       await open()
-      expect(await enabled()).toEqual(['View points (5)', 'Export CSV', 'Import CSV', 'Clear'])
+      expect(await enabled()).toEqual(['View points (5)', 'Export CSV', 'Import CSV', 'Delete all records'])
     })
     it('only looking and exporting in a past season', async () => {
       await look(await open(), 'Season 11')
