@@ -201,7 +201,7 @@ describe('a change that could not be sent (#210)', () => {
     expect(tries).toBeGreaterThan(2)
     expect(tries).toBeLessThan(7)
     account.api.upsertRecord.mockImplementation(real.upsertRecord)
-    await vi.advanceTimersByTimeAsync(80_000)
+    await vi.advanceTimersByTimeAsync(101_000) // the next try is at most 80 s later, give or take a quarter
     expect(account.saved()[TODAY]).toBe(132500)
     account.offline = true
     page.addWinPoints(132600)

@@ -37,15 +37,16 @@
     <p v-else-if="steps.length && total !== null" class="si-hint"
       >= {{ total.toLocaleString() }} {{ table.unit }} this season</p
     >
+    <p v-else-if="ranked" class="si-hint">{{ ranked.badge }}, {{ progressText(ranked) }}</p>
   </div>
 </template>
 
 <script setup>
 // Takes a score as the game shows it: the badge, then the first number of "X / Y".
 // Gives the season total, or something isScore() refuses while it can't be used.
-// Seasons without a rank table take the total itself.
+// Ranked shows the season total, and seasons without a rank table have no badges: those take the total.
 import { computed, ref, watch } from 'vue'
-import { badgeFromScore, badgeSteps, scoreFromBadge } from '@/utils/badgeScore'
+import { badgeFromScore, badgeSteps, progressText, scoreFromBadge } from '@/utils/badgeScore'
 import { getRankSolidColor } from '@/utils/rankColors'
 import { isScore, scoreError } from '@/utils/score'
 
@@ -57,14 +58,14 @@ const props = defineProps({
 // eslint-disable-next-line no-undef
 const emit = defineEmits(['update:modelValue'])
 
-const steps = computed(() => badgeSteps(props.table))
+const steps = computed(() => (props.table.ranked ? [] : badgeSteps(props.table)))
 const index = ref(0)
 const value = ref('')
 const step = computed(() => steps.value[index.value] ?? steps.value[0])
 const total = computed(() => scoreFromBadge(index.value, value.value, props.table))
 
 function read(score) {
-  const at = isScore(score) ? badgeFromScore(score, props.table) : null
+  const at = steps.value.length && isScore(score) ? badgeFromScore(score, props.table) : null
   if (at) [index.value, value.value] = [at.index, at.value]
 }
 read(props.modelValue)
@@ -76,6 +77,10 @@ watch(
 watch([index, value], () => emit('update:modelValue', total.value ?? ''))
 
 const plain = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) })
+
+const ranked = computed(() =>
+  props.table.ranked && isScore(props.modelValue) ? badgeFromScore(props.modelValue, props.table) : null,
+)
 
 const error = computed(() => {
   if (!steps.value.length) return scoreError(props.modelValue)
