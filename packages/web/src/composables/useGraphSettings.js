@@ -42,23 +42,27 @@ export function useGraphSettings(storageKey) {
     return storageKey ? `season-sprint:${storageKey}:v1` : `season-sprint:line-graph:v1`
   }
 
-  function saveSettings() {
-    const state = {
-      seasonStart: seasonStart.value,
-      seasonEnd: seasonEnd.value,
-      goalWinPoints: goalWinPoints.value,
-      goalScale: goalScale.value,
-      autoSetSeasonFromImport: autoSetSeasonFromImport.value,
-      simplifyImport: simplifyImport.value,
-      navSensitivity: navSensitivity.value,
-      enableNavigation: enableNavigation.value,
-      showRankOverlay: showRankOverlay.value,
-      showAveragePace: showAveragePace.value,
-      showDeviationWedge: showDeviationWedge.value,
-      showPaceGraph: showPaceGraph.value,
-      paceEarnedStyle: paceEarnedStyle.value,
-    }
-    saveStateWithKey(buildKey(), state)
+  const saved = {
+    seasonStart,
+    seasonEnd,
+    goalWinPoints,
+    goalScale,
+    autoSetSeasonFromImport,
+    simplifyImport,
+    navSensitivity,
+    enableNavigation,
+    showRankOverlay,
+    showAveragePace,
+    showDeviationWedge,
+    showPaceGraph,
+    paceEarnedStyle,
+  }
+
+  /** Saves these settings and leaves the others as they are: another tab may have changed them. */
+  function saveSettings(names = Object.keys(saved)) {
+    const state = loadStateWithKey(buildKey())
+    const mine = Object.fromEntries(names.map((name) => [name, saved[name].value]))
+    saveStateWithKey(buildKey(), { ...(typeof state === 'object' && state), ...mine })
   }
 
   function loadSettings() {
@@ -85,19 +89,12 @@ export function useGraphSettings(storageKey) {
   }
 
   // Auto-persist on changes
-  watch([seasonStart, seasonEnd, goalWinPoints, goalScale, autoSetSeasonFromImport, simplifyImport], saveSettings)
-  watch(
-    [
-      navSensitivity,
-      enableNavigation,
-      showRankOverlay,
-      showAveragePace,
-      showDeviationWedge,
-      showPaceGraph,
-      paceEarnedStyle,
-    ],
-    saveSettings,
-  )
+  watch(Object.values(saved), (now, before) => {
+    const changed = Object.keys(saved).filter((_, i) => now[i] !== before[i])
+    // The goal is a number on a scale: one means nothing without the other.
+    if (changed.includes('goalWinPoints') || changed.includes('goalScale')) changed.push('goalWinPoints', 'goalScale')
+    saveSettings(changed)
+  })
 
   return {
     seasonStart,

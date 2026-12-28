@@ -216,13 +216,33 @@ describe('goals', () => {
     expect(account.goals).toEqual({ ranked: 'Bronze 3' })
   })
 
-  it('stops aiming when the picker goes back to "Select rank…"', async () => {
+  it('does not offer "Select rank…" as a goal (#241)', async () => {
     account.goals['world-tour'] = 'Platinum 4'
-    const vm = await open()
-    vm.onSelectGoal(-1)
+    await open()
+    expect(await graph.html()).toMatch(/<option[^>]* disabled[^>]*>Select rank…/)
+  })
+
+  it('offers the first rank that is still ahead as the next goal (#242)', async () => {
+    account.goals['world-tour'] = 'Gold 2'
+    const vm = await open({ storageKey: 'next-goal' })
+    await vm.addWinPoints(200000) // past Gold 1 and Platinum 4 too
     await nextTick()
-    expect([goal(vm), vm.chartGoal]).toEqual([undefined, null])
-    expect(account.goals['world-tour']).toBe('Platinum 4')
+    expect(vm.celebrating).toBe(true)
+    const next = vm.activeGoalOptions[vm.nextGoalIndex]
+    expect(next.points).toBeGreaterThan(200000)
+    expect(vm.activeGoalOptions[vm.nextGoalIndex - 1].points).toBeLessThanOrEqual(200000)
+    await vm.addWinPoints(444000)
+    expect(vm.nextGoalIndex).toBe(-1)
+  })
+
+  it('does not celebrate a passed goal picked elsewhere while a past season was on screen (#242)', async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    const vm = await open({ storageKey: 'picked-meanwhile' })
+    await look(vm, 'Season 11')
+    vm.goalSync.receive('Silver 1')
+    await look(vm, 'PRIME TIME')
+    await nextTick()
+    expect([goal(vm), vm.celebrating]).toEqual(['Silver 1', false])
   })
 
   it('follows a goal picked on another device, without celebrating one already passed', async () => {
@@ -269,6 +289,7 @@ describe('seasons', () => {
     await look(vm, 'Season 11')
     expect(vm.scaledPoints).toHaveLength(3)
     expect([vm.displayTitle, vm.activeUnit, vm.activeGoalOptions.at(-1).points]).toEqual(['Season 11', 'WP', 2400])
+    expect(await graph.html()).not.toContain('today-progress') // nor today's gain (#243)
     expect(graph.emitted.findLast(([name]) => name === 'read-only')).toEqual(['read-only', true])
     await vm.addWinPoints(5)
     vm.onClear()

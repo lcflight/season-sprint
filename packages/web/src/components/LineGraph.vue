@@ -72,7 +72,7 @@
     <!-- Unified status: goal/progress + required pace. Today's gain and live DB
          status are overlaid in the graph corners (see chart-wrapper below). -->
     <section v-if="!isApp" class="lg-status">
-      <div class="controls" v-if="showGoalControl">
+      <div class="controls" v-if="showGoalControl && !awaitingNewSeason">
         <GoalControls
           :goal-options="activeGoalOptions"
           :selected-goal-index="goalIndex"
@@ -187,7 +187,7 @@
     <div v-if="isSeasonValid && !showPlaceholder" v-show="inView('home')" ref="chartFrame" class="chart-wrapper">
       <!-- In-graph overlays: today's gain (top-left), live DB status (top-right) -->
       <div v-if="!isApp" class="graph-overlay">
-        <div v-if="isLoaded" class="today-progress">
+        <div v-if="isLoaded && !isViewingPastSeason" class="today-progress">
           <template v-if="todayPoint">
             <span class="today-label">Today</span>
             <span class="today-value" :class="{ 'today-loss': todayGain < 0 }"
@@ -253,9 +253,9 @@
         :total="plan.total"
         :unit="activeUnit"
         :season-label="seasonLabel"
-        :next-badge="activeGoalOptions[goalIndex + 1]?.badge"
+        :next-badge="activeGoalOptions[nextGoalIndex]?.badge"
         @return="returnToGraph"
-        @next-goal="onSelectGoal(goalIndex + 1)"
+        @next-goal="onSelectGoal(nextGoalIndex)"
       />
     </div>
 
@@ -613,6 +613,8 @@ const { celebrating, returnToGraph } = useGoalCelebration({
     () => !pageHidden.value && inView('home') && !adding.value && !showPointsModal.value && !showImportModal.value,
   ),
 })
+// The first rank that's still ahead: a big jump or an import can pass several. -1: none.
+const nextGoalIndex = computed(() => activeGoalOptions.value.findIndex((o) => Number(o.points) > plan.value.total))
 // Without a goal these lines would head for zero, and a finished season has
 // nothing left to aim for.
 const showGoalLines = computed(

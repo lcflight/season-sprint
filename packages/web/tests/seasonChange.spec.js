@@ -150,6 +150,8 @@ describe('the live season', () => {
     at('2027-02-06T12:00:00')
     const vm = await open()
     expect([...shown(vm), vm.showPlaceholder]).toEqual([UPCOMING, 0, true])
+    expect(await html()).not.toContain('Goal fans') // no ranks yet, so no goal either (#243)
+    expect(await html()).not.toContain('type="number"')
   })
 
   it("isn't one that hasn't started, in a gap between two", async () => {

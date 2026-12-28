@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 
 // Minimal in-memory localStorage for the node test env (storage.js is a guarded
 // facade, so without this the persistence paths are simply no-ops).
@@ -44,6 +44,29 @@ describe('pace "points earned" style setting', () => {
     const s = useGraphSettings('bad-test')
     s.loadSettings()
     expect(s.paceEarnedStyle.value).toBe('bars')
+  })
+})
+
+describe('two tabs', () => {
+  it("doesn't undo what the other one changed (#262)", async () => {
+    localStorage.clear()
+    const [a, b] = [useGraphSettings('tabs'), useGraphSettings('tabs')]
+    a.showPaceGraph.value = false
+    await nextTick()
+    b.goalWinPoints.value = 180000 // still has the old settings
+    await nextTick()
+    const c = useGraphSettings('tabs')
+    c.loadSettings()
+    expect([c.showPaceGraph.value, c.goalWinPoints.value]).toEqual([false, 180000])
+  })
+  it('keeps a goal together with its scale', async () => {
+    localStorage.clear()
+    const [a, b] = [useGraphSettings('tabs'), useGraphSettings('tabs')]
+    b.goalScale.value = 'fans4'
+    await nextTick()
+    a.goalWinPoints.value = 2400 // on the old scale
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem('season-sprint:tabs:v1'))).toEqual({ goalWinPoints: 2400, goalScale: '' })
   })
 })
 
