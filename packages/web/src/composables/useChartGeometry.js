@@ -1,5 +1,5 @@
 import { computed, unref } from 'vue'
-import { dateToMs } from '@/utils/date'
+import { addDays, dateToMs } from '@/utils/date'
 import {
   MS_PER_DAY,
   calcXDomain,
@@ -289,9 +289,11 @@ export function useChartGeometry({
   const requiredPerDayZero = computed(() => {
     // Slope of the baseline→goal projection per day, matching pathGoalFromZero.
     // World Tour anchors at (seasonStart, 0) → goal over the whole season. Ranked
-    // anchors at the placement point → (goal - placement) over days since placement.
+    // anchors at the placement point → (goal - placement) over the days after it.
     const { ms, y } = paceBaseline.value
-    return requiredPerDayFromBaseline(goalWinPoints.value, y, ms, xDomain.value[1])
+    // World Tour is at 0 before its first day, so that day counts too.
+    const from = mode === 'ranked' ? ms : dateToMs(addDays(new Date(ms), -1))
+    return requiredPerDayFromBaseline(goalWinPoints.value, y, from, xDomain.value[1])
   })
 
   const isFromLastDefined = computed(

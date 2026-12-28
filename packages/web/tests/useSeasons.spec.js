@@ -99,7 +99,14 @@ describe.each([
     const { seasons } = await at('2026-12-26', 12)
     expect(new Date('2026-12-26T00:00:00Z').getTimezoneOffset()).toBe(hoursBehindUtc * 60)
     expect(seasons.map((s) => s.start)).toEqual(['2026-07-09', '2026-10-20'])
-    expect(seasons[1].end).toBe('2027-02-04')
+  })
+
+  it("end the last listed season the day before the wiki's date, which is the next one's first day", async () => {
+    const { seasons, current } = await at('2027-02-03', 12)
+    expect([seasons[1].end, current]).toEqual(['2027-02-03', 'PRIME TIME'])
+    // The same once the next season is listed, so nothing jumps.
+    const listed = await at('2027-02-03', 12, [S11, S12, season('Season 13', '2027-02-04', '2027-05-20')])
+    expect([listed.seasons[1].end, listed.current]).toEqual(['2027-02-03', 'PRIME TIME'])
   })
 
   it('are the same from the copy kept in the website, which starts days at 04:00 or 05:00 UTC', async () => {

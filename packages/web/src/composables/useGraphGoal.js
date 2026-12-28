@@ -1,5 +1,6 @@
 import { computed, watch } from 'vue'
 import { useGoalSync } from '@/composables/useGoalSync'
+import { NO_GOAL } from '@/composables/useGraphSettings'
 import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
 
 /**
@@ -54,6 +55,10 @@ export function useGraphGoal({
       // This is on the current table: nothing to migrate (see the goalScale watch).
       if (seasonGoals.value.fans) goalScale.value = 'fans4'
       showGoal(idx, live)
+    },
+    forget() {
+      goalWinPoints.value = NO_GOAL
+      selectedGoalIndex.value = -1
     },
   })
 

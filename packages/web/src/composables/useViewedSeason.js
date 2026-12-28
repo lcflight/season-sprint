@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { useSeasons } from '@/composables/useSeasons'
-import { dateToMs } from '@/utils/date'
+import { dateToMs, msToDateInput } from '@/utils/date'
 import { resolveSeasonGoals } from '@/utils/seasonGoals'
 
 /**
@@ -63,13 +63,16 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
 
   // The window the chart actually renders. For the live season this is the
   // persisted seasonStart/seasonEnd (unchanged behavior); for a past season it's
-  // that season's fixed window.
-  const viewedStart = computed(() =>
-    isViewingPastSeason.value && selectedSeason.value ? selectedSeason.value.start : seasonStart.value,
-  )
-  const viewedEnd = computed(() =>
-    isViewingPastSeason.value && selectedSeason.value ? selectedSeason.value.end : seasonEnd.value,
-  )
+  // that season's fixed window. While waiting for a new season it's everything
+  // since the last one ended, so last season's total isn't taken for this one's.
+  const viewedStart = computed(() => {
+    if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.start
+    return awaitingNewSeason.value ? msToDateInput(currentSeason.value.startMs) : seasonStart.value
+  })
+  const viewedEnd = computed(() => {
+    if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.end
+    return awaitingNewSeason.value ? '9999-12-31' : seasonEnd.value
+  })
   const overlayStart = computed(() => (overlaySeason.value ? overlaySeason.value.start : null))
   const overlayEnd = computed(() => (overlaySeason.value ? overlaySeason.value.end : null))
   const isSeasonValid = computed(

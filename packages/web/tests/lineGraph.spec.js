@@ -253,7 +253,7 @@ describe('seasons', () => {
     const vm = await open()
     expect(vm.seasonOptions.map((s) => s.name)).toEqual(['PRIME TIME', 'Season 11'])
     expect(vm.overlayOptions.map((s) => s.name)).toEqual(['Season 11'])
-    expect([vm.viewedStart, vm.viewedEnd]).toEqual(['2026-10-20', '2027-02-04'])
+    expect([vm.viewedStart, vm.viewedEnd]).toEqual(['2026-10-20', '2027-02-03'])
     expect(vm.scaledPoints).toHaveLength(5)
   })
 
@@ -336,7 +336,7 @@ describe('seasons', () => {
     expect(vm.overlayOptions.map((s) => s.name)).toEqual(['PRIME TIME'])
     vm.overlaySeasonKey = 'PRIME TIME'
     await nextTick()
-    expect([vm.overlayStart, vm.overlayEnd, await compared()]).toEqual(['2026-10-20', '2027-02-04', 5])
+    expect([vm.overlayStart, vm.overlayEnd, await compared()]).toEqual(['2026-10-20', '2027-02-03', 5])
     expect(await graph.html()).toContain('PRIME TIME (overlay, aligned by day)')
   })
 
@@ -635,10 +635,10 @@ describe('the drawing', () => {
     await look(await open(), 'Season 11')
     expect(await dates()).toEqual(['Jul 9', 'Oct 19'])
     await open()
-    expect(await dates()).toEqual(['Oct 20', 'Feb 4', 'Today'])
+    expect(await dates()).toEqual(['Oct 20', 'Feb 3', 'Today'])
     vi.setSystemTime(new Date('2026-10-25T12:00:00Z'))
     await open()
-    expect(await dates()).toEqual(['Oct 20', 'Feb 4'])
+    expect(await dates()).toEqual(['Oct 20', 'Feb 3'])
   })
 
   it('blurs while loading and when the scores are out of reach', async () => {
@@ -696,6 +696,73 @@ describe('the drawing', () => {
       vm.onPointerMove(at(620, 380, { pointerId: 1 }))
       expect(vm.plotTransform).toBe('translate(0, 0) scale(1)')
       expect(await html()).toContain('nav-disabled')
+    })
+  })
+})
+
+describe('around a change of season', () => {
+  const at = (day) => vi.setSystemTime(new Date(`${day}T12:00:00Z`))
+
+  it('asks for all that is missing on the last day', async () => {
+    at('2027-02-03')
+    account.goals['world-tour'] = 'Platinum 4' // 180,000
+    account.give({ '2027-02-02': 170000 })
+    const vm = await open()
+    expect([vm.plan.perDay, vm.plan.toGo, vm.requiredPerDayFromLast]).toEqual([10000, 10000, 10000])
+    await vm.addWinPoints(175000)
+    await nextTick()
+    expect(vm.plan.toGo).toBe(5000)
+  })
+
+  it('spreads the goal over every day of the season, the first and last included', async () => {
+    account.goals['world-tour'] = 'Platinum 4'
+    // 20 October to 3 February is 107 days.
+    expect((await open()).requiredPerDayZero).toBeCloseTo(180000 / 107)
+  })
+
+  it('counts the days after the placement in ranked', async () => {
+    account.give({ '2027-01-31': 18000 }, 'ranked')
+    const vm = await open({
+      mode: 'ranked',
+      storageKey: 'ranked',
+      seasonGoalOptions: {},
+      goalOptions: [{ badge: 'Gold', points: 21000 }],
+    })
+    vm.onSelectGoal(0)
+    await nextTick()
+    // 3,000 over 1, 2 and 3 February.
+    expect([vm.chartGoal, vm.requiredPerDayZero]).toEqual([21000, 1000])
+  })
+
+  describe('before the wiki has the new season', () => {
+    beforeEach(() => {
+      at('2027-02-06')
+      vi.mocked(loadSeasonJson).mockResolvedValue({ seasons: SEASONS, currentSeason: null })
+      account.give({ '2027-02-02': 420000 })
+    })
+
+    it("starts from zero, not from last season's total", async () => {
+      const vm = await open()
+      expect(vm.awaitingNewSeason).toBe(true)
+      expect([vm.plan.total, vm.plan.startOfToday, vm.viewedStart]).toEqual([0, 0, '2027-02-04'])
+      expect(graph.emitted.filter(([e]) => e === 'season-total').at(-1)).toEqual(['season-total', 0])
+    })
+
+    it('goes on from the scores saved since', async () => {
+      account.give({ '2027-02-04': 500, '2027-02-05': 2600 })
+      const vm = await open()
+      expect([vm.plan.total, vm.plan.startOfToday]).toEqual([2600, 2600])
+    })
+
+    it('still shows last season as it was', async () => {
+      const vm = await open()
+      await look(vm, 'PRIME TIME')
+      expect([vm.plan.total, vm.viewedEnd]).toEqual([420000, '2027-02-03'])
+    })
+
+    it("doesn't save the waiting dates as the season's", async () => {
+      await open()
+      expect(store.get(SETTINGS) ?? '').not.toContain('9999')
     })
   })
 })

@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { getAuthorizationHeader, getGoals, setGoal } from '@/services/api'
+import { currentUser } from '@/services/scoreSync'
 import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
 
 /**
@@ -10,6 +11,9 @@ import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
  * A pick shows at once and is remembered as unsent until the server has it, so
  * one made offline is sent next time instead of being undone.
  *
+ * Browsers are shared, so an unsent pick is kept per user, and the goal this
+ * browser has saved is dropped when somebody else signs in.
+ *
  * @param {object} opts
  * @param {string} opts.mode
  * @param {import('vue').Ref<boolean>} opts.ready  the live season's ranks are on
@@ -17,10 +21,13 @@ import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
  * @param {() => string} opts.localBadge  the goal this browser has saved, or ''
  * @param {(badge: string, info: {live: boolean}) => void} opts.show  live: it was
  *        just changed on another device, rather than loaded with the page
+ * @param {() => void} opts.forget  drop the goal this browser has saved: it's somebody else's
  */
-export function useGoalSync({ mode, ready, localBadge, show }) {
-  const key = `season-sprint:${mode}:goal-unsent:v1`
-  let unsent = loadStateWithKey(key) || ''
+export function useGoalSync({ mode, ready, localBadge, show, forget }) {
+  const ownerKey = `season-sprint:${mode}:goal-owner:v1`
+  const unsentKey = () => `season-sprint:${mode}:goal-unsent:v1:${user}`
+  let user = currentUser() // null if we can't tell
+  let unsent = (user && loadStateWithKey(unsentKey())) || ''
   let badge = unsent
   let sending = false
   let changes = 0 // tells an answer that's been overtaken by a newer goal
@@ -29,7 +36,26 @@ export function useGoalSync({ mode, ready, localBadge, show }) {
 
   function setUnsent(v) {
     unsent = v
-    saveStateWithKey(key, v)
+    if (user) saveStateWithKey(unsentKey(), v)
+  }
+
+  /** Makes sure the goal here is that of whoever is signed in now. `picked`: they just chose it. */
+  function checkUser({ picked = false } = {}) {
+    const now = currentUser()
+    if (now !== user) {
+      user = now
+      unsent = (user && loadStateWithKey(unsentKey())) || ''
+      badge = unsent
+      changes++
+    }
+    if (!user) return
+    // No owner: saved before owners were, so it's taken to be this user's.
+    const owner = loadStateWithKey(ownerKey)
+    if (owner === user) return
+    saveStateWithKey(ownerKey, user)
+    if (!owner || picked) return
+    forget()
+    if (badge && ready.value) show(badge, { live: false })
   }
 
   async function send() {
@@ -38,10 +64,12 @@ export function useGoalSync({ mode, ready, localBadge, show }) {
     try {
       while (unsent) {
         const sent = unsent
+        const by = user
         const auth = await getAuthorizationHeader()
         if (!auth) return
+        if (by !== currentUser()) return // signed out meanwhile: theirs waits for them
         await setGoal(mode, sent, auth)
-        if (unsent === sent) setUnsent('')
+        if (by === user && unsent === sent) setUnsent('')
       }
     } catch (e) {
       console.warn("Couldn't save the goal; it will be sent next time", e)
@@ -51,6 +79,7 @@ export function useGoalSync({ mode, ready, localBadge, show }) {
   }
 
   function pick(next) {
+    checkUser({ picked: true })
     changes++
     badge = next
     setUnsent(next)
@@ -67,6 +96,7 @@ export function useGoalSync({ mode, ready, localBadge, show }) {
   }
 
   async function sync() {
+    checkUser()
     try {
       if (unsent) return await send()
       const before = changes
@@ -75,7 +105,7 @@ export function useGoalSync({ mode, ready, localBadge, show }) {
       const saved = (await getGoals(auth))?.[mode]
       if (changes !== before) return
       if (saved) receive(saved)
-      else if (ready.value && localBadge()) await pick(localBadge())
+      else if (user && ready.value && localBadge()) await pick(localBadge())
     } catch (e) {
       console.warn("Couldn't fetch the goal", e)
     } finally {

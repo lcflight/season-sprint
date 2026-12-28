@@ -54,6 +54,9 @@ function dispatchFetch(handlers, request) {
   handlers.fetch({ request, respondWith: (p) => (responded = p), waitUntil: (p) => extended.push(p) })
   if (!responded) return null
   return responded.then(async (res) => {
+    // Read at once, as a browser does: Node 20 can lose a body once its clone is garbage-collected.
+    const text = res.text()
+    res.text = () => text
     // waitUntil may be called after the response resolves (e.g. after reading the body).
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
     await Promise.all(extended)
