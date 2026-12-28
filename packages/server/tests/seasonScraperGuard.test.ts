@@ -195,3 +195,12 @@ it("keeps an announced season whose dates became unreadable", async () => {
   await scrape({ ...WIKI, "Season 13": "February 4 2027 - May 20 2027" });
   expect(await scrape({ ...WIKI, "Season 13": "Feb-ish" })).toEqual([...SAVED, S13]);
 });
+
+it("leaves no part of an HTML tag in a name", () => {
+  const names = ["Season 12<<b>script>", "<a href='/x'>Season <b>12</b></a>", "Season 12<script"];
+  const rows = names.map((n) => `<tr><td>${n}</td><td>October 20 2026 - February 4 2027</td></tr>`).join("");
+  const html = `<table class="wikitable"><tr><th>Season</th><th>Duration</th></tr>${rows}</table>`;
+  const found = parseSeasons(html).map((s) => s.name);
+  expect(found).toContain("Season 12");
+  expect(found.join("")).not.toContain("<");
+});

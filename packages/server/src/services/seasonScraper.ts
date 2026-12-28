@@ -17,7 +17,10 @@ export interface SeasonsPayload {
 /** An HTML table cell as plain text, with ordinary spaces and dashes. */
 function stripHtml(html: string): string {
   return html
-    .replace(/<[^>]*>/g, "")
+    // Without tags. Splitting leaves no "<" behind, whatever the text looks like.
+    .split("<")
+    .map((part, i) => (i ? part.split(">").slice(1).join(">") : part))
+    .join("")
     .replace(/&(?:nbsp|#160|#xa0);/gi, " ")
     .replace(/&(?:ndash|mdash|minus|#8211|#8212|#8722);/gi, "-")
     .replace(/&amp;/gi, "&")
