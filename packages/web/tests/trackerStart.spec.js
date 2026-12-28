@@ -16,11 +16,15 @@ vi.mock('@/tracker/templateFiles', () => ({ loadTemplateFiles: () => api.files }
 vi.mock('@/utils/season', () => ({ loadSeasonJson: async () => ({ seasons: [] }) }))
 vi.mock('@/tracker/badgeSharing', async (original) => ({ ...(await original()), encodeThumb: () => api.encode }))
 
-const SHARE = 'season-sprint:screen-tracker:share-badges'
+const user = vi.hoisted(() => ({ id: 'dev' }))
+vi.mock('@/services/scoreSync', async (original) => ({ ...(await original()), currentUser: () => user.id }))
+
+const SHARE = 'season-sprint:screen-tracker:share-badges:dev'
 let store, worker, answer, tracker, clock, track, onStorage
 beforeEach(async () => {
   vi.resetModules()
   clock = 100000
+  user.id = 'dev'
   store = new Map()
   answer = (w) => w.onmessage({ data: { type: 'ready' } })
   api.files = Promise.resolve({})
@@ -158,6 +162,21 @@ describe('sharing badge pictures', () => {
     onStorage({ key: SHARE })
     expect(state.shareBadges).toBe(true)
   })
+  it('is off for the next account in the same browser (#277)', async () => {
+    const state = await sharing()
+    expect(state.shareBadges).toBe(true)
+    user.id = 'ben'
+    tracker.useScreenTracker()
+    expect(state.shareBadges).toBe(false)
+    await read()
+    expect(api.share).not.toHaveBeenCalled()
+    tracker.setShareBadges(true)
+    expect([...store.keys()].filter((k) => k.includes('share-badges'))).toEqual([SHARE, SHARE.replace('dev', 'ben')])
+  })
+  it('ignores the setting from when it was not kept per account', async () => {
+    store.set('season-sprint:screen-tracker:share-badges', '1')
+    expect((await load()).shareBadges).toBe(false)
+  })
   it('stops even when it is turned off while a picture is being made', async () => {
     await sharing()
     let made
@@ -206,4 +225,19 @@ it('asks about a badge on every page (#256)', async () => {
   expect(await renderToString(createSSRApp(Prompt))).not.toContain('dialog')
   const body = await import('fs').then((fs) => fs.readFileSync(`${__dirname}/../src/components/AppBody.vue`, 'utf8'))
   expect(body).toMatch(/<router-view \/>\s+<TrackerLaunchPrompt \/>\s+<TrackerBadgePrompt \/>/)
+})
+
+it('loads when the browser blocks site data (#285)', async () => {
+  vi.stubGlobal('localStorage', undefined)
+  Object.defineProperty(global, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new Error('Access is denied for this document')
+    },
+  })
+  const state = await load()
+  expect(state.shareBadges).toBe(false)
+  tracker.setShareBadges(true)
+  tracker.useScreenTracker()
+  expect(state.shareBadges).toBe(true) // for this page only
 })

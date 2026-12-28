@@ -53,7 +53,7 @@ pnpm -F web run build                                 # production build in dist
 | `src/services` | Talking to the server and Clerk |
 | `src/tracker` | The screen tracker that reads scores off a shared screen |
 | `src/data` | Rank tables. Seasons with their own table are in `worldTourRanksBySeason.json` |
-| `public` | Icons, app manifest and `sw.js`, which makes the app work offline |
+| `public` | Icons, app manifest and `sw.js`, which lets the app open offline. Signing in and scores still need a connection |
 
 ## Tests
 

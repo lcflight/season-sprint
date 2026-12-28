@@ -17,10 +17,7 @@
     </main>
     <template v-else-if="clerkEnabled">
       <ClerkLoading>
-        <div class="auth-loading" role="status" aria-live="polite">
-          <span class="auth-spinner" aria-hidden="true"></span>
-          <span class="auth-loading-sr">Loading…</span>
-        </div>
+        <SignInLoading />
       </ClerkLoading>
       <ClerkLoaded>
         <SignedIn>
@@ -54,6 +51,7 @@ import { useAuth } from '@clerk/vue'
 import HeaderBar from './components/HeaderBar.vue'
 import AppTopBar from './components/AppTopBar.vue'
 import AppActionBar from './components/AppActionBar.vue'
+import SignInLoading from './components/SignInLoading.vue'
 import SignInView from './components/SignInView.vue'
 import AppBody from './components/AppBody.vue'
 import { ClerkLoading, ClerkLoaded, SignedIn, SignedOut } from '@clerk/vue'
@@ -69,6 +67,7 @@ export default {
     HeaderBar,
     AppTopBar,
     AppActionBar,
+    SignInLoading,
     SignInView,
     AppBody,
     ClerkLoading,
