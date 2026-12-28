@@ -19,6 +19,7 @@
         :next-target-label="nextTargetLabel"
         :to-next-label="toNextLabel"
         :unit="unit"
+        :unplaced="!!rankInfo.unplaced"
         :progress-pct="progressPct"
         :goal-achieved="goalAchieved"
         :goal-label="goalLabel"
@@ -80,7 +81,7 @@ const selectedGoal = computed(() => {
 
 const goalAchieved = computed(() => {
   const goal = Number(selectedGoal.value?.points)
-  return Number.isFinite(goal) && Number(props.currentWinPoints) >= goal
+  return Number.isFinite(goal) && !props.rankInfo.unplaced && Number(props.currentWinPoints) >= goal
 })
 
 const goalLabel = computed(() => selectedGoal.value?.badge || '')

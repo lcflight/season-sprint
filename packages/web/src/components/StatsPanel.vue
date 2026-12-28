@@ -1,7 +1,7 @@
 <template>
   <div class="stats">
     <div class="stat stat-zero">
-      <div class="stat-label">Required/day (zero → goal)</div>
+      <div class="stat-label">Required/day ({{ fromPlacement ? 'placement' : 'zero' }} → goal)</div>
       <div class="sample-row" aria-hidden="true">
         <span class="sample-line sample-zero"></span>
       </div>
@@ -29,6 +29,7 @@
 defineProps({
   requiredPerDayZero: { type: Number, required: true },
   plan: { type: Object, required: true }, // see utils/dailyPlan
+  fromPlacement: { type: Boolean, default: false }, // Ranked: that's where counting starts
   // Whether the graph has the line from the last score to the goal, sampled here.
   isFromLastDefined: { type: Boolean, required: true },
 })

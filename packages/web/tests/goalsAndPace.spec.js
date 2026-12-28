@@ -415,3 +415,63 @@ describe('the phone add sheet before the scores are in (#267)', () => {
     expect(await graph.html()).toMatch(/Gold 3<\/strong>/)
   })
 })
+
+describe('the edges of the ranks', () => {
+  const ranked = (points, goal) =>
+    dailyPlan({
+      points,
+      goal,
+      seasonStart: '2026-10-20',
+      seasonEnd: '2027-02-03',
+      today: '2026-12-26',
+      ranked: true,
+    })
+  const before = { date: '2026-12-25', y: 20300 }
+
+  it('dropping below the goal asks for no more than that', () => {
+    const plan = ranked([before, { date: '2026-12-26', y: 19800 }], 20000)
+    expect(plan).toMatchObject({ gained: -500, perDay: 5, toGo: 200, reached: false }) // 200 over 40 days
+    expect(ranked([before, { date: '2026-12-26', y: 20100 }], 20000)).toMatchObject({ toGo: 0, reached: true })
+  })
+  it('an ordinary loss is still earned back the same day', () => {
+    const plan = ranked(
+      [
+        { ...before, y: 16000 },
+        { date: '2026-12-26', y: 15800 },
+      ],
+      20000,
+    )
+    expect(plan).toMatchObject({ perDay: 100, toGo: 300 })
+  })
+
+  it.each([
+    ['computer', false],
+    ['phone', true],
+  ])('Ranked has no rank or reached goal before the first score (%s)', async (_, app) => {
+    setAppModeForTests({ app })
+    const vm = await open(RANKED)
+    vm.onSelectGoal(0) // Bronze 4, which starts at 0
+    await nextTick()
+    expect([vm.plan.reached, vm.celebrating]).toEqual([false, false])
+    const html = await graph.html()
+    expect(html).toContain('No rank yet')
+    expect(html).toContain('dd your placement score')
+    expect(html).not.toMatch(/Goal reached|Max rank/)
+    await vm.addPointAtDate('2026-12-26', 100)
+    await nextTick()
+    expect(vm.viewedRank.rankInfo.value.badge).toBe('Bronze 4')
+    if (!app) expect(await graph.html()).toContain('Required/day (placement → goal)')
+  })
+
+  it('the top rank has a full bar and no next goal', async () => {
+    account.give({ '2026-12-26': 444000 })
+    setAppModeForTests({ app: true })
+    const vm = await open(WORLD_TOUR)
+    vm.onSelectGoal(FANS.length - 1)
+    await nextTick()
+    expect(vm.viewedRank.progressPct.value).toBe(100)
+    const html = await graph.html()
+    expect(html).toContain('You have the top rank,')
+    expect(html).not.toContain('Next goal after')
+  })
+})

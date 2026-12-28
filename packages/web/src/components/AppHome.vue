@@ -9,7 +9,7 @@
 
       <p v-if="readOnly" class="ah-goal">Final total, {{ seasonName }}</p>
       <p v-else class="ah-goal">
-        <template v-if="goal">{{ plan.reached ? 'Next goal after' : `${unit} needed for` }}&nbsp;</template>
+        <template v-if="goal">{{ goalLead }}&nbsp;</template>
         <AppPicker
           :model-value="goal ? String(goalIndex) : ''"
           :options="goalChoices"
@@ -67,6 +67,11 @@ defineEmits(['select-goal'])
 
 const fmt = (n) => (Number(n) || 0).toLocaleString()
 const goal = computed(() => props.thresholds[props.goalIndex] || null)
+const isTopGoal = computed(() => props.goalIndex === props.thresholds.length - 1)
+const goalLead = computed(() => {
+  if (!props.plan.reached) return `${props.unit} needed for`
+  return isTopGoal.value ? 'You have the top rank,' : 'Next goal after'
+})
 const goalChoices = computed(() =>
   props.thresholds.map((t, i) => ({ value: String(i), label: `${t.badge} (${fmt(t.points)})` })).reverse(),
 )
@@ -74,6 +79,7 @@ const todayPct = computed(() => Math.max(0, Math.min(100, (props.plan.gained / M
 const tierColor = computed(() => getRankSolidColor(props.rankInfo.badge))
 const readout = computed(() => {
   const { currentFloor, nextTarget } = props.rankInfo
+  if (props.rankInfo.unplaced) return 'Add your placement score'
   if (nextTarget === null) return 'Max rank'
   if (!props.fans) return `${fmt(props.plan.total)} / ${fmt(nextTarget)}`
   return `${fmt(props.plan.total - currentFloor)} / ${fmt(nextTarget - currentFloor)}`

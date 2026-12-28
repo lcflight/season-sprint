@@ -24,7 +24,7 @@
           <span v-if="nextTarget !== null">
             Next rank: {{ nextBadge }} at {{ nextTargetLabel }} • {{ toNextLabel }} more {{ unit }} needed
           </span>
-          <span v-else>Max rank reached</span>
+          <span v-else>{{ unplaced ? 'Add your placement score to see it' : 'Max rank reached' }}</span>
         </template>
       </div>
     </div>
@@ -45,6 +45,7 @@ defineProps({
   nextTargetLabel: { type: String, default: '' },
   toNextLabel: { type: String, default: '' },
   unit: { type: String, default: 'WP' },
+  unplaced: { type: Boolean, default: false }, // no score yet, so no rank
   progressPct: { type: Number, default: 0 },
   // When the player has reached their selected goal rank, the bar fills and a
   // celebratory label replaces the "distance to next rank" copy.

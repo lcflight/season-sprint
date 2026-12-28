@@ -91,6 +91,7 @@
       <StatsPanel
         v-if="isSeasonValid && !showPlaceholder && chartGoal !== null"
         :required-per-day-zero="requiredPerDayZero"
+        :from-placement="mode === 'ranked' && plan.placed"
         :plan="plan"
         :is-from-last-defined="isFromLastDefined"
       />
@@ -614,6 +615,7 @@ const showGoalLines = computed(
 const viewedRank = useRankInfo(
   computed(() => plan.value.total),
   activeGoalOptions,
+  computed(() => props.mode === 'ranked' && !plan.value.placed),
 )
 
 watch(
