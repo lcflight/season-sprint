@@ -85,6 +85,14 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
   const isSeasonUnknown = computed(() => !currentSeason.value || !!currentSeason.value.upcoming)
   const overlayStart = computed(() => (overlaySeason.value ? overlaySeason.value.start : null))
   const overlayEnd = computed(() => (overlaySeason.value ? overlaySeason.value.end : null))
+  // Its ranks, to line them up with those on screen.
+  const overlayGoals = computed(() =>
+    resolveSeasonGoals({
+      bySeason: props.seasonGoalOptions,
+      seasonKey: overlaySeasonKey.value,
+      fallback: props.goalOptions,
+    }),
+  )
   const isSeasonValid = computed(
     () => viewedStart.value && viewedEnd.value && dateToMs(viewedStart.value) < dateToMs(viewedEnd.value),
   )
@@ -150,6 +158,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     firstDay,
     overlayStart,
     overlayEnd,
+    overlayGoals,
     endIsEstimated,
     seasonsMissing,
     isSeasonUnknown,

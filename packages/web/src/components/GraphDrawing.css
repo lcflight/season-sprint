@@ -140,6 +140,40 @@ svg.nav-disabled .interaction-overlay {
   fill: var(--accent);
   opacity: 0.55;
 }
+.pace-bar-earned.is-pointed-at {
+  opacity: 1;
+}
+.pace-hidden-day.is-pointed-at {
+  fill: var(--accent);
+}
+
+.pointed-at {
+  fill: none;
+  stroke: var(--text-strong);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+/* What the pointed at dot or bar is; the place comes from the component */
+.readout {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  max-width: 70%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--surface) 90%, transparent);
+  font-size: 14px;
+  text-align: right;
+  pointer-events: none;
+}
+.ro-day {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 
 .pace-hidden-day {
   fill: var(--surface);

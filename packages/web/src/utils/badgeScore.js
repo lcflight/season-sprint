@@ -44,3 +44,19 @@ export function scoreFromBadge(index, value, table) {
 /** "9,000 / 22,000" */
 export const progressText = ({ value, of }) =>
   of === null ? value.toLocaleString() : `${value.toLocaleString()} / ${of.toLocaleString()}`
+
+/**
+ * The score at the same place in another season's ranks: halfway Gold 2 is halfway Gold 2,
+ * whether a season counted fans or win points. As it is when a table is missing.
+ */
+export function sameRankScore(score, from, to) {
+  const [mine, theirs] = [badgeSteps({ thresholds: from }), badgeSteps({ thresholds: to })]
+  if (from === to || !mine.length || !theirs.length) return score
+  const i = mine.findLastIndex((s) => score >= s.from)
+  const step = mine[i]
+  const j = theirs.findIndex((s) => s.badge === step.badge)
+  // A rank the other season doesn't have: above all of it.
+  if (j < 0) return theirs.at(-1).from
+  const { from: start, of } = theirs[j]
+  return step.of === null || of === null ? start : start + ((score - step.from) / step.of) * of
+}

@@ -27,7 +27,6 @@
 <line x1="40" x2="560" y1="40" y2="40" stroke="rgba(120, 200, 220, 0.30)" stroke-width="0.5" stroke-dasharray="3 3">
 </line>
 <text x="556" y="52" class="rank-label" text-anchor="end" fill="rgba(255, 215, 0, 0.30)">Gold</text>
-<text x="556" y="52" class="rank-label" text-anchor="end" fill="rgba(120, 200, 220, 0.30)">Platinum</text>
 </g>
 <g class="grid">
 <line x1="40" x2="40" y1="40" y2="360">

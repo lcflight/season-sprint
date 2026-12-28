@@ -16,6 +16,7 @@ import {
   requiredPerDayFromBaseline,
   mapOverlayByDayOfSeason,
 } from '@/utils/chart'
+import { sameRankScore } from '@/utils/badgeScore'
 import { buildRankBands } from '@/utils/rankColors'
 
 /**
@@ -35,6 +36,7 @@ import { buildRankBands } from '@/utils/rankColors'
  * - overlayStart/overlayEnd: optional refs for a previous season to overlay,
  *   aligned by day-of-season onto the viewed (seasonStart/seasonEnd) window.
  *   Null/undefined when no overlay is active.
+ * - overlayOptions: getter for the overlaid season's own rank-threshold list
  */
 export function useChartGeometry({
   width,
@@ -55,6 +57,7 @@ export function useChartGeometry({
   sortedPoints,
   overlayStart,
   overlayEnd,
+  overlayOptions = () => [],
 }) {
   const xDomain = computed(() => calcXDomain(seasonStart.value, seasonEnd.value, today))
 
@@ -68,8 +71,6 @@ export function useChartGeometry({
   })
 
   // Previous-season points filtered to the overlay window (raw, date-sorted).
-  // These get re-mapped by day-of-season for display, but their y-values also
-  // feed the y-domain so a higher past season isn't clipped off the top.
   const overlayPointsRaw = computed(() => {
     const start = overlayStart?.value
     const end = overlayEnd?.value
@@ -84,7 +85,20 @@ export function useChartGeometry({
       .sort((a, b) => dateToMs(a.date) - dateToMs(b.date))
   })
 
-  const yDomain = computed(() => calcYDomain([...pointsInSeason.value, ...overlayPointsRaw.value], goalWinPoints.value))
+  // Re-mapped so its day 0 sits at the viewed season's start, and to the same place in the
+  // viewed season's ranks: seasons can count different things (fans, win points).
+  // `score`: the real one.
+  const overlayMapped = computed(() =>
+    mapOverlayByDayOfSeason(
+      overlayPointsRaw.value,
+      dateToMs(overlayStart?.value),
+      dateToMs(seasonStart.value),
+      dateToMs(seasonEnd.value),
+    ).map((p) => ({ ...p, y: sameRankScore(p.y, overlayOptions(), goalOptions()) })),
+  )
+
+  // The compared season counts too, so a higher one isn't clipped off the top.
+  const yDomain = computed(() => calcYDomain([...pointsInSeason.value, ...overlayMapped.value], goalWinPoints.value))
 
   // Scales
   const scaleX = (dateStr) => scaleXFactory(xDomain.value, unref(width), unref(padding))(dateStr)
@@ -136,19 +150,9 @@ export function useChartGeometry({
 
   const pathD = computed(() => buildPathD(scaledPathPoints.value))
 
-  // Overlay: a previous season's line, re-mapped so its day 0 sits at the
-  // viewed season's start, then scaled with the same axes. World Tour gets the
+  // Overlay: a previous season's line, scaled with the same axes. World Tour gets the
   // same synthetic day-0 baseline (y=0) the main line uses; ranked starts at
   // its first recorded point.
-  const overlayMapped = computed(() =>
-    mapOverlayByDayOfSeason(
-      overlayPointsRaw.value,
-      dateToMs(overlayStart?.value),
-      dateToMs(seasonStart.value),
-      dateToMs(seasonEnd.value),
-    ),
-  )
-
   const overlayScaledPoints = computed(() => overlayMapped.value.map((p) => ({ x: scaleX(p.date), y: scaleY(p.y) })))
 
   const overlayPathPoints = computed(() => {
@@ -166,7 +170,7 @@ export function useChartGeometry({
     // get logged less often than World Tour) never draws a line at all --
     // buildPathD needs >=2 points, so the "compare to a previous season"
     // line silently failed to render for Ranked.
-    const baselineY = mode === 'ranked' ? overlayPointsRaw.value[0].y : 0
+    const baselineY = mode === 'ranked' ? overlayMapped.value[0].y : 0
     return [{ x: scaleX(seasonStart.value), y: scaleY(baselineY) }, ...sp]
   })
 
@@ -295,7 +299,8 @@ export function useChartGeometry({
   const scaledPaceEarnedBars = computed(() => {
     const zeroY = paceScaleY(0)
     const w = paceBarWidth.value
-    return scaledPaceEarned.value.map((p) => ({
+    return scaledPaceEarned.value.map((p, i) => ({
+      date: paceEarnedData.value[i].date,
       x: p.x - w / 2,
       y: Math.min(p.y, zeroY),
       width: w,
@@ -332,6 +337,7 @@ export function useChartGeometry({
     paceBaseline,
     scaledPathPoints,
     pathD,
+    overlayMapped,
     overlayScaledPoints,
     overlayPathD,
     placementBaselinePath,
