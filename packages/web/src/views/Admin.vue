@@ -102,7 +102,7 @@ export default { name: 'AdminView' }
 </script>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFlags } from '@/composables/useFlags'
 import {
@@ -231,12 +231,16 @@ async function dismissRequest(request) {
   })
 }
 
-onMounted(() => {
-  if (isAdmin.value) {
+// The flags, and with them who is an admin, may come in after the page has opened.
+watch(
+  isAdmin,
+  (yes) => {
+    if (!yes) return
     loadFlags()
     loadDeletionRequests()
-  }
-})
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

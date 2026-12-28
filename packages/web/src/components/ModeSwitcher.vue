@@ -1,7 +1,8 @@
 <template>
   <nav class="mode-switch" aria-label="Game mode">
     <router-link to="/world-tour" class="mode-seg">World Tour</router-link>
-    <router-link v-if="flags.ranked" to="/ranked" class="mode-seg">Ranked</router-link>
+    <!-- Until the flags are in, the link is there too: the router checks again. -->
+    <router-link v-if="flags.ranked || !loaded" to="/ranked" class="mode-seg">Ranked</router-link>
     <!-- When the flag is off, Ranked is shown disabled rather than hidden, so
          players can see it's on the way. -->
     <span v-else class="mode-seg is-disabled" aria-disabled="true" title="Ranked is coming soon">
@@ -14,11 +15,11 @@
 <script setup>
 // Segmented control between the game modes. Pure navigation — vue-router
 // applies `router-link-active` to the matching segment, which we style as the
-// selected pill. The Ranked segment appears only when the `ranked` flag is on.
+// selected pill. The Ranked segment is a link unless the `ranked` flag is off.
 // (Admin is reached from the user dropdown, not here.)
 import { useFlags } from '@/composables/useFlags'
 
-const { flags } = useFlags()
+const { flags, loaded } = useFlags()
 </script>
 
 <style scoped>

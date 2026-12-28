@@ -51,11 +51,12 @@ const router = useRouter()
 const clerkEnabled = isClerkEnabled()
 const { isDashboardVisible } = useOnboarding()
 
-const { flags } = useFlags()
+const { flags, loaded } = useFlags()
+const noRanked = computed(() => loaded.value && !flags.ranked)
 // Same rule as ModeSwitcher: without the flag Ranked is listed but can't be picked.
 const modes = computed(() => [
   { value: '/world-tour', label: 'World Tour' },
-  { value: '/ranked', label: flags.ranked ? 'Ranked' : 'Ranked (soon)', disabled: !flags.ranked },
+  { value: '/ranked', label: noRanked.value ? 'Ranked (soon)' : 'Ranked', disabled: noRanked.value },
 ])
 const showModes = computed(() => !!route.meta.modeSwitcher && isDashboardVisible.value)
 // Every screen that isn't a mode dashboard was pushed on top of one.

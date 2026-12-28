@@ -295,6 +295,7 @@ export async function getFlags(authorizationHeader) {
   const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/flags`, {
     headers: { Authorization: authorizationHeader },
+    signal: giveUp(),
   })
 
   if (!response.ok) {
