@@ -13,13 +13,13 @@ const badgeSamples = new Hono<Env>();
 export const BADGE_SAMPLES_PER_DAY = 300;
 
 badgeSamples.post("/", zValidator("json", CreateBadgeSampleInputSchema), async (c) => {
-  const { userId, email: cachedEmail } = c.get("auth");
+  const { userId } = c.get("auth");
   const db = c.get("db");
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   if ((await db.countRecentBadgeSamples(userId, since)) >= BADGE_SAMPLES_PER_DAY) {
     return c.json({ error: "Daily badge sample limit reached" }, 429);
   }
-  const email = await getEmail(userId, c.env, cachedEmail);
+  const email = await getEmail(c);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { consent, ...data } = c.req.valid("json");
   const sample = await db.createBadgeSample(userId, email, data);

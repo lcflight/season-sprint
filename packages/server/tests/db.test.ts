@@ -30,11 +30,16 @@ describe("DbService", () => {
       expect(await db.getUserRecords("clerk-1")).toHaveLength(1);
     });
 
-    it("follows an email change, but not to the placeholder", async () => {
-      await db.upsertRecord("clerk-1", "old@example.com", day, 100);
-      await db.upsertRecord("clerk-1", "new@example.com", day, 100);
+    it("fills in a missing email, and otherwise only changes it when told to", async () => {
+      const email = async () => (await users())[0].email;
       await db.upsertRecord("clerk-1", "clerk-1@unknown.local", day, 100);
-      expect(await users()).toEqual([{ clerkUserId: "clerk-1", email: "new@example.com" }]);
+      await db.upsertRecord("clerk-1", "old@example.com", day, 100);
+      expect(await email()).toBe("old@example.com");
+      await db.setUserEmail("clerk-1", "new@example.com");
+      for (const late of ["old@example.com", "clerk-1@unknown.local"]) {
+        await db.upsertRecord("clerk-1", late, day, 100);
+      }
+      expect(await email()).toBe("new@example.com");
     });
 
     it("deletes scores with their user, and nobody else's", async () => {

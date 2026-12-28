@@ -50,6 +50,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     resolveSeasonGoals({
       bySeason: props.seasonGoalOptions,
       seasonKey: viewedSeasonKey.value,
+      seasons: seasons.value,
       fallback: props.goalOptions,
       fallbackNote: props.headerDisclaimer,
       upcoming: !!currentSeason.value?.upcoming && !isViewingPastSeason.value,
@@ -90,6 +91,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     resolveSeasonGoals({
       bySeason: props.seasonGoalOptions,
       seasonKey: overlaySeasonKey.value,
+      seasons: seasons.value,
       fallback: props.goalOptions,
     }),
   )

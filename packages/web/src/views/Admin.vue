@@ -10,7 +10,7 @@
     <!-- Global flags -->
     <div class="card">
       <h2 class="card-title">Flags</h2>
-      <table v-if="flags.length" class="flag-table">
+      <table v-if="flags?.length" class="flag-table">
         <thead>
           <tr>
             <th>Key</th>
@@ -24,14 +24,14 @@
             <td>{{ f.description }}</td>
             <td>
               <label class="switch">
-                <input type="checkbox" :checked="f.enabledGlobally" @change="toggleGlobal(f, $event.target.checked)" />
+                <input type="checkbox" :checked="f.enabledGlobally" @change="toggleGlobal(f, $event.target)" />
                 <span>{{ f.enabledGlobally ? 'On' : 'Off' }}</span>
               </label>
             </td>
           </tr>
         </tbody>
       </table>
-      <p v-else class="muted">No flags yet.</p>
+      <p v-else class="muted">{{ emptyText(flags, 'No flags yet.') }}</p>
 
       <form class="create-flag" @submit.prevent="createFlag">
         <input v-model.trim="newKey" type="text" placeholder="flag key (e.g. ranked)" />
@@ -62,7 +62,7 @@
               type="checkbox"
               :checked="u.isAdmin || u.allowlisted"
               :disabled="u.allowlisted"
-              @change="setAdmin(u, $event.target.checked)"
+              @change="setAdmin(u, $event.target)"
             />
             <span>Admin{{ u.allowlisted ? ' (allowlist)' : '' }}</span>
           </label>
@@ -70,7 +70,7 @@
         <div class="user-flags">
           <label v-for="f in flags" :key="f.key" class="user-flag">
             <span class="mono">{{ f.key }}</span>
-            <select :value="overrideState(u, f.key)" @change="changeOverride(u, f.key, $event.target.value)">
+            <select :value="overrideState(u, f.key)" @change="changeOverride(u, f.key, $event.target)">
               <option value="inherit">Inherit ({{ f.enabledGlobally ? 'on' : 'off' }})</option>
               <option value="on">Force on</option>
               <option value="off">Force off</option>
@@ -92,7 +92,12 @@
         </div>
         <p v-if="r.reason" class="deletion-reason">{{ r.reason }}</p>
       </div>
-      <p v-if="!deletionRequests.length" class="muted">No pending requests.</p>
+      <p v-if="!deletionRequests?.length" class="muted">
+        {{ emptyText(deletionRequests, 'No pending requests.') }}
+        <button v-if="deletionRequests === null" class="btn-ghost" type="button" @click="loadDeletionRequests">
+          Try again
+        </button>
+      </p>
     </div>
   </section>
 </template>
@@ -118,14 +123,16 @@ import {
   adminDismissDeletionRequest,
 } from '@/services/api'
 
-const flags = ref([])
+// undefined while loading, null if that failed.
+const flags = ref()
 const users = ref([])
 const newKey = ref('')
 const newDescription = ref('')
 const searchEmail = ref('')
 const searched = ref(false)
 const error = ref('')
-const deletionRequests = ref([])
+const deletionRequests = ref()
+const emptyText = (list, none) => (list ? none : list === null ? "Couldn't load." : 'Loading…')
 
 // Defense-in-depth: the router guard already blocks non-admins, but if this
 // view is ever reached without admin rights, render nothing and bounce out.
@@ -146,20 +153,23 @@ async function auth() {
   return header
 }
 
+/** Returns whether it worked; says so on the page if not. */
 async function run(fn) {
   error.value = ''
   try {
-    return await fn()
+    await fn()
+    return true
   } catch (e) {
     error.value = e?.message || 'Request failed'
-    return null
+    return false
   }
 }
 
 async function loadFlags() {
-  await run(async () => {
+  const ok = await run(async () => {
     flags.value = await adminListFlags(await auth())
   })
+  if (!ok) flags.value ??= null
 }
 
 async function createFlag() {
@@ -172,11 +182,15 @@ async function createFlag() {
   })
 }
 
-async function toggleGlobal(flag, enabled) {
-  await run(async () => {
-    const updated = await adminToggleFlag(flag.key, enabled, await auth())
+// The browser has already changed the control when these run. If the change isn't
+// saved, nothing on the page tells Vue to put it back, so they do that themselves.
+
+async function toggleGlobal(flag, box) {
+  const ok = await run(async () => {
+    const updated = await adminToggleFlag(flag.key, box.checked, await auth())
     flag.enabledGlobally = updated.enabledGlobally
   })
+  if (!ok) box.checked = flag.enabledGlobally
 }
 
 async function searchUsers() {
@@ -192,8 +206,9 @@ function overrideState(user, flagKey) {
   return o.enabled ? 'on' : 'off'
 }
 
-async function changeOverride(user, flagKey, state) {
-  await run(async () => {
+async function changeOverride(user, flagKey, select) {
+  const state = select.value
+  const ok = await run(async () => {
     const header = await auth()
     if (state === 'inherit') {
       await adminClearUserOverride(user.id, flagKey, header)
@@ -206,22 +221,25 @@ async function changeOverride(user, flagKey, state) {
       else (user.flagOverrides = user.flagOverrides || []).push({ flagKey, enabled })
     }
   })
+  if (!ok) select.value = overrideState(user, flagKey)
 }
 
-async function setAdmin(user, isAdmin) {
+async function setAdmin(user, box) {
   // Allowlisted admins are fixed in worker config; the toggle is disabled in
   // the UI, but guard here too so it can never clear their admin status.
   if (user.allowlisted) return
-  await run(async () => {
-    const updated = await adminSetUserAdmin(user.id, isAdmin, await auth())
+  const ok = await run(async () => {
+    const updated = await adminSetUserAdmin(user.id, box.checked, await auth())
     user.isAdmin = updated.isAdmin
   })
+  if (!ok) box.checked = user.isAdmin
 }
 
 async function loadDeletionRequests() {
-  await run(async () => {
+  const ok = await run(async () => {
     deletionRequests.value = await adminListDeletionRequests(await auth())
   })
+  if (!ok) deletionRequests.value = null // a request may be waiting, so don't say there's none
 }
 
 async function dismissRequest(request) {

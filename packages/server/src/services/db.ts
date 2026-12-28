@@ -1,12 +1,30 @@
 import { createD1Adapter } from "./d1Adapter";
 import { Prisma, PrismaClient } from "../generated/prisma";
 import type { BarChoice, CreateBadgeSampleInput } from "@season-sprint/shared";
+import { isPlaceholder } from "../getEmail";
 
 const RECORD_FIELDS = { id: true, date: true, winPoints: true, mode: true, bar: true } as const;
 
 /** Whether a write failed because a row with the same unique values exists. */
 const isUniqueViolation = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+/** Whether a write failed because a row it's about doesn't exist. */
+const isMissingRow = (e: unknown) =>
+  e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2025" || e.code === "P2003");
+
+/** The result of a write, or null if there's no such row. */
+async function orNull<T>(write: Promise<T>): Promise<T | null> {
+  try {
+    return await write;
+  } catch (e) {
+    if (isMissingRow(e)) return null;
+    throw e;
+  }
+}
+
+/** A date as Prisma writes it, for SQL of our own. */
+const sqlDate = (date: Date) => date.toISOString().replace("Z", "+00:00");
 
 /** Records are keyed by day, stored as midnight UTC. */
 function startOfDay(date: Date): Date {
@@ -18,7 +36,7 @@ function startOfDay(date: Date): Date {
 export class DbService {
   private prisma: PrismaClient;
 
-  constructor(d1: D1Database) {
+  constructor(private d1: D1Database) {
     this.prisma = new PrismaClient({
       adapter: createD1Adapter(d1),
     });
@@ -28,14 +46,20 @@ export class DbService {
     clerkUserId: string,
     userEmail: string
   ) {
-    const user = await this.prisma.user.upsert({
-      where: { clerkUserId },
-      update: {},
-      create: { clerkUserId, email: userEmail },
-    });
-    // Keep the address current, but never swap a real one for the placeholder
-    // getEmail returns when Clerk can't be reached.
-    if (user.email !== userEmail && !userEmail.endsWith("@unknown.local")) {
+    const where = { clerkUserId };
+    let user = await this.prisma.user.findUnique({ where });
+    if (!user) {
+      try {
+        return await this.prisma.user.create({ data: { clerkUserId, email: userEmail } });
+      } catch (e) {
+        // Another request of this new account got there first.
+        user = isUniqueViolation(e) ? await this.prisma.user.findUnique({ where }) : null;
+        if (!user) throw e;
+      }
+    }
+    // Only fill in a missing address here. One that changed comes in through
+    // setUserEmail, and this one may be from just before that.
+    if (isPlaceholder(user.email) && !isPlaceholder(userEmail)) {
       try {
         await this.prisma.user.update({ where: { id: user.id }, data: { email: userEmail } });
       } catch (e) {
@@ -45,6 +69,19 @@ export class DbService {
       }
     }
     return user;
+  }
+
+  /** The saved address, and when the account's row last changed. */
+  async getUserEmail(clerkUserId: string) {
+    return await this.prisma.user.findUnique({
+      where: { clerkUserId },
+      select: { email: true, updatedAt: true },
+    });
+  }
+
+  /** Also when it's the same: that marks it as checked. */
+  async setUserEmail(clerkUserId: string, email: string) {
+    await this.prisma.user.updateMany({ where: { clerkUserId }, data: { email } });
   }
 
   /** Save a day's score, replacing the one already there. */
@@ -158,6 +195,7 @@ export class DbService {
     return result.count;
   }
 
+  /** Saves all of these scores, or none if one can't be. */
   async bulkUpsertRecords(
     clerkUserId: string,
     userEmail: string,
@@ -167,13 +205,22 @@ export class DbService {
     if (records.length === 0) return [];
 
     const user = await this.getOrCreateUserByClerkId(clerkUserId, userEmail);
-    const results = [];
-
-    for (const { date, winPoints } of records) {
-      results.push(await this.saveDay(user.id, mode, date, winPoints));
-    }
-
-    return results;
+    // One statement, so either every score is saved or none is. On a day that's in
+    // the list twice, the last one counts.
+    const byDay = new Map(records.map((r) => [sqlDate(startOfDay(r.date)), r.winPoints]));
+    const rows = [...byDay].map(([date, winPoints]) => ({ id: crypto.randomUUID(), date, winPoints }));
+    const { results } = await this.d1
+      .prepare(
+        `INSERT INTO "Record" ("id", "userId", "mode", "date", "winPoints", "createdAt", "updatedAt")
+         SELECT value ->> 'id', ?1, ?2, value ->> 'date', value ->> 'winPoints', ?3, ?3
+         FROM json_each(?4) WHERE true
+         ON CONFLICT ("userId", "mode", "date")
+         DO UPDATE SET "winPoints" = excluded."winPoints", "updatedAt" = excluded."updatedAt"
+         RETURNING "id", "date", "winPoints", "mode", "bar"`
+      )
+      .bind(user.id, mode, sqlDate(new Date()), JSON.stringify(rows))
+      .all<{ id: string; date: string; winPoints: number; mode: string; bar: string | null }>();
+    return results.map((r) => ({ ...r, date: new Date(r.date) }));
   }
 
   // ── API Keys ──────────────────────────────────────────────────────────────
@@ -342,21 +389,24 @@ export class DbService {
     });
   }
 
-  async createFlag(key: string, description: string) {
+  /** Without a description, an existing flag keeps the one it has. */
+  async createFlag(key: string, description?: string) {
     return await this.prisma.featureFlag.upsert({
       where: { key },
-      update: { description },
+      update: description ? { description } : {},
       create: { key, description },
       select: { key: true, description: true, enabledGlobally: true },
     });
   }
 
   async setFlagGlobal(key: string, enabledGlobally: boolean) {
-    return await this.prisma.featureFlag.update({
-      where: { key },
-      data: { enabledGlobally },
-      select: { key: true, description: true, enabledGlobally: true },
-    });
+    return await orNull(
+      this.prisma.featureFlag.update({
+        where: { key },
+        data: { enabledGlobally },
+        select: { key: true, description: true, enabledGlobally: true },
+      })
+    );
   }
 
   /** Look up users by an email substring, including their per-flag overrides. */
@@ -376,12 +426,14 @@ export class DbService {
   }
 
   async setUserOverride(userId: string, flagKey: string, enabled: boolean) {
-    return await this.prisma.userFlagOverride.upsert({
-      where: { userId_flagKey: { userId, flagKey } },
-      update: { enabled },
-      create: { userId, flagKey, enabled },
-      select: { userId: true, flagKey: true, enabled: true },
-    });
+    return await orNull(
+      this.prisma.userFlagOverride.upsert({
+        where: { userId_flagKey: { userId, flagKey } },
+        update: { enabled },
+        create: { userId, flagKey, enabled },
+        select: { userId: true, flagKey: true, enabled: true },
+      })
+    );
   }
 
   async clearUserOverride(userId: string, flagKey: string): Promise<boolean> {
@@ -392,11 +444,13 @@ export class DbService {
   }
 
   async setUserAdmin(userId: string, isAdmin: boolean) {
-    return await this.prisma.user.update({
-      where: { id: userId },
-      data: { isAdmin },
-      select: { id: true, email: true, isAdmin: true },
-    });
+    return await orNull(
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { isAdmin },
+        select: { id: true, email: true, isAdmin: true },
+      })
+    );
   }
 
   // ── Deletion requests ────────────────────────────────────────────────────

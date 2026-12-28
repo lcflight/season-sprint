@@ -33,7 +33,7 @@ admin.get("/flags", async (c) => {
 
 admin.post("/flags", zValidator("json", CreateFlagInputSchema), async (c) => {
   const { key, description } = c.req.valid("json");
-  const flag = await c.get("db").createFlag(key, description ?? "");
+  const flag = await c.get("db").createFlag(key, description);
   audit(c, "flag.create", { key });
   return c.json(flag);
 });
@@ -42,6 +42,7 @@ admin.patch("/flags/:key", zValidator("json", ToggleFlagInputSchema), async (c) 
   const key = c.req.param("key");
   const { enabledGlobally } = c.req.valid("json");
   const flag = await c.get("db").setFlagGlobal(key, enabledGlobally);
+  if (!flag) return c.text("Not found", 404);
   audit(c, "flag.setGlobal", { key, enabledGlobally });
   return c.json(flag);
 });
@@ -71,6 +72,7 @@ admin.put(
     const flagKey = c.req.param("flagKey");
     const { enabled } = c.req.valid("json");
     const override = await c.get("db").setUserOverride(userId, flagKey, enabled);
+    if (!override) return c.text("Not found", 404);
     audit(c, "user.flag.override.set", { userId, flagKey, enabled });
     return c.json(override);
   }
@@ -88,6 +90,7 @@ admin.patch("/users/:userId", zValidator("json", SetUserAdminInputSchema), async
   const userId = c.req.param("userId");
   const { isAdmin } = c.req.valid("json");
   const user = await c.get("db").setUserAdmin(userId, isAdmin);
+  if (!user) return c.text("Not found", 404);
   audit(c, "user.setAdmin", { userId, isAdmin });
   return c.json(user);
 });
