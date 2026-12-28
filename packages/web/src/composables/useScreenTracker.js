@@ -46,7 +46,7 @@ import {
   rankedLabel,
   RANKED_METALS,
 } from '@/tracker/badgeMemory'
-import { loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
+import { SHARE_KEY, loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
 
 // Confirm rules.
 const CONFIRM_READS = 2 // MODES: identical reads in a row
@@ -70,6 +70,10 @@ const CORRECTION_REFRESH_MS = 15 * 1000
 const LEARN_EVERY_MS = 30 * 1000
 const MEMORY_KEY = 'season-sprint:screen-tracker:badges:v1'
 const CLIENT_VERSION = 'web'
+// After a badge picture couldn't be shared, wait this long before the next try.
+const SHARE_RETRY_MS = 60 * 1000
+// Loading the tracker's files takes a second or two.
+const LOAD_LIMIT_MS = 30 * 1000
 
 const MODE_LABELS = { 'world-tour': 'World Tour', ranked: 'Ranked' }
 // Reads wait for the saved scores to arrive, but not longer than this.
@@ -167,7 +171,9 @@ let skipped = [] // { mode, desc } the user skipped this run: don't ask again
 // score saved at that time.
 let promptRead = null
 let learnedAt = {} // mode -> last time a known read taught a metal
-let sharedKeys = new Set() // "kind|label" shared this run (auto/known: once each)
+let sharedKeys = new Set() // "kind|mode|label" shared this run (auto/known: once each)
+let shareAfter = 0 // no automatic sharing before this time, after a failure
+let shareRemembered = true // the setting is in localStorage, where other tabs can change it
 let titleBefore = null
 
 function readStorage(key) {
@@ -804,12 +810,23 @@ export function fixBadge(mode) {
   } else showNotice({ kind: 'reask', mode })
 }
 
+/** Is sharing on? It may have been turned off in another tab since. */
+function sharingOn() {
+  if (shareRemembered) state.shareBadges = loadShareSetting()
+  return state.shareBadges
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('storage', (e) => {
+    if (e.key === SHARE_KEY || e.key === null) sharingOn()
+  })
+}
+
 /** Send a badge sample if the user has opted in. auto/known: once per label per run. */
 function share(kind, r, extra) {
-  if (!state.shareBadges || !r.badge?.thumb) return
-  const key = `${kind}|${extra.decidedLabel ?? ''}`
+  if (!r.badge?.thumb || !sharingOn()) return
+  const key = `${kind}|${r.mode}|${extra.decidedLabel ?? ''}`
   if (kind !== 'prompt') {
-    if (sharedKeys.has(key)) return
+    if (sharedKeys.has(key) || performance.now() < shareAfter) return
     sharedKeys.add(key)
   }
   const sample = buildSample({ kind, reading: r, sessionId, clientVersion: CLIENT_VERSION, ...extra })
@@ -817,10 +834,12 @@ function share(kind, r, extra) {
     const auth = await getAuthorizationHeader()
     if (!auth) return
     const img = await encodeThumb(r.badge.thumb)
+    if (!sharingOn()) return sharedKeys.delete(key)
     await shareBadgeSample({ ...sample, ...img }, auth)
     if (state.sharedCount !== null) state.sharedCount++
   })().catch((e) => {
     sharedKeys.delete(key)
+    shareAfter = performance.now() + SHARE_RETRY_MS
     log(`Couldn't share a badge picture: ${e?.message || e}`)
   })
 }
@@ -828,7 +847,7 @@ function share(kind, r, extra) {
 /** Turn badge sharing on or off (remembered on this device). */
 export function setShareBadges(on) {
   state.shareBadges = !!on
-  saveShareSetting(state.shareBadges)
+  shareRemembered = saveShareSetting(state.shareBadges)
   log(on ? 'Sharing badge pictures to improve badge reading' : 'Stopped sharing badge pictures')
 }
 
@@ -900,6 +919,7 @@ function cleanup() {
   setAnswers([])
   skipped = []
   sharedKeys = new Set()
+  shareAfter = 0
   learnedAt = {}
 }
 
@@ -957,33 +977,45 @@ export async function start(options = {}) {
         monitorTypeSurfaces: 'include',
       }))
   } catch (e) {
+    // Cancelling and a system that doesn't allow it (macOS) have the same name.
+    if (e?.name !== 'NotAllowedError' || /system/i.test(e.message)) {
+      fail(`Couldn't share the screen: ${e?.message || e}`)
+      return
+    }
     cleanup()
     state.status = 'idle'
-    log(
-      e?.name === 'NotAllowedError' ? 'Screen sharing was cancelled' : `Couldn't share the screen: ${e?.message || e}`,
-    )
+    log('Screen sharing was cancelled')
     return
   }
+  const mine = stream
+  const stopped = () => stream !== mine // while something was loading
   const track = stream.getVideoTracks()[0]
   state.surface = track.getSettings?.().displaySurface || ''
   track.addEventListener('ended', () => stop())
 
   try {
     worker = new Worker(new URL('../tracker/tracker.worker.js', import.meta.url))
-    const files = await loadTemplateFiles()
+    let limit
     const ready = new Promise((resolve, reject) => {
+      const cantLoad = () => reject(new Error("its files didn't load. Check your connection and reload this page"))
+      worker.onerror = cantLoad
+      limit = setTimeout(cantLoad, LOAD_LIMIT_MS)
       worker.onmessage = (e) => {
         if (e.data.type === 'ready') resolve()
         else if (e.data.type === 'error') reject(new Error(e.data.message))
       }
+      loadTemplateFiles().then((files) => {
+        if (!stopped()) worker.postMessage({ type: 'init', files }, Object.values(files))
+      }, reject)
     })
-    worker.postMessage({ type: 'init', files }, Object.values(files))
-    await ready
+    await ready.finally(() => clearTimeout(limit))
   } catch (e) {
-    fail(`Couldn't start the tracker: ${e?.message || e}`)
+    if (!stopped()) fail(`Couldn't start the tracker: ${e?.message || e}`)
     return
   }
-  if (!stream) return // stopped while loading
+  if (stopped()) return
+
+  worker.onerror = (e) => log(`Tracker error: ${e.message}`)
 
   worker.onmessage = (e) => {
     const m = e.data
@@ -1010,6 +1042,7 @@ export async function start(options = {}) {
     video.playsInline = true
     video.srcObject = stream
     await video.play().catch(() => {})
+    if (stopped()) return
     fallbackTimer = setInterval(async () => {
       if (!worker || !video || video.readyState < 2) return
       try {

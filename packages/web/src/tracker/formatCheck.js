@@ -1,6 +1,7 @@
 // Notices when the game's score numbers stop looking the way the tracker
 // expects (new rank sizes, a new layout). Such reads are refused, so without
-// a warning the score would just silently stop updating.
+// a warning the score would just silently stop updating. A second number that
+// can't be read at all (maxValue null) is usually a small or unclear picture.
 
 const RANKED_TIER_MAX = 2499 // "X / 2,499" is known even when it can't be placed
 // A fade or a one-off misread must not warn: the same max has to stay up for

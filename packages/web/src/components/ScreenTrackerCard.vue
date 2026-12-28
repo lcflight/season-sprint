@@ -4,8 +4,15 @@
 
     <p v-for="(w, m) in state.formatWarnings" :key="m" class="tc-warn" role="alert">
       <strong>Your {{ MODE_NAMES[m] }} score isn't being saved.</strong>
-      The game shows {{ readout(w) }}, which the tracker doesn't recognise. The game may have changed how it shows
-      scores. Enter your score by hand until the tracker is updated.
+      <template v-if="w.maxValue === null">
+        The tracker can read {{ readout(w) }}, but not the number after it. Usually the picture is too small or unclear:
+        at {{ state.width }}×{{ state.height }}, a higher game resolution may help. Until then, enter your score by
+        hand.
+      </template>
+      <template v-else>
+        The game shows {{ readout(w) }}, which the tracker doesn't recognise. The game may have changed how it shows
+        scores. Enter your score by hand until the tracker is updated.
+      </template>
     </p>
 
     <div role="status">
@@ -162,7 +169,8 @@
         your screen), what it read and the badge you pick when it asks. Only the developer sees them.
         <template v-if="state.sharedCount !== null"> You've shared {{ state.sharedCount }}. </template>
       </p>
-      <div v-if="state.shareBadges || state.sharedCount" class="tc-row">
+      <p v-if="deleteFailed" class="tc-warn" role="alert">Couldn't delete them, so they're still shared. Try again.</p>
+      <div v-if="state.shareBadges || state.sharedCount || deleteFailed" class="tc-row">
         <button class="btn-ghost" :disabled="deletingShared || state.sharedCount === 0" @click="deleteShared">
           {{ deletingShared ? 'Deleting…' : 'Delete my shared pictures' }}
         </button>
@@ -221,53 +229,6 @@
       </ul>
     </div>
 
-    <div v-if="state.badgePrompt" class="modal-backdrop">
-      <div class="modal tc-modal" role="dialog" aria-modal="true" aria-labelledby="tc-badge-title">
-        <header class="modal-header">
-          <h3 id="tc-badge-title">
-            Which {{ state.badgePrompt.mode === 'ranked' ? 'ranked' : 'World Tour' }} badge is this?
-          </h3>
-        </header>
-        <section class="modal-body tc-badge">
-          <div class="tc-badge-top">
-            <canvas ref="badgeCanvas" class="tc-badge-img" aria-label="Your badge, as the tracker sees it"></canvas>
-            <p v-if="state.badgePrompt.mode === 'ranked'" class="tc-text">
-              The game shows
-              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 2,499</strong>, your score within the tier, so
-              the tracker needs your league and tier to save it. Pick the badge on the left of the Rank Score panel.
-            </p>
-            <p v-else class="tc-text">
-              From Gold 2 up every badge needs 24,000 fans, so the tracker has to know your badge to save
-              <strong>{{ state.badgePrompt.value.toLocaleString() }} / 24,000</strong>. Pick the badge on the left of
-              the World Tour panel.
-            </p>
-          </div>
-          <p class="tc-sub">
-            <template v-if="state.badgePrompt.confirmations">
-              You've named this badge on {{ state.badgePrompt.confirmations }} earlier run{{
-                state.badgePrompt.confirmations === 1 ? '' : 's'
-              }}.
-            </template>
-            After the same answer on {{ CONFIRM_RUNS }} different runs, the tracker recognises it by itself.
-          </p>
-          <div v-for="g in badgeGroups" :key="g.metal" class="tc-badge-row">
-            <span class="tc-badge-metal">{{ g.metal }}</span>
-            <button
-              v-for="label in g.labels"
-              :key="label"
-              class="btn-ghost tc-badge-btn"
-              @click="answerBadgePrompt(label)"
-            >
-              {{ label.slice(-1) }}
-            </button>
-          </div>
-        </section>
-        <footer class="modal-footer">
-          <button class="btn-ghost" @click="answerBadgePrompt(null)"> Not sure — skip </button>
-        </footer>
-      </div>
-    </div>
-
     <div v-if="showNotice" class="modal-backdrop" @click.self="showNotice = false">
       <div class="modal tc-modal" role="dialog" aria-modal="true" aria-labelledby="tc-notice-title">
         <header class="modal-header">
@@ -308,8 +269,13 @@
               a black screen.
             </li>
             <li>
-              Needs a game resolution of 1600×900 or higher. Ranked is read from the <strong>MODES</strong> tab only,
-              not the post-match screen.
+              Works best at <strong>1920×1080 or higher</strong>. Down to 1600×900, open the <strong>MODES</strong> tab
+              to have your score read: the post-match screen is usually too small. Ranked is always read from the
+              <strong>MODES</strong> tab only.
+            </li>
+            <li>
+              Made for the game in <strong>English</strong>. It hasn't been tried in other languages and probably can't
+              read them.
             </li>
             <li> Keep this tab open while you play. It can stay in the background. </li>
             <li> If it doesn't work for you, you can always enter scores by hand. </li>
@@ -325,9 +291,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useScreenTracker } from '@/composables/useScreenTracker'
-import { CONFIRM_RUNS } from '@/tracker/badgeMemory'
 
 // Which tab the card is on. The tracker itself reads both modes either way;
 // this only picks the wording.
@@ -351,40 +316,13 @@ const {
   onPreview,
   requestPreview,
   snapshot,
-  answerBadgePrompt,
   fixBadge,
   setShareBadges,
   refreshSharedCount,
   deleteSharedBadges,
 } = useScreenTracker()
 
-// The prompt's badge buttons, one row per metal: Gold 2, Gold 1, Platinum 4 …
-const badgeGroups = computed(() => {
-  const groups = []
-  for (const label of state.badgePrompt?.choices || []) {
-    const metal = label.split(' ')[0]
-    if (!groups.length || groups[groups.length - 1].metal !== metal) groups.push({ metal, labels: [] })
-    groups[groups.length - 1].labels.push(label)
-  }
-  return groups
-})
-
 const notice = computed(() => state.notice)
-
-const badgeCanvas = ref(null)
-watch(
-  () => state.badgePrompt?.thumb,
-  async (thumb) => {
-    if (!thumb) return
-    await nextTick()
-    const c = badgeCanvas.value
-    if (!c) return
-    c.width = thumb.w
-    c.height = thumb.h
-    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(thumb.data), thumb.w, thumb.h), 0, 0)
-  },
-  { immediate: true },
-)
 
 // Steam launch option that opens the app with ?track (see TrackerLaunchPrompt).
 const LAUNCH_OS = [
@@ -413,12 +351,14 @@ async function copyLaunchOption() {
 }
 
 const deletingShared = ref(false)
+const deleteFailed = ref(false)
 async function deleteShared() {
   deletingShared.value = true
+  deleteFailed.value = false
   try {
     await deleteSharedBadges()
   } catch {
-    // Logged by the tracker.
+    deleteFailed.value = true
   } finally {
     deletingShared.value = false
   }
@@ -738,35 +678,6 @@ function begin() {
 }
 .tc-share .tc-hint {
   color: var(--muted);
-}
-.tc-badge-top {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.tc-badge-img {
-  width: 96px;
-  height: 137px;
-  flex: none;
-  border-radius: 8px;
-  background: #000;
-  image-rendering: auto;
-}
-.tc-badge-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-}
-.tc-badge-metal {
-  width: 76px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.tc-badge-btn {
-  min-width: 44px;
-  height: 36px;
 }
 
 @media (max-width: 480px) {

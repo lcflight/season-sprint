@@ -683,11 +683,14 @@ function readNumber(comps, ink, digits, requireAll = false) {
 const LINE = {
   top: { world_tour: 37.5, ranked: 36.5 },
   cap: 20.5,
-  comma: [4, 10],
+  comma: [3.4, 10],
   slash: [26.5, 33],
   centre: { world_tour: -18.9, ranked: 0 },
   offCentre: 2,
 }
+// The same for the post-match panel's "5,736/8,000", from its header's top and middle.
+// The slash is read like a digit there, `slash` pixels at most from the ones beside it.
+const POST_LINE = { overlap: 0, top: 51.3, cap: 19.6, comma: [5.8, 11], slash: 5, centre: -30.8, offCentre: 2 }
 // Italic digits reach under the next one by up to this share of their width.
 const DIGIT_OVERLAP = 0.27
 // Text must be brighter than the map behind it by this share of its brightness:
@@ -821,7 +824,7 @@ const inkAt = (ink, data, x, y) => (x < 0 || x >= ink.w || y < 0 || y >= ink.h ?
  * The row of digits that explains the most ink, with their tops at y (in 1/sub
  * pixels): { gain, y, glyphs: [{ d, x, w }] }.
  */
-function fitLine(ink, set, y) {
+function fitLine(ink, set, y, overlap = DIGIT_OVERLAP) {
   const { sub, list } = set
   const { x0 } = ink
   const n = sub * (ink.w - x0)
@@ -835,7 +838,7 @@ function fitLine(ink, set, y) {
   for (let i = 1; i <= n; i++) {
     best[i] = best[i - 1]
     for (const g of list) {
-      const from = i - Math.round(sub * g.w * (1 - DIGIT_OVERLAP))
+      const from = i - Math.round(sub * g.w * (1 - overlap))
       if (from < 0) continue
       const { X, Y, px, energy } = placed(set, g, from + x0 * sub, y)
       // Too little ink here for this digit to reach LINE_MIN_GAIN.
@@ -869,6 +872,7 @@ function fitLine(ink, set, y) {
 function rivals(ink, set, g, y) {
   const best = {}
   for (const t of set.list) {
+    if (t.d === '/') continue // part of a 7; where it stands tells it apart
     const x = Math.round((g.x + (g.w - t.w) / 2) * set.sub)
     for (let k = 0; k < 15; k++) {
       const { X, Y, px } = placed(set, t, x - 2 + (k % 5), y - 1 + Math.floor(k / 5))
@@ -898,12 +902,11 @@ function doubt(ink, set, g, y) {
 const gapBefore = (glyphs, i, s) => (glyphs[i].x - glyphs[i - 1].x - glyphs[i - 1].w) / s
 
 /** Are the gaps between these digits right for "12,345"? */
-function spacedRight(glyphs, s) {
+function spacedRight(glyphs, s, [lo, hi] = LINE.comma) {
   if (!glyphs.length || (glyphs.length > 1 && glyphs[0].d === '0')) return false
   return glyphs.every((g, i) => {
     if (i === 0) return true
     const gap = gapBefore(glyphs, i, s)
-    const [lo, hi] = LINE.comma
     return (glyphs.length - i) % 3 ? gap < lo : gap >= lo && gap < hi
   })
 }
@@ -949,7 +952,7 @@ function readModesLine(img, header, s, t) {
     if (why) return { accent, why: `value unreadable: ${why}` }
   }
   if (!spacedRight(glyphs, s)) {
-    return { accent, why: `read ${value}, but its commas don't fit — a digit may be missing` }
+    return { accent }
   }
   const last = glyphs[glyphs.length - 1]
   const end = last.x + last.w
@@ -972,6 +975,47 @@ function readModesLine(img, header, s, t) {
     }
   }
   return { accent, value: Number(value), maxValue: Number(textOf(max)) }
+}
+
+/**
+ * "5,736/8,000" under the post-match header (hx, hy, tw: its place in zone), for
+ * captures: { value, maxValue } or { why }. Refuses what isn't where the game puts it.
+ */
+function readPostLine(zone, { x: hx, y: hy, w: tw }, s, glyphs) {
+  const middle = hx + tw / 2 + POST_LINE.centre * s
+  // Up to the heart, which starts 5 pixels after the last digit.
+  const left = Math.max(0, int(middle - 110 * s))
+  const top = int(hy + 40 * s)
+  const row = crop(zone, left, top, int(middle + 110 * s), int(hy + 86 * s))
+  const set = glyphsAt(glyphs, POST_LINE.cap * s)
+  const y0 = hy + POST_LINE.top * s - top
+  const ink = lineInk(row, y0, set.h, 0, null)
+  if (!ink) return { why: 'value not visible yet' }
+  const steps = [0, -1, 1, -2, 2].map((d) => fitLine(ink, set, Math.round(y0 * set.sub) + d, POST_LINE.overlap))
+  const { y, glyphs: all } = steps.reduce((a, b) => (b.gain > a.gain ? b : a))
+  const at = all.findIndex((g) => g.d === '/')
+  if (at < 1) return { why: all.length ? `value malformed: '${textOf(all)}'` : 'value not visible yet' }
+  const value = all.slice(0, at)
+  const rest = all.slice(at + 1)
+  // The max ends at the heart, which can look like a digit.
+  const end = rest.findIndex((g, i) => i > 0 && gapBefore(rest, i, s) >= POST_LINE.comma[1])
+  let max = end < 0 ? rest : rest.slice(0, end)
+  while (max.length && (max.at(-1).x + max.at(-1).w + left - middle) / s > 75) max = max.slice(0, -1)
+  if (!max.length) return { why: 'max not visible yet' }
+  const read = `${textOf(value)}/${textOf(max)}`
+  for (const g of [...value, ...max]) {
+    const why = doubt(ink, set, g, y)
+    if (why) return { why: `value unreadable: ${why}` }
+  }
+  const spaced = [value, max].every((n) => spacedRight(n, s, POST_LINE.comma))
+  const beside = [gapBefore(all, at, s), gapBefore(all, at + 1, s)].every((gap) => gap < POST_LINE.slash)
+  const centre = (value[0].x + max.at(-1).x + max.at(-1).w) / 2 + left
+  if (!spaced || !beside || Math.abs(centre - middle) > POST_LINE.offCentre * s) {
+    return {
+      why: `read ${read}, but it isn't where it should be — a digit may be missing`,
+    }
+  }
+  return { value: Number(textOf(value)), maxValue: Number(textOf(max)) }
 }
 
 /** readModesLine from exact colours, as the Python reader does it. maxValue is null if unread. */
@@ -1232,7 +1276,7 @@ export function readFrame(source, t, opts = {}) {
   ;[r.onModes, r.gateScore] = checkGate(source, t)
   if (!r.onModes) {
     const [x0, y0, zw, zh] = postZone(W, H)
-    const p = readPost(source.region(x0, y0, zw, zh), t, s, opts.rankedAnchor)
+    const p = readPost(source.region(x0, y0, zw, zh), t, s, opts.rankedAnchor, opts.chromaSafe)
     if (p.screen === 'post') {
       p.gateScore = r.gateScore
       return p
@@ -1298,8 +1342,52 @@ export function readFrame(source, t, opts = {}) {
   return finish(r, opts.rankedAnchor)
 }
 
-/** Read the post-match panel from its postZone() crop. */
-export function readPost(zone, t, s, rankedAnchor = null) {
+/** readPostLine by cutting the digits out one by one, as the Python reader does it. */
+function readPostExact(zone, { x: hx, y: hy, w: tw, h: th }, s, glyphs) {
+  const row = crop(
+    zone,
+    Math.max(0, int(hx - 60 * s)),
+    int(hy + th + 2 * s),
+    Math.min(zone.w, int(hx + tw + 60 * s)),
+    Math.min(zone.h, int(hy + th + 50 * s)),
+  )
+  const wall = components(whiteMask(row, POST_WHITE_MIN))
+  const comps = wall.filter((c) => digitLike(c, s))
+  if (!comps.length) {
+    return { why: 'value not visible yet' }
+  }
+  // A covered first digit, or two that touch, isn't in comps but is still bright
+  // (specks don't count: a digit has 80 pixels or more at 1440p).
+  const first = comps[0]
+  const unused = wall.some(
+    (c) =>
+      !comps.includes(c) &&
+      c.x0 < first.x0 &&
+      c.x1 > first.x0 - 1.2 * first.h &&
+      maskSum({ data: c.mask }) > 12 * s * s,
+  )
+  if (unused) {
+    return { why: `value has something bright beside it — a digit may be missing` }
+  }
+  const [text, info] = readGlyphs(comps, whiteInk(row, POST_INK_LO, POST_INK_SPAN), glyphs)
+  if (text === null) {
+    return { why: `value unreadable: ${info}` }
+  }
+  const at = text.indexOf('/')
+  const cur = at < 0 ? text : text.slice(0, at)
+  const mx = at < 0 ? '' : text.slice(at + 1)
+  if (at < 0 || !isDigits(cur) || !isDigits(mx)) {
+    return { why: `value malformed: '${text}'` }
+  }
+  const k = cur.length
+  if (!(groupingOk(cur, comps.slice(0, k), wall) && groupingOk(mx, comps.slice(k + 1, k + 1 + mx.length), wall))) {
+    return { why: `read ${text}, but its commas don't fit — a digit may be missing` }
+  }
+  return { value: Number(cur), maxValue: Number(mx) }
+}
+
+/** Read the post-match panel from its postZone() crop. `chromaSafe`: see readFrame. */
+export function readPost(zone, t, s, rankedAnchor = null, chromaSafe = false) {
   const r = newReading()
   if (!Object.keys(t.postHeaders).length) {
     r.verdict = 'post-match templates not installed'
@@ -1316,62 +1404,22 @@ export function readPost(zone, t, s, rankedAnchor = null) {
     return r
   }
   const d = Math.max(1, int(4 * s))
-  const best = bestHeader(wmask, t.postHeaders, s, d, r.headerScores)
+  const best = bestHeader(wmask, t.postHeaders, s, d, r.headerScores, chromaSafe ? Math.max(d, 6) : d)
   if (best === null) {
     r.verdict = 'no post-match panel'
     return r
   }
-  const { name, x: hx, y: hy, w: tw, h: th } = best
+  const { name } = best
   r.screen = 'post'
   r.header = name
   r.mode = POST_HEADER_MODES[name]
 
-  const row = crop(
-    zone,
-    Math.max(0, int(hx - 60 * s)),
-    int(hy + th + 2 * s),
-    Math.min(zone.w, int(hx + tw + 60 * s)),
-    Math.min(zone.h, int(hy + th + 50 * s)),
-  )
-  const wall = components(whiteMask(row, POST_WHITE_MIN))
-  const comps = wall.filter((c) => digitLike(c, s))
-  if (!comps.length) {
-    r.verdict = `post-match '${name}' panel, value not visible yet`
+  const found = chromaSafe ? readPostLine(zone, best, s, t.postGlyphs) : readPostExact(zone, best, s, t.postGlyphs)
+  if (found.why) {
+    r.verdict = `post-match '${name}' ${found.why}`
     return r
   }
-  // A covered first digit, or two that touch, isn't in comps but is still bright
-  // (specks don't count: a digit has 80 pixels or more at 1440p).
-  const first = comps[0]
-  const unused = wall.some(
-    (c) =>
-      !comps.includes(c) &&
-      c.x0 < first.x0 &&
-      c.x1 > first.x0 - 1.2 * first.h &&
-      maskSum({ data: c.mask }) > 12 * s * s,
-  )
-  if (unused) {
-    r.verdict = `post-match '${name}' value has something bright beside it — a digit may be missing`
-    return r
-  }
-  const [text, info] = readGlyphs(comps, whiteInk(row, POST_INK_LO, POST_INK_SPAN), t.postGlyphs)
-  if (text === null) {
-    r.verdict = `post-match '${name}' value unreadable: ${info}`
-    return r
-  }
-  const at = text.indexOf('/')
-  const cur = at < 0 ? text : text.slice(0, at)
-  const mx = at < 0 ? '' : text.slice(at + 1)
-  if (at < 0 || !isDigits(cur) || !isDigits(mx)) {
-    r.verdict = `post-match '${name}' value malformed: '${text}'`
-    return r
-  }
-  const k = cur.length
-  if (!(groupingOk(cur, comps.slice(0, k), wall) && groupingOk(mx, comps.slice(k + 1, k + 1 + mx.length), wall))) {
-    r.verdict = `post-match '${name}' read ${text}, but its commas don't fit — a digit may be missing`
-    return r
-  }
-  const value = Number(cur)
-  const maxValue = Number(mx)
+  const { value, maxValue } = found
   if (value > maxValue) {
     r.verdict = `post-match '${name}' read ${value} / ${maxValue} — current > max, rejecting`
     return r

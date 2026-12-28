@@ -16,6 +16,7 @@
   <template v-else>
     <router-view />
     <TrackerLaunchPrompt />
+    <TrackerBadgePrompt />
   </template>
 </template>
 
@@ -23,6 +24,7 @@
 import { computed, onMounted, ref } from 'vue'
 import OnboardingPrompt from './OnboardingPrompt.vue'
 import TrackerLaunchPrompt from './TrackerLaunchPrompt.vue'
+import TrackerBadgePrompt from './TrackerBadgePrompt.vue'
 import { useOnboarding } from '@/composables/useOnboarding'
 import { useFlags } from '@/composables/useFlags'
 

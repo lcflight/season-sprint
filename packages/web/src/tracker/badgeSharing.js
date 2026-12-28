@@ -17,12 +17,15 @@ export function loadShareSetting(storage = defaultStorage()) {
   }
 }
 
+/** Returns whether it was remembered. */
 export function saveShareSetting(on, storage = defaultStorage()) {
   try {
     if (on) storage?.setItem(SHARE_KEY, '1')
     else storage?.removeItem(SHARE_KEY)
+    return !!storage
   } catch {
     // Not remembered; sharing stays on for this page only.
+    return false
   }
 }
 
