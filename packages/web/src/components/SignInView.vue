@@ -1,5 +1,11 @@
 <script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { SignIn } from '@clerk/vue'
+
+// Signing in leads to the page that was asked for. Without the #part: that's Clerk's.
+const route = useRoute()
+const here = computed(() => window.location.origin + route.fullPath.split('#')[0])
 
 // Brand-matched theming layered on the global dark Clerk theme (set in main.js).
 // Kept light-touch so Clerk's component stays intact — we just align the accent
@@ -28,7 +34,13 @@ const appearance = {
            dedicated route, so the user never leaves the site to sign in.
            with-sign-up enables Clerk's combined flow: sign-up (email + password
            + email-code verification) happens in this same widget. -->
-      <SignIn routing="hash" with-sign-up :appearance="appearance" />
+      <SignIn
+        routing="hash"
+        with-sign-up
+        :fallback-redirect-url="here"
+        :sign-up-fallback-redirect-url="here"
+        :appearance="appearance"
+      />
     </div>
   </main>
 </template>

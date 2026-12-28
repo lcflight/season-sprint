@@ -1,12 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import WorldTour from '@/views/WorldTour.vue'
-import { useFlags } from '@/composables/useFlags'
+import NotFound from '@/views/NotFound.vue'
+import { guardPages, reloadAfterUpdate } from './guards'
 
 const routes = [
   { path: '/', redirect: '/world-tour' },
   { path: '/world-tour', name: 'WorldTour', component: WorldTour, meta: { modeSwitcher: true } },
-  // Ranked is gated by the `ranked` feature flag (see the guard below).
+  // Ranked is gated by the `ranked` feature flag (see guards.js).
   {
     path: '/ranked',
     name: 'Ranked',
@@ -42,6 +43,12 @@ const routes = [
     component: () => import('@/views/DeleteAccount.vue'),
     meta: { public: true, title: 'Delete account' },
   },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: NotFound,
+    meta: { public: true, title: 'Page not found' },
+  },
 ]
 
 const router = createRouter({
@@ -57,16 +64,7 @@ const router = createRouter({
   },
 })
 
-// Gate flag-protected and admin-only routes. Flags depend on auth, so ensure
-// they are loaded before deciding (idempotent — shares one in-flight request).
-router.beforeEach(async (to) => {
-  const { flags, isAdmin, loaded, loadFlags } = useFlags()
-  if (to.meta?.flag || to.meta?.admin) {
-    if (!loaded.value) await loadFlags()
-    if (to.meta.admin && !isAdmin.value) return '/world-tour'
-    if (to.meta.flag && !flags[to.meta.flag]) return '/world-tour'
-  }
-  return true
-})
+guardPages(router)
+reloadAfterUpdate(router)
 
 export default router

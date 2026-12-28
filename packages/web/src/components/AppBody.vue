@@ -6,7 +6,7 @@
     <span class="auth-loading-sr">Loading…</span>
   </div>
   <OnboardingPrompt
-    v-else-if="needed"
+    v-else-if="needed && route.meta.modeSwitcher"
     :modes="modes"
     :is-saving="isSaving"
     :save-error="saveError"
@@ -22,12 +22,15 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import OnboardingPrompt from './OnboardingPrompt.vue'
 import TrackerLaunchPrompt from './TrackerLaunchPrompt.vue'
 import TrackerBadgePrompt from './TrackerBadgePrompt.vue'
 import { useOnboarding } from '@/composables/useOnboarding'
 import { useFlags } from '@/composables/useFlags'
 
+// The prompt stands in for the graphs; Settings and Admin open as usual.
+const route = useRoute()
 const { flags, loaded, loadFlags } = useFlags()
 const { needed, isResolved, isSaving, saveError, check, save, skip } = useOnboarding()
 

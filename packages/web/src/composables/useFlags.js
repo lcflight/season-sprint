@@ -5,8 +5,15 @@ import { isClerkEnabled } from '@/services/clerk'
 // Module-level singleton so every component shares one resolved flag set.
 const flags = reactive({})
 const isAdmin = ref(false)
+// True once these are the flags of whoever is signed in. While it's false nobody is, or
+// they couldn't be fetched, and an empty set of flags means nothing.
 const loaded = ref(false)
 let inflight = null
+
+// After a failure: a few more tries, and then whenever the user comes back.
+const RETRY_MS = [2000, 5000, 15_000, 30_000]
+let failures = 0
+let retryTimer = null
 
 // Local-only convenience: in dev-auth mode (no Clerk) on a development build,
 // treat the dev user as an admin with every feature flag on, so the Ranked and
@@ -30,7 +37,7 @@ if (DEV_FLAG_OVERRIDE) loaded.value = true
 
 /**
  * Fetch the current user's resolved flags + admin status from the server.
- * No-ops (all flags false) when unauthenticated. Safe to call repeatedly;
+ * Clears them when unauthenticated. Safe to call repeatedly;
  * concurrent calls share a single in-flight request.
  */
 async function loadFlags() {
@@ -42,6 +49,7 @@ async function loadFlags() {
     return
   }
   if (inflight) return inflight
+  clearTimeout(retryTimer)
   inflight = (async () => {
     let succeeded = false
     try {
@@ -50,7 +58,7 @@ async function loadFlags() {
         // Signed out — clear any previously loaded state.
         for (const k of Object.keys(flags)) delete flags[k]
         isAdmin.value = false
-        succeeded = true
+        failures = 0
         return
       }
       const data = await getFlags(authHeader)
@@ -61,18 +69,28 @@ async function loadFlags() {
       Object.assign(flags, next)
       isAdmin.value = Boolean(data?.isAdmin)
       succeeded = true
+      failures = 0
     } catch (e) {
       console.warn('Failed to load feature flags', e)
       // Fail closed: never preserve stale admin/feature access on error, and
       // leave `loaded` false so route guards retry instead of trusting state.
       for (const k of Object.keys(flags)) delete flags[k]
       isAdmin.value = false
+      if (failures < RETRY_MS.length) retryTimer = setTimeout(loadFlags, RETRY_MS[failures])
+      failures++
     } finally {
       loaded.value = succeeded
       inflight = null
     }
   })()
   return inflight
+}
+
+function onReturn() {
+  if (failures && !document.hidden) loadFlags()
+}
+if (typeof window !== 'undefined') {
+  for (const event of ['focus', 'online']) window.addEventListener?.(event, onReturn)
 }
 
 export function useFlags() {
