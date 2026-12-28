@@ -1,3 +1,4 @@
+import { within } from '@/utils/within'
 import { getAuthorizationHeader } from './api.js'
 
 const isLocalDevHost =
@@ -23,8 +24,9 @@ async function getStreamToken() {
 }
 
 /**
- * Opens a WebSocket connection to /me/stream for real-time record updates and
- * reconnects with backoff on drop. Messages are JSON `{ event, data }`.
+ * Opens a WebSocket connection to /me/stream for real-time record updates. While
+ * it is down it keeps trying, less and less often, and at once when the browser
+ * comes back online or the tab is looked at again. Messages are JSON `{ event, data }`.
  *
  * @param {Object} handlers
  * @param {(status: 'disconnected'|'connecting'|'connected') => void} handlers.onStatus
@@ -33,7 +35,7 @@ async function getStreamToken() {
  * @param {() => void} handlers.onDeleteAll
  * @param {(payload: {records: object[]}) => void} handlers.onBulkUpsert
  * @param {(goal: {mode: string, badge: string}) => void} handlers.onGoal
- * @returns {Promise<{close: () => void}>}
+ * @returns {Promise<{close: () => void}>}  before it is connected, so it can always be closed
  */
 export async function connectLiveUpdates(handlers) {
   if (!BASE) return { close() {} }
@@ -42,8 +44,12 @@ export async function connectLiveUpdates(handlers) {
   const wsBase = BASE.replace(/^http/, 'ws')
 
   let ws = null
+  let connected = false
   let closed = false
+  let opening = false
+  let failures = 0
   let pingTimer = null
+  let answerTimer = null
   let reconnectTimer = null
 
   function dispatch(message) {
@@ -73,68 +79,94 @@ export async function connectLiveUpdates(handlers) {
     }
   }
 
-  function scheduleReconnect() {
-    // We immediately retry, so the link is "connecting", not gone.
-    handlers.onStatus?.('connecting')
-    if (pingTimer) {
-      clearInterval(pingTimer)
-      pingTimer = null
+  /** Lets go of the socket without waiting for it: a dead one can take minutes to say so. */
+  function drop() {
+    clearInterval(pingTimer)
+    clearTimeout(answerTimer)
+    clearTimeout(reconnectTimer)
+    answerTimer = null
+    connected = false
+    if (!ws) return
+    ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null
+    try {
+      ws.close()
+    } catch {
+      // ignore
     }
     ws = null
-    if (!closed) reconnectTimer = setTimeout(open, 2000)
+  }
+
+  function reconnect() {
+    drop()
+    handlers.onStatus?.('connecting')
+    // Spread out: when the server restarts, everybody reconnects at once.
+    const wait = Math.min(2000 * 2 ** failures++, 60_000)
+    reconnectTimer = setTimeout(open, wait * (0.5 + Math.random()))
+  }
+
+  function expectAnswer(ms) {
+    answerTimer ??= setTimeout(reconnect, ms)
+  }
+
+  // Keeps the socket warm, and finds out if it died: the server answers "pong".
+  function ping() {
+    try {
+      ws.send('ping')
+    } catch {
+      // no answer will come
+    }
+    expectAnswer(8000)
   }
 
   async function open() {
-    if (closed) return
+    if (closed || opening || ws) return
+    clearTimeout(reconnectTimer)
+    opening = true
     handlers.onStatus?.('connecting')
-
-    const token = await getStreamToken()
-    if (!token) {
-      reconnectTimer = setTimeout(open, 5000)
-      return
-    }
+    const token = await within(20_000, getStreamToken()).catch(() => null)
+    opening = false
+    if (closed) return
+    if (!token) return reconnect()
 
     ws = new WebSocket(`${wsBase}/me/stream?token=${encodeURIComponent(token)}`)
-
+    expectAnswer(20_000)
     ws.onopen = () => {
+      connected = true
       handlers.onStatus?.('connected')
-      // Keep the socket warm; the server auto-responds "pong".
-      pingTimer = setInterval(() => {
-        try {
-          ws?.send('ping')
-        } catch {
-          // ignore
-        }
-      }, 25000)
+      pingTimer = setInterval(ping, 25000)
+      ping()
     }
-
-    ws.onmessage = (e) => dispatch(e.data)
-    ws.onclose = scheduleReconnect
-    ws.onerror = () => {
-      try {
-        ws?.close()
-      } catch {
-        // onclose will handle reconnect
-      }
+    ws.onmessage = (e) => {
+      failures = 0
+      clearTimeout(answerTimer)
+      answerTimer = null
+      dispatch(e.data)
     }
+    ws.onclose = reconnect
+    ws.onerror = reconnect
   }
 
-  await open()
+  /** The browser is back online, or the tab is looked at again. */
+  function wake() {
+    if (connected) ping()
+    else {
+      failures = 0
+      open()
+    }
+  }
+  const onVisibility = () => document.hidden || wake()
+  window.addEventListener('online', wake)
+  document.addEventListener('visibilitychange', onVisibility)
+
+  open()
 
   return {
     close() {
       closed = true
+      window.removeEventListener('online', wake)
+      document.removeEventListener('visibilitychange', onVisibility)
+      drop()
       handlers.onStatus?.('disconnected')
-      if (pingTimer) clearInterval(pingTimer)
-      if (reconnectTimer) clearTimeout(reconnectTimer)
-      if (ws) {
-        try {
-          ws.close()
-        } catch {
-          // ignore
-        }
-        ws = null
-      }
     },
   }
 }

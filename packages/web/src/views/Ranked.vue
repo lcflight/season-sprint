@@ -12,6 +12,7 @@
           :goalOptions="rankedThresholds"
           season-controls-to="#season-controls-ranked"
           @win-points="onRankScore"
+          @season-total="(v) => (seasonTotal = v)"
           @read-only="onReadOnly"
         />
       </template>
@@ -24,7 +25,7 @@
         <ScreenTrackerCard v-if="showTracker" v-show="inView('records')" mode="ranked" />
         <!-- The app layout has its own add sheet, in LineGraph. -->
         <template v-if="isApp"></template>
-        <SetPointsCard v-else-if="!readOnly" @add-at-date="addCustom" @add-today="addToday" />
+        <SetPointsCard v-else-if="!readOnly" :total="seasonTotal" @add-at-date="addCustom" @add-today="addToday" />
         <p v-else class="past-season-note">
           Viewing a past season — read-only. Switch back to the current season to log points.
         </p>
@@ -86,7 +87,7 @@ export default {
     return { rankScore, rankedThresholds: RANKED_THRESHOLDS, rankInfo, toNext, progressPct, showTracker, isApp, inView }
   },
   data() {
-    return { readOnly: false }
+    return { readOnly: false, seasonTotal: 0 }
   },
   methods: {
     onRankScore(v) {

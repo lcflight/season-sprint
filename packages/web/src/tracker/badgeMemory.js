@@ -22,12 +22,23 @@
 //     starts again. Until then each run asks once and reuses the answer.
 
 import { FANS_CAP, FANS_CAP_BADGE, fansTotalFromReadout, fansReadoutFromTotal } from '@/utils/fans'
+import { serverDay } from '@/utils/date'
 import { badgeSimilarity, badgeNumber, badgeLabel, parseBadgeLabel, matchMetal, METALS } from './badgeReader'
 
 export const MATCH_MIN = 0.9 // a template this similar names the metal…
 export const MATCH_MARGIN = 0.03 // …if no other metal is this close
 export const PENDING_MATCH = 0.9 // an answer is about the same badge as a pending one
 export const CONFIRM_RUNS = 3
+
+// Half a badge from Gold 2 up. One wrong digit in the thousands or hundreds puts
+// a saved total less than this out, so a bigger jump to "the next badge" may
+// just as well be a saved total that is too high.
+export const HALF_BADGE = FANS_CAP / 2
+// The most fans one World Tour match can plausibly give, and the least time one
+// takes. Neither is published: a recorded match gave about 180 fans, so this
+// leaves room for a tournament win with bonuses many times over.
+const MATCH_FANS_MAX = 3000
+const MATCH_MINUTES = 10
 const AUTO_WEIGHT_MAX = 20 // auto templates follow slow drift (lighting, HDR)
 const PENDING_MAX = 12
 
@@ -156,12 +167,31 @@ export function pendingConfirmations(mem, desc) {
 }
 
 /**
+ * The last day on or before `day` that scores started over: a season's start, or
+ * its end while the next one isn't listed yet. '' if none is known.
+ */
+export function lastReset(seasons, day) {
+  const days = (seasons || []).flatMap((s) => [serverDay(s.start), serverDay(s.end)])
+  return days.reduce((last, d) => (d && d <= day && d > last ? d : last), '')
+}
+
+/**
+ * The World Tour total a read on `day` can't be below, from the latest saved
+ * score ({ day, value } or null): fans never go down within a season. Null if
+ * there is none, or if it may be last season's, as on the changeover day itself.
+ */
+export function fansFloor(saved, seasons, day) {
+  return saved && saved.day > lastReset(seasons, day) ? saved.value : null
+}
+
+/**
  * Name the badge behind a MODES "X / 24,000" read.
  *   badge: { tier, desc } from the reader
  *   anchor: last saved World Tour total (fans never go down), or null
  *   answers: this run's prompt answers, [{ desc, label, inRank }]
  * Returns { total, label, source, match, why }: total null with why = the
- * reason to ask the user.
+ * reason to ask the user. If the badge is known but its total is below the saved
+ * one, also below: { total, saved, answered }, answered = named by the user this run.
  */
 export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] }) {
   const match = badge?.desc
@@ -176,7 +206,10 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
     const total = fansTotalFromReadout(value, FANS_CAP, n)
     if (total === null) return fail('readout out of range')
     if (anchor !== null && total < anchor) {
-      return fail(`${badgeLabel(n)} would be ${total.toLocaleString()}, below your saved ${anchor.toLocaleString()}`)
+      return {
+        ...fail(`${badgeLabel(n)} would be ${total.toLocaleString()}, below your saved ${anchor.toLocaleString()}`),
+        below: { total, saved: anchor, answered: nearest(answers, badge.desc) !== null },
+      }
     }
     return { total, label: badgeLabel(n), source, match, why: '' }
   }
@@ -207,8 +240,14 @@ export function resolveCapRead({ mem, badge, value, anchor = null, answers = [] 
  * Season total for a post-match "X / 24,000" read, from the last saved total
  * (the post-match screen shows no badge). The badge is the saved one's, or the
  * next if the fans wrapped round; anything further is too far to guess.
+ *
+ * Wrapped-round fans mean either a promotion or a saved total that is too high,
+ * so the gain has to be believable: `minutes` since a read last agreed with the
+ * saved total limits how many matches fit in between (null: not known, say from
+ * before this run), and never more than half a badge. Gold 3 -> Gold 2 needs no
+ * such check: "/ 24,000" itself proves the promotion.
  */
-export function resolvePostCapRead(value, anchor) {
+export function resolvePostCapRead(value, anchor, minutes = null) {
   if (anchor === null || anchor === undefined) return { total: null, why: 'no saved World Tour total to place it from' }
   const a = fansReadoutFromTotal(anchor)
   let n
@@ -220,6 +259,12 @@ export function resolvePostCapRead(value, anchor) {
   if (total === null) return { total: null, why: 'past Emerald 1' }
   if (total < anchor || total - anchor > FANS_CAP) {
     return { total: null, why: `doesn't fit your saved ${anchor.toLocaleString()}` }
+  }
+  if (n > a.badge && a.badge >= FANS_CAP_BADGE) {
+    const matches = minutes === null ? Infinity : 1 + Math.floor(minutes / MATCH_MINUTES)
+    if (total - anchor > Math.min(HALF_BADGE, matches * MATCH_FANS_MAX)) {
+      return { total: null, why: `too far above your saved ${anchor.toLocaleString()} to be sure of the badge` }
+    }
   }
   return { total, label: badgeLabel(n), why: '' }
 }

@@ -342,3 +342,13 @@ svg.nav-disabled {
     padding: 0 4px;
   }
 }
+
+/* The app layout puts the numbers beside the graph here; messages stay above both. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .line-graph {
+    flex-wrap: wrap;
+  }
+  .unsaved:not(:empty) {
+    flex: 1 0 100%;
+  }
+}

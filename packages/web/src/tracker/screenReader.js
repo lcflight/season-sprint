@@ -1,9 +1,10 @@
 // Template-matching reader for THE FINALS' score screens, for the in-browser
 // screen tracker. A port of packages/tracker-templates/screen_reader.py: keep
 // the two in step, with the same masks, thresholds and geometry. The comments
-// there explain the why. (Exception: only this one reads ranked season totals,
-// "27,710 / 29,999".) tests/screenReader.spec.js checks it against readings
-// from the Python one.
+// there explain the why. (Exceptions: only this one reads ranked season totals,
+// "27,710 / 29,999", and browser captures of the MODES tab; see "Lines of
+// digits".) tests/screenReader.spec.js checks it against readings from the
+// Python one.
 //
 // Two screens are read: the lobby MODES tab (World Tour / Ranked panel at the
 // bottom centre) and the post-match "WORLD TOUR SCORE" panel. Ranked shows the
@@ -306,61 +307,11 @@ function whiteInk(img, lo = 130, span = 90) {
   return { w: img.w, h: img.h, data: out }
 }
 
-// Browser captures store colour at half resolution (4:2:0 video), which
-// smears it across small glyphs: the yellow comma stops looking yellow, and the
-// small hole in a "0" picks up yellow and reads as "8". Brightness stays sharp,
-// so for these frames glyphs are found by brightness and coloured as a whole
-// (a glyph is yellow when its average red-minus-blue is). The threshold sits
-// above the map background showing through a "0" (luma ~110-160 at 1440p),
-// so that background never joins the glyph.
-const CS_LUMA_MIN = 165
-const CS_YELLOW_RB = 60
-const CS_INK_LO = 150
-const CS_INK_SPAN = 45
-
 const luma = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
 
 // How strongly a pixel leans towards each accent, for chroma-safe reading.
 const YELLOW_CHROMA = (d, i) => d[i] - d[i + 2] // r - b
 const CYAN_CHROMA = (d, i) => d[i + 2] - d[i] // b - r
-const CS_CYAN_BR = 30
-
-/** Accent glyph mask for chroma-subsampled frames (see above). */
-function brightAccentMask(img, chroma, minChroma) {
-  const n = img.w * img.h
-  const bright = new Uint8Array(n)
-  for (let i = 0; i < n; i++) bright[i] = luma(img.data, i * 4) > CS_LUMA_MIN ? 1 : 0
-  const out = new Uint8Array(n)
-  for (const c of components({ w: img.w, h: img.h, data: bright })) {
-    let sum = 0
-    let k = 0
-    for (let y = 0; y < c.h; y++) {
-      for (let x = 0; x < c.w; x++) {
-        if (!c.mask[y * c.w + x]) continue
-        sum += chroma(img.data, ((c.y0 + y) * img.w + c.x0 + x) * 4)
-        k++
-      }
-    }
-    if (sum / k <= minChroma) continue
-    for (let y = 0; y < c.h; y++) {
-      for (let x = 0; x < c.w; x++) {
-        if (c.mask[y * c.w + x]) out[(c.y0 + y) * img.w + c.x0 + x] = 1
-      }
-    }
-  }
-  return { w: img.w, h: img.h, data: out }
-}
-
-/** Accent ink for chroma-subsampled frames: brightness, weighted by the hue. */
-function brightAccentInk(img, chroma, full) {
-  const n = img.w * img.h
-  const out = new Float32Array(n)
-  const d = img.data
-  for (let i = 0; i < n; i++) {
-    out[i] = clip01((luma(d, i * 4) - CS_INK_LO) / CS_INK_SPAN) * clip01(chroma(d, i * 4) / full)
-  }
-  return { w: img.w, h: img.h, data: out }
-}
 
 // The colours the MODES tab and the score value can be drawn in, tried in
 // order: the game's default, then the colourblind settings' cyan.
@@ -369,15 +320,15 @@ const ACCENTS = [
     name: 'yellow',
     mask: yellowMask,
     ink: yellowInk,
-    safeMask: (img) => brightAccentMask(img, YELLOW_CHROMA, CS_YELLOW_RB),
-    safeInk: (img) => brightAccentInk(img, YELLOW_CHROMA, 80),
+    chroma: YELLOW_CHROMA,
+    fullChroma: 80,
   },
   {
     name: 'cyan',
     mask: cyanMask,
     ink: cyanInk,
-    safeMask: (img) => brightAccentMask(img, CYAN_CHROMA, CS_CYAN_BR),
-    safeInk: (img) => brightAccentInk(img, CYAN_CHROMA, 40),
+    chroma: CYAN_CHROMA,
+    fullChroma: 40,
   },
 ]
 
@@ -506,9 +457,9 @@ function nccAt(mask, tmpl, tStats, x, y) {
 
 /**
  * Best [x, y, score] of a 0/1 template in a 0/1 mask: coarse search on
- * d-times downsampled copies, then an exact refine within ±d pixels.
+ * d-times downsampled copies, then an exact refine within ±reach pixels.
  */
-export function matchTemplate(mask, tmpl, d) {
+export function matchTemplate(mask, tmpl, d, reach = d) {
   const { w: W, h: H } = mask
   const { w, h } = tmpl
   if (h > H || w > W) return [0, 0, 0]
@@ -520,10 +471,10 @@ export function matchTemplate(mask, tmpl, d) {
   const sum = tmpl.sum ?? maskSum(tmpl)
   const tStats = { sum, var: sum - (sum * sum) / (w * h) }
   let best = [0, 0, -1]
-  const y1 = Math.min(H - h, cy * d + d)
-  const x1 = Math.min(W - w, cx * d + d)
-  for (let y = Math.max(0, cy * d - d); y <= y1; y++) {
-    for (let x = Math.max(0, cx * d - d); x <= x1; x++) {
+  const y1 = Math.min(H - h, cy * d + reach)
+  const x1 = Math.min(W - w, cx * d + reach)
+  for (let y = Math.max(0, cy * d - reach); y <= y1; y++) {
+    for (let x = Math.max(0, cx * d - reach); x <= x1; x++) {
       const sc = nccAt(mask, tmpl, tStats, x, y)
       if (sc > best[2]) best = [x, y, sc]
     }
@@ -712,6 +663,365 @@ function readNumber(comps, ink, digits, requireAll = false) {
   return text !== null ? [Number(text), info] : [null, info]
 }
 
+// ── Lines of digits ──────────────────────────────────────────────────────────
+// Browser captures store colour at half resolution (4:2:0 video), which smears
+// it across small glyphs, and below 1440p neighbouring digits touch. So digits
+// aren't cut out one by one: the templates are drawn at the size of the text
+// and slid along the line, and the row of digits that explains the picture best
+// wins. Brightness is measured against the background just above and below the
+// text, so map showing through the hole of a "0" doesn't count as ink. What is
+// found must then sit where the game puts it: a hidden digit leaves a gap or
+// moves the text off centre.
+
+// Sizes in pixels at 1440p, measured on the screenshots in the tests. top: from
+// the header's top to the digits; cap: digit height; comma: the gaps between
+// digits that hold a comma (no comma is less, a hidden digit is more); slash:
+// from the value to the max, past the "/" (28.9 to 31, and a hidden digit adds
+// 7 or more); centre: middle of the numbers from the middle of the header (a
+// heart follows the World Tour numbers), give or take 0.8, where a hidden digit
+// at either end moves it by 3.5 or more.
+const LINE = {
+  top: { world_tour: 37.5, ranked: 36.5 },
+  cap: 20.5,
+  comma: [4, 10],
+  slash: [26.5, 33],
+  centre: { world_tour: -18.9, ranked: 0 },
+  offCentre: 2,
+}
+// Italic digits reach under the next one by up to this share of their width.
+const DIGIT_OVERLAP = 0.27
+// Text must be brighter than the map behind it by this share of its brightness:
+// yellow over the palest islands is by 0.22, or 0.16 in a washed-out picture.
+const LINE_CONTRAST = 0.1
+// Below this share of a digit's own ink, a match is background.
+const LINE_MIN_GAIN = 0.4
+// Final check of each digit: its correlation with the template, and the lead
+// over the next best digit.
+const LINE_MIN = 0.8
+const LINE_MARGIN = 0.04
+
+/** The digit templates drawn `h` pixels tall, at every 1/sub pixel offset. */
+function drawGlyphs(glyphs, h, sub) {
+  const k = DIGIT_H / h
+  const list = Object.entries(glyphs).map(([key, t]) => {
+    let c0 = DIGIT_W
+    let c1 = 0
+    t.forEach((v, i) => {
+      if (v < 0.5) return
+      c0 = Math.min(c0, i % DIGIT_W)
+      c1 = Math.max(c1, (i % DIGIT_W) + 1)
+    })
+    // Two pixels of room around the glyph: one for the offset, one for its edge.
+    const gw = Math.ceil((c1 - c0) / k) + 4
+    const gh = Math.ceil(h) + 4
+    const at = Array.from({ length: sub * sub }, (_, p) => {
+      const m = new Float32Array(gw * gh)
+      for (let i = 0; i < m.length * 16; i++) {
+        const x = ((i >> 4) % gw) + ((i & 3) + 0.5) / 4 - 2 - (p % sub) / sub
+        const y = Math.floor((i >> 4) / gw) + (((i >> 2) & 3) + 0.5) / 4 - 2 - Math.floor(p / sub) / sub
+        const tx = Math.floor(x * k + c0)
+        const ty = Math.floor(y * k)
+        if (tx >= 0 && tx < DIGIT_W && ty >= 0 && ty < DIGIT_H) m[i >> 4] += t[ty * DIGIT_W + tx] / 16
+      }
+      // Only the glyph and the pixels touching it count, not its neighbours.
+      const px = []
+      let energy = 0
+      for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+          let near = 0
+          for (let yy = Math.max(0, y - 1); yy <= Math.min(gh - 1, y + 1); yy++) {
+            for (let xx = Math.max(0, x - 1); xx <= Math.min(gw - 1, x + 1); xx++)
+              near = Math.max(near, m[yy * gw + xx])
+          }
+          if (near > 0.3) px.push(x - 2, y - 2, m[y * gw + x])
+          energy += m[y * gw + x] ** 2
+        }
+      }
+      return { px: Float32Array.from(px), energy }
+    })
+    return { d: key[0], w: (c1 - c0) / k, at }
+  })
+  return { h, sub, list }
+}
+
+const drawn = new WeakMap()
+function glyphsAt(glyphs, h) {
+  let set = drawn.get(glyphs)
+  if (set?.h !== h) drawn.set(glyphs, (set = drawGlyphs(glyphs, h, h > 25 ? 1 : 2)))
+  return set
+}
+
+/**
+ * Ink (0-1) of the line of digits whose tops are at y0, from column x0 on: how
+ * far each pixel is from the background's brightness to the text's own. "data"
+ * is ink of the accent's colour, "any" of whatever colour, and "blind" marks
+ * columns where text can't be told from what's behind it. Null if there is no
+ * text of that colour.
+ */
+function lineInk(img, y0, h, x0, accent) {
+  const s = h / LINE.cap
+  const { w } = img
+  const lum = new Float32Array(w * img.h)
+  const tint = new Float32Array(w * img.h)
+  const lit = []
+  for (let y = 0; y < img.h; y++) {
+    for (let x = x0; x < w; x++) {
+      const i = y * w + x
+      lum[i] = luma(img.data, i * 4)
+      tint[i] = accent ? clip01(accent.chroma(img.data, i * 4) / accent.fullChroma) : 1
+      if (tint[i] > 0.7 && y >= y0 && y < y0 + h) lit.push(lum[i])
+    }
+  }
+  // The text's brightness is that of its brightest strokes, about half a digit.
+  const enough = Math.round(40 * s * s)
+  if (lit.length <= enough) return null
+  const full = Float32Array.from(lit).sort()[lit.length - 1 - enough]
+  // Rows between the header and the digits, and between the commas and the bar.
+  const rows = []
+  for (let y = 0; y < img.h; y++) {
+    const d = (y - y0) / s
+    if ((d >= -8 && d < -3) || (d >= 26 && d < 32)) rows.push(y)
+  }
+  const reach = Math.round(6 * s)
+  const blind = new Uint8Array(w)
+  const data = new Float32Array(w * img.h)
+  const any = new Float32Array(w * img.h)
+  for (let x = x0; x < w; x++) {
+    const a = Math.max(x0, x - reach)
+    const b = Math.min(w, x + reach + 1)
+    const near = new Float32Array(rows.length * (b - a))
+    rows.forEach((y, k) => near.set(lum.subarray(y * w + a, y * w + b), k * (b - a)))
+    near.sort()
+    // The brighter part of the background (the map is dotted and has islands).
+    const back = Math.max(0.6 * full, near[Math.floor(near.length * 0.75)] ?? 0)
+    // No telling text from background here (a pointer's outline, for one).
+    if (full - back < LINE_CONTRAST * full) {
+      blind[x] = 1
+      continue
+    }
+    for (let i = x; i < data.length; i += w) {
+      any[i] = clip01((lum[i] - back) / (full - back))
+      data[i] = any[i] * tint[i]
+    }
+  }
+  return { w, h: img.h, x0, data, any, blind }
+}
+
+/** Glyph g drawn for position (x, y), in 1/sub pixels: { X, Y, px, energy }, px from pixel (X, Y). */
+function placed(set, g, x, y) {
+  const X = Math.floor(x / set.sub)
+  const Y = Math.floor(y / set.sub)
+  const { px, energy } = g.at[(y - Y * set.sub) * set.sub + x - X * set.sub]
+  return { X, Y, px, energy }
+}
+
+const inkAt = (ink, data, x, y) => (x < 0 || x >= ink.w || y < 0 || y >= ink.h ? 0 : data[y * ink.w + x])
+
+/**
+ * The row of digits that explains the most ink, with their tops at y (in 1/sub
+ * pixels): { gain, y, glyphs: [{ d, x, w }] }.
+ */
+function fitLine(ink, set, y) {
+  const { sub, list } = set
+  const { x0 } = ink
+  const n = sub * (ink.w - x0)
+  const upTo = new Float64Array(ink.w + 1) // ink in the columns before x
+  for (let x = 0; x < ink.w; x++) {
+    upTo[x + 1] = upTo[x]
+    for (let i = x; i < ink.data.length; i += ink.w) upTo[x + 1] += ink.data[i]
+  }
+  const best = new Float64Array(n + 1) // most explained by digits ending before i
+  const last = new Array(n + 1).fill(null)
+  for (let i = 1; i <= n; i++) {
+    best[i] = best[i - 1]
+    for (const g of list) {
+      const from = i - Math.round(sub * g.w * (1 - DIGIT_OVERLAP))
+      if (from < 0) continue
+      const { X, Y, px, energy } = placed(set, g, from + x0 * sub, y)
+      // Too little ink here for this digit to reach LINE_MIN_GAIN.
+      const inked = upTo[Math.min(ink.w, X + Math.ceil(g.w) + 3)] - upTo[Math.max(0, X - 2)]
+      if (inked < ((1 + LINE_MIN_GAIN) / 2) * energy) continue
+      let gain = 0
+      for (let q = 0; q < px.length; q += 3) {
+        const v = px[q + 2]
+        if (v) gain += v * (2 * inkAt(ink, ink.data, X + px[q], Y + px[q + 1]) - v)
+      }
+      if (gain < LINE_MIN_GAIN * energy || best[from] + gain <= best[i]) continue
+      best[i] = best[from] + gain
+      last[i] = { d: g.d, x: x0 + from / sub, w: g.w, from }
+    }
+  }
+  const glyphs = []
+  for (let i = n; i > 0;) {
+    if (best[i] === best[i - 1]) i--
+    else {
+      glyphs.unshift(last[i])
+      i = last[i].from
+    }
+  }
+  return { gain: best[n], y, glyphs }
+}
+
+/**
+ * How well each digit fits where g was found, best first: [[digit, correlation], ...].
+ * Ink of any colour counts, so a white pointer over part of a yellow digit shows.
+ */
+function rivals(ink, set, g, y) {
+  const best = {}
+  for (const t of set.list) {
+    const x = Math.round((g.x + (g.w - t.w) / 2) * set.sub)
+    for (let k = 0; k < 15; k++) {
+      const { X, Y, px } = placed(set, t, x - 2 + (k % 5), y - 1 + Math.floor(k / 5))
+      const a = new Float32Array(px.length / 3)
+      const b = new Float32Array(px.length / 3)
+      for (let q = 0; q < a.length; q++) {
+        a[q] = inkAt(ink, ink.any, X + px[q * 3], Y + px[q * 3 + 1])
+        b[q] = px[q * 3 + 2]
+      }
+      best[t.d] = Math.max(best[t.d] ?? -1, ncc(a, b))
+    }
+  }
+  return Object.entries(best).sort((a, b) => b[1] - a[1])
+}
+
+/** Why the glyph isn't clearly the digit it was taken for, or null. */
+function doubt(ink, set, g, y) {
+  if (ink.blind.subarray(Math.max(0, Math.floor(g.x) - 1), Math.ceil(g.x + g.w) + 1).includes(1)) {
+    return `something bright beside digit '${g.d}'`
+  }
+  const [[d, best], [, second]] = rivals(ink, set, g, y)
+  if (d === g.d && best >= LINE_MIN && best - second >= LINE_MARGIN) return null
+  return `unclear digit '${g.d}' (best ${best.toFixed(2)}, next ${second.toFixed(2)})`
+}
+
+/** Pixels at 1440p between a digit and the one before it. */
+const gapBefore = (glyphs, i, s) => (glyphs[i].x - glyphs[i - 1].x - glyphs[i - 1].w) / s
+
+/** Are the gaps between these digits right for "12,345"? */
+function spacedRight(glyphs, s) {
+  if (!glyphs.length || (glyphs.length > 1 && glyphs[0].d === '0')) return false
+  return glyphs.every((g, i) => {
+    if (i === 0) return true
+    const gap = gapBefore(glyphs, i, s)
+    const [lo, hi] = LINE.comma
+    return (glyphs.length - i) % 3 ? gap < lo : gap >= lo && gap < hi
+  })
+}
+
+const textOf = (glyphs) => glyphs.map((g) => g.d).join('')
+
+/** The digits at the start of `glyphs`, up to the heart or a gap. */
+function firstNumber(ink, set, y, glyphs, s) {
+  const end = glyphs.findIndex((g, i) => (i && gapBefore(glyphs, i, s) >= LINE.comma[1]) || doubt(ink, set, g, y))
+  return end < 0 ? glyphs : glyphs.slice(0, end)
+}
+
+/**
+ * "2,726 / 8,000" under a MODES header (hx, hy, tw: its place in img), the value
+ * in the accent colour. Returns { value, maxValue, accent } or { why }, with
+ * "shown" if there were numbers but not as they should be (see formatCheck.js).
+ */
+function readModesLine(img, header, s, t) {
+  const { name, x: hx, y: hy, w: tw } = header
+  const middle = hx + tw / 2 + LINE.centre[name] * s
+  // The widest line, "444,000 / 444,000", is 90 pixels either side of the middle.
+  const left = Math.max(0, int(middle - 100 * s))
+  const top = int(hy + 28 * s)
+  const row = crop(img, left, top, int(middle + 100 * s), int(hy + 70 * s))
+  const set = glyphsAt(t.digits, LINE.cap * s)
+  const y0 = hy + LINE.top[name] * s - top
+  let found = null
+  for (const accent of ACCENTS) {
+    const ink = lineInk(row, y0, set.h, 0, accent)
+    if (!ink) continue
+    // The header is placed to the pixel, and not always the right one.
+    const steps = [0, -1, 1, -2, 2].map((d) => fitLine(ink, set, Math.round(y0 * set.sub) + d))
+    const fit = steps.reduce((a, b) => (b.gain > a.gain ? b : a))
+    if (!fit.glyphs.length) continue
+    found = { ...fit, ink, accent: accent.name }
+    break
+  }
+  if (!found) return { why: 'header found, but no yellow or cyan value under it' }
+  const { accent, glyphs, ink, y } = found
+  const value = textOf(glyphs)
+  for (const g of glyphs) {
+    const why = doubt(ink, set, g, y)
+    if (why) return { accent, why: `value unreadable: ${why}` }
+  }
+  if (!spacedRight(glyphs, s)) {
+    return { accent, why: `read ${value}, but its commas don't fit — a digit may be missing` }
+  }
+  const last = glyphs[glyphs.length - 1]
+  const end = last.x + last.w
+  const from = Math.min(row.w, Math.round(end + (LINE.slash[0] - 3) * s))
+  const white = lineInk(row, y0, set.h, from, null)
+  const max = white ? firstNumber(white, set, y, fitLine(white, set, y).glyphs, s) : []
+  if (!spacedRight(max, s)) {
+    const shown = { value: Number(value), maxValue: null }
+    return { accent, shown, why: `read ${value}, but the max after it is unreadable` }
+  }
+  const lastMax = max[max.length - 1]
+  const centre = (glyphs[0].x + lastMax.x + lastMax.w) / 2 + left
+  const slash = (max[0].x - end) / s
+  if (slash < LINE.slash[0] || slash > LINE.slash[1] || Math.abs(centre - middle) > LINE.offCentre * s) {
+    const shown = { value: Number(value), maxValue: Number(textOf(max)) }
+    return {
+      accent,
+      shown,
+      why: `read ${value} / ${textOf(max)}, but it isn't where it should be — a digit may be missing`,
+    }
+  }
+  return { accent, value: Number(value), maxValue: Number(textOf(max)) }
+}
+
+/** readModesLine from exact colours, as the Python reader does it. maxValue is null if unread. */
+function readModesExact(region, { x: hx, y: hy, w: tw, h: th }, s, t) {
+  const row = crop(
+    region,
+    Math.max(0, int(hx - 40 * s)),
+    int(hy + th + 2 * s),
+    Math.min(region.w, int(hx + tw + 40 * s)),
+    Math.min(region.h, int(hy + th + 42 * s)),
+  )
+  // The value is drawn in the accent colour, the "/ max" after it in white.
+  let accent = null
+  let yAll = []
+  let ycomps = []
+  for (const a of ACCENTS) {
+    yAll = components(a.mask(row))
+    ycomps = yAll.filter((c) => digitLike(c, s))
+    if (ycomps.length) {
+      accent = a
+      break
+    }
+  }
+  if (!accent) {
+    return { why: 'header found, but no yellow or cyan value under it' }
+  }
+  const yInk = accent.ink(row)
+  const [value, info] = readNumber(ycomps, yInk, t.digits, true)
+  if (value === null) {
+    return { accent: accent.name, why: `value unreadable: ${info}` }
+  }
+  if (!groupingOk(info, ycomps, yAll)) {
+    return { accent: accent.name, why: `read ${info}, but its commas don't fit — a digit may be missing` }
+  }
+
+  const lastX1 = ycomps[ycomps.length - 1].x1
+  const wall = components(whiteMask(row))
+  const wcomps = wall.filter((c) => c.x0 >= lastX1 && digitLike(c, s))
+  if (wcomps.length && wcomps[0].x0 - lastX1 > SLASH_GAP_MAX * ycomps[0].h) {
+    return { accent: accent.name, why: `read ${info}, but the '/' is too far after it — a digit may be missing` }
+  }
+  let maxValue = null
+  if (wcomps.length >= 2) {
+    const [mv, mtext] = readNumber(wcomps.slice(1), whiteInk(row), t.digits)
+    maxValue = mv
+    if (maxValue !== null && !groupingOk(mtext, wcomps.slice(1, 1 + mtext.length), wall)) maxValue = null
+  }
+  return { accent: accent.name, value, maxValue }
+}
+
 // ── Screen read ──────────────────────────────────────────────────────────────
 
 function newReading() {
@@ -895,11 +1205,11 @@ function checkGate(source, t) {
   return [false, best]
 }
 
-function bestHeader(wmask, headers, s, d, scores) {
+function bestHeader(wmask, headers, s, d, scores, reach) {
   let best = null
   for (const [name, tmpl] of Object.entries(headers)) {
     const tm = scaleMask(tmpl, s)
-    const [x, y, score] = matchTemplate(wmask, tm, d)
+    const [x, y, score] = matchTemplate(wmask, tm, d, reach)
     scores[name] = round3(score)
     if (score >= HEADER_MIN && (best === null || score > best.score)) best = { name, x, y, score, w: tm.w, h: tm.h }
   }
@@ -907,9 +1217,9 @@ function bestHeader(wmask, headers, s, d, scores) {
 }
 
 /**
- * Gate -> header -> value on one frame. `opts.chromaSafe` reads the yellow
- * value by brightness (for video frames with half-resolution colour); without
- * it the reader matches the Python one exactly. `opts.rankedAnchor` is
+ * Gate -> header -> value on one frame. `opts.chromaSafe` is for video frames,
+ * with half-resolution colour, at any size (see "Lines of digits"); without it
+ * the reader matches the Python one exactly. `opts.rankedAnchor` is
  * the last saved ranked score, needed only for a ranked "X / 2,499" read.
  */
 export function readFrame(source, t, opts = {}) {
@@ -936,9 +1246,12 @@ export function readFrame(source, t, opts = {}) {
   const rx1 = Math.min(W, int(W / 2 + 640 * s))
   const ry0 = Math.max(0, int(H - 380 * s))
   const region = source.region(rx0, ry0, rx1 - rx0, H - ry0)
-  const wmask = whiteMask(region)
+  // The header is centred. For captures, look only there, which takes a third of
+  // the time, and refine further: small text can throw the coarse search off.
+  const nx0 = opts.chromaSafe ? Math.max(0, int(W / 2 - 200 * s) - rx0) : 0
+  const wmask = whiteMask(opts.chromaSafe ? crop(region, nx0, 0, nx0 + int(400 * s), region.h) : region)
 
-  const best = bestHeader(wmask, t.headers, s, d, r.headerScores)
+  const best = bestHeader(wmask, t.headers, s, d, r.headerScores, opts.chromaSafe ? Math.max(d, 6) : d)
   if (best === null) {
     const scores = Object.entries(r.headerScores)
       .map(([k, v]) => `${k} ${v.toFixed(2)}`)
@@ -946,7 +1259,8 @@ export function readFrame(source, t, opts = {}) {
     r.verdict = `on MODES, but no known score header (${scores})`
     return r
   }
-  const { name, x: hx, y: hy, w: tw, h: th } = best
+  best.x += nx0
+  const { name, x: hx, y: hy, w: tw } = best
   r.header = name
   r.mode = HEADER_MODES[name]
   if (r.mode === null) {
@@ -958,54 +1272,14 @@ export function readFrame(source, t, opts = {}) {
     return r
   }
 
-  const row = crop(
-    region,
-    Math.max(0, int(hx - 40 * s)),
-    int(hy + th + 2 * s),
-    Math.min(region.w, int(hx + tw + 40 * s)),
-    Math.min(region.h, int(hy + th + 42 * s)),
-  )
-  // The value is drawn in the accent colour, the "/ max" after it in white.
-  let accent = null
-  let yAll = []
-  let ycomps = []
-  for (const a of ACCENTS) {
-    yAll = components(opts.chromaSafe ? a.safeMask(row) : a.mask(row))
-    ycomps = yAll.filter((c) => digitLike(c, s))
-    if (ycomps.length) {
-      accent = a
-      break
-    }
-  }
-  if (!accent) {
-    r.verdict = `'${name}' header found, but no yellow or cyan value under it`
+  const found = opts.chromaSafe ? readModesLine(region, best, s, t) : readModesExact(region, best, s, t)
+  r.accent = found.accent ?? null
+  if (found.why) {
+    r.shown = found.shown ?? null
+    r.verdict = `'${name}' ${found.why}`
     return r
   }
-  r.accent = accent.name
-  const yInk = opts.chromaSafe ? accent.safeInk(row) : accent.ink(row)
-  const [value, info] = readNumber(ycomps, yInk, t.digits, true)
-  if (value === null) {
-    r.verdict = `'${name}' value unreadable: ${info}`
-    return r
-  }
-  if (!groupingOk(info, ycomps, yAll)) {
-    r.verdict = `'${name}' read ${info}, but its commas don't fit — a digit may be missing`
-    return r
-  }
-
-  const lastX1 = ycomps[ycomps.length - 1].x1
-  const wall = components(whiteMask(row))
-  const wcomps = wall.filter((c) => c.x0 >= lastX1 && digitLike(c, s))
-  if (wcomps.length && wcomps[0].x0 - lastX1 > SLASH_GAP_MAX * ycomps[0].h) {
-    r.verdict = `'${name}' read ${info}, but the '/' is too far after it — a digit may be missing`
-    return r
-  }
-  let maxValue = null
-  if (wcomps.length >= 2) {
-    const [mv, mtext] = readNumber(wcomps.slice(1), whiteInk(row), t.digits)
-    maxValue = mv
-    if (maxValue !== null && !groupingOk(mtext, wcomps.slice(1, 1 + mtext.length), wall)) maxValue = null
-  }
+  const { value, maxValue } = found
   if (maxValue !== null && value > maxValue) {
     r.verdict = `'${name}' read ${value} / ${maxValue} — current > max, rejecting`
     return r
@@ -1063,6 +1337,20 @@ export function readPost(zone, t, s, rankedAnchor = null) {
   const comps = wall.filter((c) => digitLike(c, s))
   if (!comps.length) {
     r.verdict = `post-match '${name}' panel, value not visible yet`
+    return r
+  }
+  // A covered first digit, or two that touch, isn't in comps but is still bright
+  // (specks don't count: a digit has 80 pixels or more at 1440p).
+  const first = comps[0]
+  const unused = wall.some(
+    (c) =>
+      !comps.includes(c) &&
+      c.x0 < first.x0 &&
+      c.x1 > first.x0 - 1.2 * first.h &&
+      maskSum({ data: c.mask }) > 12 * s * s,
+  )
+  if (unused) {
+    r.verdict = `post-match '${name}' value has something bright beside it — a digit may be missing`
     return r
   }
   const [text, info] = readGlyphs(comps, whiteInk(row, POST_INK_LO, POST_INK_SPAN), t.postGlyphs)

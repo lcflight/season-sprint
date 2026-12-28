@@ -44,7 +44,8 @@
 
         <label class="ob-field" v-if="showRanked">
           <span class="ob-label">Ranked</span>
-          <input v-model="ranked" type="number" step="any" inputmode="numeric" placeholder="e.g. 18000" />
+          <input v-model="ranked" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 18000" />
+          <span v-if="rankedError" class="ob-error" role="alert">{{ rankedError }}</span>
         </label>
 
         <p v-if="saveError" class="ob-error" role="alert">{{ saveError }}</p>
@@ -65,6 +66,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from '@/utils/fans'
+import { isScore, scoreError } from '@/utils/score'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -102,16 +104,19 @@ const worldTourTotal = computed(() =>
 const worldTourStarted = computed(() => !blank(worldTour.value) || !blank(worldTourRequired.value))
 const worldTourInvalid = computed(() => worldTourStarted.value && worldTourTotal.value === null)
 
+// Blocks saving for the same reason.
+const rankedError = computed(() => (blank(ranked.value) ? '' : scoreError(Number(ranked.value))))
+
 const showRanked = computed(() => props.modes.includes('ranked'))
 
 function entered(mode) {
   if (mode !== 'ranked') return worldTourTotal.value !== null
-  return !blank(ranked.value) && isFinite(Number(ranked.value))
+  return !blank(ranked.value) && isScore(Number(ranked.value))
 }
 
 // At least one total is needed — otherwise "Get started" would do nothing that
 // "Skip for now" doesn't already do.
-const canSave = computed(() => props.modes.some(entered) && !worldTourInvalid.value)
+const canSave = computed(() => props.modes.some(entered) && !worldTourInvalid.value && !rankedError.value)
 
 function onSave() {
   if (!canSave.value || props.isSaving) return

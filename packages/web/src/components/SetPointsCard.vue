@@ -41,11 +41,22 @@
       </div>
     </template>
     <div class="cp-row" v-else>
-      <input type="number" step="any" v-model.number="customY" placeholder="points" />
+      <input
+        type="number"
+        min="0"
+        step="1"
+        inputmode="numeric"
+        v-model.number="customY"
+        :placeholder="total ? String(total) : 'points'"
+        aria-label="Season total"
+      />
     </div>
-    <p v-if="fans" class="cp-hint" :class="{ 'cp-error': fansInRank !== '' && value === null }" aria-live="polite">{{
-      hint
-    }}</p>
+    <p
+      class="cp-hint"
+      :class="{ 'cp-error': (fans ? fansInRank : customY) !== '' && value === null }"
+      aria-live="polite"
+      >{{ fans ? hint : scoreError(customY) }}</p
+    >
     <div class="cp-row">
       <button class="btn-primary" @click="submit" :disabled="value === null || (useCustomDate && !customDate)">
         {{ useCustomDate ? 'Add' : 'Add for today' }}
@@ -59,13 +70,14 @@ import { computed, ref } from 'vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
 import { formatDate } from '@/utils/date'
 import { getRankSolidColor } from '@/utils/rankColors'
+import { isScore, scoreError } from '@/utils/score'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   title: { type: String, default: 'Set points' },
   // Season 12+ World Tour: take the badge and fans in it, store the season total.
   fans: { type: Boolean, default: false },
-  total: { type: Number, default: 0 }, // saved season total (fans only)
+  total: { type: Number, default: 0 }, // saved season total
 })
 
 // eslint-disable-next-line no-undef
@@ -73,7 +85,7 @@ const emit = defineEmits(['add-at-date', 'add-today'])
 
 const useCustomDate = ref(false)
 const customDate = ref(formatDate(new Date()))
-const customY = ref(0)
+const customY = ref('')
 const fansInRank = ref('')
 
 // Starts on the saved badge and follows it until the user picks another.
@@ -106,7 +118,7 @@ const hint = computed(() => {
 // The season total to save, or null when the input isn't usable yet.
 const value = computed(() => {
   if (props.fans) return fansTotal.value
-  return isFinite(customY.value) && customY.value !== '' ? Number(customY.value) : null
+  return isScore(customY.value) ? customY.value : null
 })
 
 function submit() {
@@ -118,6 +130,7 @@ function submit() {
     emit('add-today', { y: value.value })
   }
   fansInRank.value = ''
+  customY.value = ''
   picked.value = null
 }
 </script>

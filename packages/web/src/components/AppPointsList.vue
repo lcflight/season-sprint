@@ -10,12 +10,14 @@
             <input
               v-model.number="editY"
               type="number"
-              step="any"
-              inputmode="decimal"
+              min="0"
+              step="1"
+              inputmode="numeric"
               required
               aria-label="Season total"
             />
           </div>
+          <p v-if="scoreError(editY)" class="ap-error" role="alert">{{ scoreError(editY) }}</p>
           <div class="ap-fields">
             <button type="submit" class="btn-primary" :disabled="!canSave">Save</button>
             <button type="button" class="btn-ghost" @click="editing = ''">Cancel</button>
@@ -34,8 +36,9 @@
 <script setup>
 // The Log tab's record list: tap a row to edit or delete it. The browser layout
 // uses PointsModal; both emit the same events.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { isValidDateStr } from '@/utils/date'
+import { isScore, scoreError } from '@/utils/score'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -49,8 +52,16 @@ const emit = defineEmits(['save-edit', 'remove-point'])
 const editing = ref('')
 const editDate = ref('')
 const editY = ref(0)
-const canSave = computed(
-  () => isValidDateStr(editDate.value) && editY.value !== '' && Number.isFinite(Number(editY.value)),
+const canSave = computed(() => isValidDateStr(editDate.value) && isScore(editY.value))
+
+// Another device can change this score while the form is open. Follow it, unless
+// another number was typed here, and close the form if the score is gone.
+watch(
+  () => props.points.find((p) => p.date === editing.value)?.y,
+  (y, before) => {
+    if (y === undefined) editing.value = ''
+    else if (editY.value === before) editY.value = y
+  },
 )
 
 // Dates are plain YYYY-MM-DD days, so format them in UTC to avoid shifting a day.
@@ -75,7 +86,7 @@ function open(pt) {
 }
 function save(pt) {
   if (!canSave.value) return
-  emit('save-edit', { index: indexOf(pt), date: editDate.value, y: Number(editY.value) })
+  emit('save-edit', { index: indexOf(pt), date: editDate.value, y: editY.value })
   editing.value = ''
 }
 function remove(pt) {
@@ -134,6 +145,11 @@ function remove(pt) {
   padding-inline: 8px;
   flex: 1 1 0;
   min-width: 0;
+}
+.ap-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--danger, #e5484d);
 }
 .ap-empty {
   margin: 0;

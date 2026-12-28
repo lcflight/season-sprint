@@ -23,8 +23,9 @@ describe('SetPointsCard', () => {
   })
 
   it('asks for the total when the season has no fans', async () => {
-    const html = await render({ fans: false, total: 500 })
+    const html = await render({ fans: false })
     expect(html).toContain('placeholder="points"')
+    expect(await render({ fans: false, total: 500 })).toContain('placeholder="500"')
     expect(html).not.toContain('Your current badge')
   })
 

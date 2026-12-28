@@ -1,18 +1,12 @@
-import { computed, reactive, ref, onScopeDispose } from 'vue'
+import { computed, reactive, ref, shallowRef, onScopeDispose } from 'vue'
 import { dateToMs, formatDate, isValidDateStr, msToDateInput } from '@/utils/date'
-import {
-  getRecords,
-  upsertRecord,
-  deleteRecord,
-  deleteAllRecords,
-  bulkUpsertRecords,
-  getAuthorizationHeader,
-} from '@/services/api'
 import { connectLiveUpdates } from '@/services/liveUpdates'
-import { takeRecords } from '@/services/recordsCache'
+import { clearRecordsCache } from '@/services/recordsCache'
+import { createScoreSync, currentUser } from '@/services/scoreSync'
 
 /**
- * Manages the points array and all API-backed CRUD operations.
+ * Manages the points array and everything that changes it. Changes show at once;
+ * scoreSync gets them to the server.
  *
  * @param {Object} opts
  * @param {import('vue').Ref<boolean>} opts.isSeasonValid
@@ -34,7 +28,12 @@ export function usePointsData({
 }) {
   // When viewing a previous (read-only) season, all mutations are inert — the
   // graph still shows that season's data, but nothing can be edited or saved.
-  const readOnly = () => !!(isReadOnly && isReadOnly.value)
+  function canChange() {
+    if (isReadOnly?.value) return false
+    if (sync.user === currentUser()) return true
+    loadPointsFromAPI() // somebody else signed in: what was on screen isn't theirs
+    return false
+  }
   // Live events carry a `mode`; ignore any that belong to a different graph.
   // Treat a missing mode as 'world-tour' for backward-compat with old payloads.
   const matchesMode = (payload) => (payload?.mode ?? 'world-tour') === mode
@@ -43,6 +42,9 @@ export function usePointsData({
   // True once the saved points are in: before that an empty list means nothing.
   const isLoaded = ref(false)
   const loadError = ref('')
+  // Changes the server doesn't have, for UnsavedScores.vue.
+  const unsaved = shallowRef({ unsent: [], rejected: [], conflicts: [], kept: true })
+  const isRetrying = ref(false)
   const isAuthenticated = ref(false)
   // 'disconnected' | 'connecting' | 'connected'
   const liveStatus = ref('disconnected')
@@ -78,193 +80,174 @@ export function usePointsData({
     return Math.round((todayPoint.value.y - prevY) * 100) / 100
   })
 
-  let liveConnection = null
-
-  function upsertPoint(record) {
-    const dateStr = typeof record.date === 'string' ? record.date.slice(0, 10) : ''
-    const idx = points.findIndex((p) => p.remoteId === record.id || p.date === dateStr)
-    const point = { remoteId: record.id, date: dateStr, y: record.winPoints }
-    if (idx !== -1) {
-      points[idx] = point
-    } else {
-      points.push(point)
+  // The signed-in person's scores; replaced when somebody else signs in.
+  let sync = null
+  function openSync() {
+    const user = currentUser()
+    if (sync?.user === user) return
+    if (sync) {
+      sync.close()
+      closeLiveUpdates()
+      clearRecordsCache()
+      isLoaded.value = false
     }
+    const mine = createScoreSync({ user, mode, onChange: () => mine === sync && render() })
+    sync = mine
+    render()
   }
 
-  async function openLiveUpdates() {
-    if (liveConnection) liveConnection.close()
-    try {
-      liveConnection = await connectLiveUpdates({
-        onStatus(s) {
-          liveStatus.value = s
-          if (s === 'connected') onConnected?.()
-        },
-        onGoal(goal) {
-          if (matchesMode(goal)) onGoal?.(goal.badge)
-        },
-        onUpsert(record) {
-          if (!matchesMode(record)) return
-          upsertPoint(record)
-        },
-        onDelete({ id, mode: m }) {
-          if (!matchesMode({ mode: m })) return
-          const idx = points.findIndex((p) => p.remoteId === id)
-          if (idx !== -1) points.splice(idx, 1)
-        },
-        onDeleteAll(payload) {
-          if (!matchesMode(payload)) return
-          points.splice(0, points.length)
-        },
-        onBulkUpsert({ records, mode: m }) {
-          if (!matchesMode({ mode: m })) return
-          if (Array.isArray(records)) records.forEach(upsertPoint)
-        },
-      })
-    } catch {
-      // Live updates are optional — REST still works
+  function render() {
+    const scores = sync.scores()
+    // In place, so a score being edited in a list keeps its position.
+    for (let i = points.length - 1; i >= 0; i--) {
+      const { date, y } = points[i]
+      if (!scores.has(date)) points.splice(i, 1)
+      else if (scores.get(date) !== y) points[i] = { date, y: scores.get(date) }
+      scores.delete(date)
     }
-  }
+    for (const [date, y] of scores) points.push({ date, y })
+    unsaved.value = sync.unsaved()
 
-  onScopeDispose(() => {
-    liveConnection?.close()
-    liveConnection = null
-    liveStatus.value = 'disconnected'
-  })
-
-  async function loadPointsFromAPI() {
-    isLoading.value = true
-    loadError.value = ''
-    try {
-      // The onboarding check fetches records moments before the dashboard
-      // mounts; take those rather than asking for them a second time. Reaching
-      // them means we were authenticated, since the check needed a token too.
-      let records = takeRecords(mode)
-      if (records) {
-        isAuthenticated.value = true
-      } else {
-        const authHeader = await getAuthorizationHeader()
-        if (!authHeader) {
-          isAuthenticated.value = false
-          return
-        }
-        isAuthenticated.value = true
-        records = await getRecords(authHeader, mode)
-      }
-      const mapped = records.map((r) => ({
-        remoteId: r.id,
-        date: typeof r.date === 'string' ? r.date.slice(0, 10) : '',
-        y: r.winPoints,
-      }))
-      points.splice(0, points.length, ...mapped)
+    if (sync.loaded && !isLoaded.value) {
       isLoaded.value = true
+      isAuthenticated.value = true
+      loadError.value = ''
       // Delay live updates until after page is fully loaded to avoid Firefox aborting
       if (document.readyState === 'complete') {
         openLiveUpdates()
       } else {
         window.addEventListener('load', () => setTimeout(openLiveUpdates, 500), { once: true })
       }
+    }
+  }
+
+  let liveConnection = null
+  let liveRun = 0 // tells a connection that was closed before it was handed over
+  let disposed = false
+
+  function closeLiveUpdates() {
+    liveRun++
+    liveConnection?.close()
+    liveConnection = null
+    liveStatus.value = 'disconnected'
+  }
+
+  async function openLiveUpdates() {
+    if (disposed) return
+    closeLiveUpdates()
+    const run = liveRun
+    try {
+      const connection = await connectLiveUpdates({
+        onStatus(s) {
+          if (run !== liveRun) return
+          liveStatus.value = s
+          if (s !== 'connected') return
+          sync.refetch() // scores saved elsewhere while we weren't listening
+          onConnected?.()
+        },
+        onGoal(goal) {
+          if (matchesMode(goal)) onGoal?.(goal.badge)
+        },
+        onUpsert(record) {
+          if (matchesMode(record)) sync.received(record)
+        },
+        onDelete(payload) {
+          if (matchesMode(payload)) sync.receivedDelete(payload.id)
+        },
+        onDeleteAll(payload) {
+          if (matchesMode(payload)) sync.receivedDeleteAll()
+        },
+        onBulkUpsert({ records, mode: m }) {
+          if (matchesMode({ mode: m }) && Array.isArray(records)) records.forEach(sync.received)
+        },
+      })
+      if (run === liveRun) liveConnection = connection
+      else connection.close()
+    } catch {
+      // Live updates are optional — REST still works
+    }
+  }
+
+  function onOnline() {
+    if (isLoaded.value) sync.flush()
+    else loadPointsFromAPI()
+  }
+  const page = typeof window === 'undefined' ? null : window
+  page?.addEventListener?.('online', onOnline)
+
+  onScopeDispose(() => {
+    disposed = true
+    page?.removeEventListener?.('online', onOnline)
+    closeLiveUpdates()
+    sync.close()
+  })
+
+  async function loadPointsFromAPI() {
+    openSync()
+    const mine = sync
+    isLoading.value = true
+    loadError.value = ''
+    try {
+      const fetched = mine.refresh()
+      mine.flush() // what an earlier visit couldn't send
+      await fetched
     } catch (e) {
+      if (mine !== sync) return
+      isAuthenticated.value = !e.signedOut
+      if (e.signedOut) return
       loadError.value = 'Failed to load data. Please refresh to try again.'
       console.error('Failed to load points from API', e)
     } finally {
-      isLoading.value = false
+      if (mine === sync) isLoading.value = false
     }
   }
 
-  async function persistPoint(dateStr, yVal) {
-    try {
-      const authHeader = await getAuthorizationHeader()
-      if (!authHeader) return null
-      const result = await upsertRecord(dateStr, Number(yVal), authHeader, mode)
-      return result.record
-    } catch (error) {
-      console.warn('Failed to persist point to server', error)
-      return null
-    }
+  async function retryUnsaved() {
+    isRetrying.value = true
+    await sync.flush()
+    isRetrying.value = false
   }
 
   async function addPointAtDate(dateStr, yVal) {
-    if (readOnly()) return
+    if (!canChange()) return
     if (!isSeasonValid.value) return
     if (!isValidDateStr(dateStr)) return
     const yNum = Number(yVal)
     if (!isFinite(yNum)) return
-    const idx = points.findIndex((p) => dateToMs(p.date) === dateToMs(dateStr))
-    if (idx !== -1) {
-      points[idx] = { ...points[idx], date: dateStr, y: yNum }
-    } else {
-      points.push({ date: dateStr, y: yNum })
-    }
-    const record = await persistPoint(dateStr, yNum)
-    if (record) {
-      const updatedIdx = points.findIndex((p) => dateToMs(p.date) === dateToMs(dateStr))
-      if (updatedIdx !== -1) {
-        points[updatedIdx] = { ...points[updatedIdx], remoteId: record.id }
-      }
-    }
+    await save(dateStr, yNum)
   }
 
-  async function deleteFromServer(point) {
-    if (point?.remoteId) {
-      try {
-        const authHeader = await getAuthorizationHeader()
-        if (authHeader) await deleteRecord(point.remoteId, authHeader)
-      } catch (e) {
-        console.warn('Failed to delete point from server', e)
-      }
-    }
+  /** Scores are kept per day, written as YYYY-MM-DD. */
+  const dayOf = (date) => msToDateInput(dateToMs(date))
+
+  function save(date, y) {
+    return sync.set([{ date: dayOf(date), y }])
   }
 
   async function removePoint(index) {
-    if (readOnly()) return
-    const [point] = points.splice(index, 1)
-    await deleteFromServer(point)
+    if (!canChange() || !points[index]) return
+    await sync.remove(points[index].date)
   }
 
   async function onSaveEdit({ index, date, y }) {
-    if (readOnly()) return
+    if (!canChange()) return
     const yNum = Number(y)
     if (!isFinite(yNum)) return
     const old = points[index]
-    const moved = !!old && dateToMs(old.date) !== dateToMs(date)
-    if (moved) {
-      // Scores are saved per day: this is a new one there, replacing any other.
-      const kept = points.filter((p) => p !== old && dateToMs(p.date) !== dateToMs(date))
-      points.splice(0, points.length, ...kept, { date, y: yNum })
-    } else {
-      points[index] = { ...old, date, y: yNum }
-    }
-    const record = await persistPoint(date, yNum)
-    if (record) {
-      const updatedIdx = points.findIndex((p) => dateToMs(p.date) === dateToMs(date))
-      if (updatedIdx !== -1) {
-        points[updatedIdx] = { ...points[updatedIdx], remoteId: record.id }
-      }
-      // Only once the new day is saved, so a failure can't lose the score.
-      if (moved) await deleteFromServer(old)
-    }
+    if (old && old.date !== dayOf(date)) await sync.move(old.date, dayOf(date), yNum)
+    else await save(date, yNum)
   }
 
   async function clearPoints() {
-    if (readOnly()) return
-    points.splice(0, points.length)
-    try {
-      const authHeader = await getAuthorizationHeader()
-      if (authHeader) await deleteAllRecords(authHeader, mode)
-    } catch (e) {
-      console.warn('Failed to clear points on server', e)
-    }
+    if (!canChange()) return
+    await sync.clear()
   }
 
   /** Adds the rows to the saved scores; on a day that has both, the row wins. */
   async function onImportedRows(rows) {
-    if (readOnly()) return
+    if (!canChange()) return
     if (!Array.isArray(rows) || !rows.length) return
-    for (const { date, y } of rows) {
-      const idx = points.findIndex((p) => p.date === date)
-      if (idx !== -1) points[idx] = { ...points[idx], y }
-      else points.push({ date, y })
-    }
+    const saving = sync.set(rows)
     if (autoSetSeasonFromImport.value) {
       // Widen only: narrowing would hide the scores that were already there.
       const dates = [seasonStart.value, seasonEnd.value, ...rows.map((r) => r.date)].map(dateToMs).filter(isFinite)
@@ -273,46 +256,18 @@ export function usePointsData({
       seasonStart.value = msToDateInput(min)
       seasonEnd.value = msToDateInput(max)
     }
-    try {
-      const authHeader = await getAuthorizationHeader()
-      if (authHeader) {
-        const input = rows.map((r) => ({ date: r.date, winPoints: r.y }))
-        const result = await bulkUpsertRecords(input, authHeader, mode)
-        if (result.records) {
-          for (const rec of result.records) {
-            const dateStr = typeof rec.date === 'string' ? rec.date.slice(0, 10) : ''
-            const idx = points.findIndex((p) => p.date === dateStr)
-            if (idx !== -1) {
-              points[idx] = { ...points[idx], remoteId: rec.id }
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to bulk upsert imported points', e)
-    }
+    await saving
   }
 
   async function addWinPoints(value) {
-    if (readOnly()) return
+    if (!canChange()) return
     const val = Number(value)
     if (!isFinite(val)) return
-    const today = formatDate(new Date())
-    const idxToday = points.findIndex((p) => dateToMs(p.date) === dateToMs(today))
-    if (idxToday !== -1) {
-      points[idxToday] = { ...points[idxToday], date: today, y: val }
-    } else {
-      points.push({ date: today, y: val })
-    }
-    const record = await persistPoint(today, val)
-    if (record) {
-      const idx = points.findIndex((p) => dateToMs(p.date) === dateToMs(today))
-      if (idx !== -1) points[idx] = { ...points[idx], remoteId: record.id }
-    }
+    await save(formatDate(new Date()), val)
   }
 
   async function incrementWinPoints(increment) {
-    if (readOnly()) return
+    if (!canChange()) return
     const inc = Number(increment)
     if (!isFinite(inc)) return
     const today = formatDate(new Date())
@@ -337,18 +292,10 @@ export function usePointsData({
       base = last ? Number(last.y) || 0 : 0
     }
 
-    const newVal = base + inc
-    if (idxToday !== -1) {
-      points[idxToday] = { ...points[idxToday], date: today, y: newVal }
-    } else {
-      points.push({ date: today, y: newVal })
-    }
-    const record = await persistPoint(today, newVal)
-    if (record) {
-      const idx = points.findIndex((p) => dateToMs(p.date) === dateToMs(today))
-      if (idx !== -1) points[idx] = { ...points[idx], remoteId: record.id }
-    }
+    await save(today, base + inc)
   }
+
+  openSync()
 
   return {
     points,
@@ -370,5 +317,10 @@ export function usePointsData({
     onImportedRows,
     addWinPoints,
     incrementWinPoints,
+    unsaved,
+    isRetrying,
+    retryUnsaved,
+    dismissUnsaved: (problem) => sync.dismiss(problem),
+    overwriteSaved: () => sync.overwrite(),
   }
 }

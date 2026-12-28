@@ -30,10 +30,16 @@ function requireApiBaseUrl() {
 function validateBody(schema, data) {
   const result = schema.safeParse(data)
   if (!result.success) {
-    throw new Error(result.error.issues.map((issue) => issue.message).join(', '))
+    // The status the server would have answered with.
+    throw withStatus(400, result.error.issues.map((issue) => issue.message).join(', '))
   }
   return result.data
 }
+
+const withStatus = (status, message) => Object.assign(new Error(message), { status })
+
+// A request nobody answers must not hold up the saves behind it.
+const giveUp = () => AbortSignal.timeout?.(20_000)
 
 export async function getRecords(authorizationHeader, mode = 'world-tour') {
   if (!authorizationHeader) {
@@ -42,10 +48,11 @@ export async function getRecords(authorizationHeader, mode = 'world-tour') {
   const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}/me/records?mode=${encodeURIComponent(mode)}`, {
     headers: { Authorization: authorizationHeader },
+    signal: giveUp(),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch records: ${response.status}`)
+    throw withStatus(response.status, `Failed to fetch records: ${response.status}`)
   }
 
   return response.json()
@@ -63,10 +70,11 @@ export async function upsertRecord(date, winPoints, authorizationHeader, mode = 
       Authorization: authorizationHeader,
     },
     body: JSON.stringify(validateBody(CreateRecordInputSchema, { date, winPoints, mode })),
+    signal: giveUp(),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to upsert record: ${response.status}`)
+    throw withStatus(response.status, `Failed to upsert record: ${response.status}`)
   }
 
   return response.json()
@@ -80,10 +88,11 @@ export async function deleteRecord(id, authorizationHeader) {
   const response = await fetch(`${apiBase}/me/records/${id}`, {
     method: 'DELETE',
     headers: { Authorization: authorizationHeader },
+    signal: giveUp(),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to delete record: ${response.status}`)
+    throw withStatus(response.status, `Failed to delete record: ${response.status}`)
   }
 
   return response.json()
@@ -97,10 +106,11 @@ export async function deleteAllRecords(authorizationHeader, mode = 'world-tour')
   const response = await fetch(`${apiBase}/me/records?mode=${encodeURIComponent(mode)}`, {
     method: 'DELETE',
     headers: { Authorization: authorizationHeader },
+    signal: giveUp(),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to delete records: ${response.status}`)
+    throw withStatus(response.status, `Failed to delete records: ${response.status}`)
   }
 
   return response.json()
@@ -118,10 +128,11 @@ export async function bulkUpsertRecords(records, authorizationHeader, mode = 'wo
       Authorization: authorizationHeader,
     },
     body: JSON.stringify(validateBody(BulkUpsertInputSchema, { records, mode })),
+    signal: giveUp(),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to bulk upsert records: ${response.status}`)
+    throw withStatus(response.status, `Failed to bulk upsert records: ${response.status}`)
   }
 
   return response.json()
@@ -350,10 +361,11 @@ export function adminSetUserAdmin(userId, isAdmin, authorizationHeader) {
   })
 }
 
-export async function getAuthorizationHeader() {
+/** `fresh`: not the token Clerk has at hand, which the server just turned down. */
+export async function getAuthorizationHeader({ fresh = false } = {}) {
   try {
     const { getAuthToken } = await import('./clerk.js')
-    const clerkToken = await getAuthToken()
+    const clerkToken = await getAuthToken(fresh ? { skipCache: true } : undefined)
     if (clerkToken) {
       return `Bearer ${clerkToken}`
     }

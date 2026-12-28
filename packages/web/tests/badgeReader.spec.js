@@ -197,7 +197,7 @@ describe('post-match "/ 24,000" reads, placed from the saved total', () => {
     expect(resolvePostCapRead(7000, 186450)).toMatchObject({ total: 187000, label: 'Platinum 4' })
   })
   it('moves up a badge when the fans wrap round', () => {
-    expect(resolvePostCapRead(1000, 186450)).toMatchObject({ total: 205000, label: 'Platinum 3' })
+    expect(resolvePostCapRead(1000, 202450)).toMatchObject({ total: 205000, label: 'Platinum 3' })
   })
   it('goes from Gold 3 into Gold 2', () => {
     expect(resolvePostCapRead(500, 122000)).toMatchObject({ total: 132500, label: 'Gold 2' })

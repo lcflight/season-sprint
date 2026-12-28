@@ -13,7 +13,7 @@ export default defineConfig({
     // useSeasons.spec.js does.
     pool: 'forks',
     // Compiled as for a browser, with its refs and listeners (tests/helpers/screen.js).
-    testTransformMode: { web: ['**/graphOnScreen.spec.js'] },
+    testTransformMode: { web: ['**/*OnScreen.spec.js'] },
   },
   resolve: {
     alias: {
