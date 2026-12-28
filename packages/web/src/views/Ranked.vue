@@ -11,7 +11,6 @@
           unit="RS"
           :goalOptions="rankedThresholds"
           season-controls-to="#season-controls-ranked"
-          @win-points="onRankScore"
           @season-total="(v) => (seasonTotal = v)"
           @first-day="(v) => (firstDay = v)"
           @read-only="onReadOnly"
@@ -42,7 +41,7 @@
 </template>
 
 <script>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import LineGraph from '@/components/LineGraph.vue'
 import SetPointsCard from '@/components/SetPointsCard.vue'
 import ModeLayout from '@/components/ModeLayout.vue'
@@ -50,7 +49,6 @@ import ScreenTrackerCard from '@/components/ScreenTrackerCard.vue'
 import { useFlags } from '@/composables/useFlags'
 import { useAppMode } from '@/composables/useAppMode'
 import { useScreenTracker } from '@/composables/useScreenTracker'
-import { useRankInfo } from '@/composables/useRankInfo'
 
 // Ranked RS thresholds from THE FINALS wiki (Rank Score to reach tier)
 // Bronze (0 → 7,500), Silver (10,000 → 17,500), Gold (20,000 → 27,500),
@@ -82,24 +80,18 @@ export default {
   name: 'RankedView',
   components: { LineGraph, SetPointsCard, ScreenTrackerCard, ModeLayout },
   setup() {
-    const rankScore = ref(0)
-    const thresholds = computed(() => RANKED_THRESHOLDS)
-    const { rankInfo, toNext, progressPct } = useRankInfo(rankScore, thresholds)
     // Screen tracker test build: shown only to users with the flag on.
     const { flags } = useFlags()
     // Phones can't share their screen, so the app layout leaves the card out.
     const { isApp, inView } = useAppMode()
     const { isSupported } = useScreenTracker()
     const showTracker = computed(() => !!flags.screenTracker && (!isApp.value || isSupported()))
-    return { rankScore, rankedThresholds: RANKED_THRESHOLDS, rankInfo, toNext, progressPct, showTracker, isApp, inView }
+    return { rankedThresholds: RANKED_THRESHOLDS, showTracker, isApp, inView }
   },
   data() {
     return { readOnly: false, seasonTotal: 0, firstDay: '' }
   },
   methods: {
-    onRankScore(v) {
-      this.rankScore = Number(v) || 0
-    },
     onReadOnly(v) {
       this.readOnly = !!v
     },

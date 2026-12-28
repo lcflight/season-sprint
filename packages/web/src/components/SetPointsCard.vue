@@ -1,5 +1,6 @@
 <template>
-  <div class="custom-point">
+  <!-- novalidate: the hints below say what is wrong. -->
+  <form class="custom-point" novalidate @submit.prevent="submit">
     <div class="cp-header">{{ title }}</div>
     <div class="cp-row">
       <label class="toggle-row">
@@ -8,7 +9,7 @@
       </label>
     </div>
     <div class="cp-row" v-if="useCustomDate">
-      <input type="date" v-model="customDate" :min="minDate" :max="today" />
+      <input type="date" v-model="customDate" :min="minDate" :max="today" aria-label="Date" />
     </div>
     <p v-if="dateError" class="cp-hint cp-error" role="alert">{{ dateError }}</p>
     <!-- Fans (Season 12+ World Tour): the badge first, then the first number of
@@ -60,14 +61,14 @@
     >
     <div class="cp-row">
       <button
+        type="submit"
         class="btn-primary"
-        @click="submit"
         :disabled="value === null || (useCustomDate && (!customDate || !!dateError))"
       >
         {{ useCustomDate ? 'Add' : 'Add for today' }}
       </button>
     </div>
-  </div>
+  </form>
 </template>
 
 <script setup>

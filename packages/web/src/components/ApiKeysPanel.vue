@@ -1,40 +1,41 @@
 <template>
   <div class="api-keys-panel">
     <p class="muted key-intro">
-      Generate a key to use with the local tracker script. Keys are shown once on creation — copy it before leaving this
-      page.
+      A key lets a script of your own read and change your scores. It's shown only once, so copy it before you leave
+      this page.
     </p>
 
     <!-- Create form -->
-    <div class="create-row">
+    <form class="create-row" @submit.prevent="onCreate">
       <input
         v-model.trim="newName"
         type="text"
         placeholder="Key name (e.g. laptop)"
         maxlength="64"
-        @keyup.enter="onCreate"
+        aria-label="Key name"
       />
-      <button class="btn-primary" :disabled="!newName || creating" @click="onCreate">
+      <button type="submit" class="btn-primary" :disabled="!newName || creating">
         {{ creating ? '...' : 'Create' }}
       </button>
-    </div>
+    </form>
 
     <!-- Newly created key (show once) -->
-    <div v-if="justCreatedKey" class="created-key-banner">
+    <div v-if="justCreated" class="created-key-banner">
       <div class="setting-title">New key created — copy it now</div>
       <div class="key-display">
-        <code>{{ justCreatedKey }}</code>
+        <code>{{ justCreated.key }}</code>
         <button class="btn-ghost" @click="copyKey">{{ copied ? 'Copied' : 'Copy' }}</button>
       </div>
+      <p v-if="copyFailed" class="error" role="alert">Couldn't copy it. Select the key and copy it yourself.</p>
     </div>
 
     <!-- Error -->
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <!-- Key list -->
     <p v-if="isLoading" class="muted">Loading...</p>
-    <p v-else-if="!apiKeys.length" class="muted">No API keys yet.</p>
-    <ul v-else class="points-ul">
+    <p v-else-if="isLoaded && !apiKeys.length" class="muted">No API keys yet.</p>
+    <ul v-else-if="apiKeys.length" class="points-ul">
       <li v-for="key in apiKeys" :key="key.id">
         <div class="key-info">
           <span class="key-name">{{ key.name }}</span>
@@ -53,35 +54,41 @@
 import { ref, onMounted } from 'vue'
 import { useApiKeys } from '@/composables/useApiKeys'
 
-const { apiKeys, isLoading, error, load, create, revoke } = useApiKeys()
+const { apiKeys, isLoading, isLoaded, error, load, create, revoke } = useApiKeys()
 
 const newName = ref('')
 const creating = ref(false)
-const justCreatedKey = ref('')
+const justCreated = ref(null) // { id, key }: the only time the key itself is known
 const copied = ref(false)
+const copyFailed = ref(false)
 
 onMounted(load)
 
 async function onCreate() {
-  if (!newName.value || newName.value.length > 64) return
+  if (creating.value || !newName.value || newName.value.length > 64) return
   creating.value = true
-  justCreatedKey.value = ''
-  copied.value = false
   const result = await create(newName.value)
   if (result?.key) {
-    justCreatedKey.value = result.key
+    justCreated.value = result
+    copied.value = copyFailed.value = false
     newName.value = ''
   }
   creating.value = false
 }
 
 async function onRevoke(keyId) {
-  await revoke(keyId)
+  if ((await revoke(keyId)) && justCreated.value?.id === keyId) justCreated.value = null
 }
 
-function copyKey() {
-  navigator.clipboard.writeText(justCreatedKey.value)
-  copied.value = true
+async function copyKey() {
+  try {
+    await navigator.clipboard.writeText(justCreated.value.key)
+    copied.value = true
+    copyFailed.value = false
+  } catch {
+    copied.value = false
+    copyFailed.value = true
+  }
 }
 
 function formatDate(iso) {
@@ -153,13 +160,6 @@ function formatDate(iso) {
 
 .key-date {
   font-size: 11px;
-}
-
-.btn-danger {
-  color: var(--danger);
-}
-.btn-danger:hover {
-  background: color-mix(in oklab, var(--danger) 10%, var(--surface));
 }
 
 .error {

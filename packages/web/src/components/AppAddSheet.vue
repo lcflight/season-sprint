@@ -1,82 +1,73 @@
 <template>
-  <div class="modal-backdrop" @click.self="$emit('close')">
-    <div
-      ref="dialog"
-      class="modal add-sheet"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add your score"
-      tabindex="-1"
-      @keydown="onKey"
-    >
-      <label class="as-date">
-        Saving for
-        <input v-model="date" type="date" :min="minDate" :max="today" />
-      </label>
+  <ModalDialog class="add-sheet" aria-label="Add your score" focus-self @keydown="onKey" @close="$emit('close')">
+    <label class="as-date">
+      Saving for
+      <input v-model="date" type="date" :min="minDate" :max="today" />
+    </label>
 
-      <div v-if="fans" class="as-badge">
-        <button type="button" aria-label="Lower badge" :disabled="!badge" @click="badge--">‹</button>
-        <strong v-if="totalKnown" :style="{ color: getRankSolidColor(badgeName) }">{{ badgeName }}</strong>
-        <!-- Without the saved total any badge is as likely: pick it from a list. -->
-        <span v-else>
-          <AppPicker
-            :model-value="badge === null ? '' : String(badge)"
-            :options="badgeChoices"
-            label="Your current badge"
-            placeholder="Choose your badge"
-            @update:model-value="badge = Number($event)"
-          >
-            <strong :style="badge === null ? null : { color: getRankSolidColor(badgeName) }">{{
-              badge === null ? 'Choose your badge' : badgeName
-            }}</strong>
-          </AppPicker>
-        </span>
-        <button
-          type="button"
-          aria-label="Higher badge"
-          :disabled="badge === null || badge >= FANS_BADGES"
-          @click="badge++"
-          >›</button
+    <div v-if="fans" class="as-badge">
+      <button type="button" aria-label="Lower badge" :disabled="!badge" @click="badge--">‹</button>
+      <strong v-if="totalKnown" :style="{ color: getRankSolidColor(badgeName) }">{{ badgeName }}</strong>
+      <!-- Without the saved total any badge is as likely: pick it from a list. -->
+      <span v-else>
+        <AppPicker
+          :model-value="badge === null ? '' : String(badge)"
+          :options="badgeChoices"
+          label="Your current badge"
+          placeholder="Choose your badge"
+          @update:model-value="badge = Number($event)"
         >
-      </div>
-
-      <p class="as-entry" aria-live="polite">
-        <span :class="{ 'is-hint': entry === '' }">{{ entry === '' ? hint : fmt(entry) }}</span>
-        <small v-if="fans && badge !== null">&nbsp;/ {{ fmt(needed) }}</small>
-        <small v-else>&nbsp;{{ unit }}</small>
-      </p>
-      <p class="as-note">{{ note }}</p>
-
-      <div class="as-keys">
-        <button v-for="k in 9" :key="k" type="button" @click="press(String(k))">{{ k }}</button>
-        <span></span>
-        <button type="button" @click="press('0')">0</button>
-        <button type="button" class="as-del" aria-label="Delete digit" @click="erase">
-          <svg
-            viewBox="0 0 24 24"
-            width="28"
-            height="28"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M9 5h11v14H9l-6-7zM12.5 9.5l4 5M16.5 9.5l-4 5" />
-          </svg>
-        </button>
-      </div>
-      <button type="button" class="btn-primary as-save" :disabled="!canSave" @click="save">Save</button>
+          <strong :style="badge === null ? null : { color: getRankSolidColor(badgeName) }">{{
+            badge === null ? 'Choose your badge' : badgeName
+          }}</strong>
+        </AppPicker>
+      </span>
+      <button
+        type="button"
+        aria-label="Higher badge"
+        :disabled="badge === null || badge >= FANS_BADGES"
+        @click="badge++"
+        >›</button
+      >
     </div>
-  </div>
+
+    <p class="as-entry" aria-live="polite">
+      <span :class="{ 'is-hint': entry === '' }">{{ entry === '' ? hint : fmt(entry) }}</span>
+      <small v-if="fans && badge !== null">&nbsp;/ {{ fmt(needed) }}</small>
+      <small v-else>&nbsp;{{ unit }}</small>
+    </p>
+    <p class="as-note">{{ note }}</p>
+
+    <div class="as-keys">
+      <button v-for="k in 9" :key="k" type="button" @click="press(String(k))">{{ k }}</button>
+      <span></span>
+      <button type="button" @click="press('0')">0</button>
+      <button type="button" class="as-del" aria-label="Delete digit" @click="erase">
+        <svg
+          viewBox="0 0 24 24"
+          width="28"
+          height="28"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 5h11v14H9l-6-7zM12.5 9.5l4 5M16.5 9.5l-4 5" />
+        </svg>
+      </button>
+    </div>
+    <button type="button" class="btn-primary as-save" :disabled="!canSave" @click="save">Save</button>
+  </ModalDialog>
 </template>
 
 <script setup>
 // Number pad for logging a score. On fans seasons the current badge is already
 // known, so only the first number of the game's "X / Y" has to be typed.
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import AppPicker from '@/components/AppPicker.vue'
+import ModalDialog from '@/components/modals/ModalDialog.vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
 import { getRankSolidColor } from '@/utils/rankColors'
 import { dayError } from '@/utils/score'
@@ -109,7 +100,6 @@ const badgeChoices = Array.from({ length: FANS_BADGES + 1 }, (_, n) => ({
   label: fansBadgeName(n),
 })).reverse()
 const entry = ref('')
-const dialog = ref(null)
 
 const badgeName = computed(() => fansBadgeName(badge.value))
 const needed = computed(() => fansRequired(badge.value))
@@ -150,16 +140,15 @@ function save() {
   if (canSave.value) emit('save', { date: date.value, y: total.value })
 }
 function onKey(e) {
-  if (e.key === 'Escape') return emit('close')
   if (e.target?.tagName === 'INPUT') return
   if (/^\d$/.test(e.key)) press(e.key)
   else if (e.key === 'Backspace') erase()
 }
-onMounted(() => dialog.value?.focus())
 </script>
 
 <style scoped>
-.add-sheet {
+/* .modal: or app-mode.css takes away the room under Save. */
+.modal.add-sheet {
   gap: 10px;
   padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -179,7 +168,6 @@ onMounted(() => dialog.value?.focus())
   background: none;
   color: var(--text-strong);
   font-weight: 700;
-  color-scheme: dark;
 }
 .as-badge {
   display: grid;

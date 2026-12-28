@@ -1,5 +1,7 @@
 /* THE FINALS-inspired global theme */
 :root {
+  color-scheme: dark; /* the browser's own parts, such as the calendar icon */
+
   /* Palette: deep dark base with sharp, competitive neon accents */
   --bg: #0b0d12; /* near-black blue */
   --surface: #12151d; /* card/raised surfaces */
@@ -91,6 +93,10 @@ button:disabled {
 .btn-ghost {
   background: transparent;
   color: var(--text);
+}
+
+.muted {
+  color: var(--muted);
 }
 
 /* Form inputs */

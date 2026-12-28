@@ -9,7 +9,7 @@ export default { name: 'PrivacyView' }
       <router-link class="btn-ghost back-link" to="/">Back</router-link>
     </header>
 
-    <p class="updated">Last updated: December 26, 2026</p>
+    <p class="updated">Last updated: December 28, 2026</p>
 
     <section class="privacy-card">
       <p>
@@ -29,6 +29,7 @@ export default { name: 'PrivacyView' }
           <strong>Season records you enter.</strong> The dates and point totals you log to track your season progress,
           plus which mode (World Tour / Ranked) they belong to.
         </li>
+        <li><strong>Your goal.</strong> The rank you pick as your goal in each mode.</li>
         <li>
           <strong>API keys.</strong> If you generate an API key for programmatic access, we store a hashed version of it
           — never the key itself in plain text.
@@ -66,18 +67,21 @@ export default { name: 'PrivacyView' }
 
       <h2 class="card-title">Where your data is stored</h2>
       <p>
-        The app runs on Cloudflare Workers, with account and season-record data stored in a Cloudflare D1 database.
-        Cloudflare, as our hosting provider, retains standard infrastructure request logs (e.g. IP address and timestamp
-        of requests) independent of anything the app itself stores. Live sync between your devices uses a WebSocket
-        connection that relays updates in real time and does not log message contents.
+        We use two hosting providers. <strong>Render</strong> delivers the website's pages and files.
+        <strong>Cloudflare</strong> runs the part that saves and loads your data (Cloudflare Workers), and stores your
+        account, season records and goals in a database (Cloudflare D1). Both handle your IP address when you use the
+        app, and may keep standard infrastructure request logs (e.g. IP address and timestamp of requests) independent
+        of anything the app itself stores. Render doesn't receive the data saved to your account. Live sync between your
+        devices uses a WebSocket connection that relays updates in real time and does not log message contents.
       </p>
 
       <h2 class="card-title">Third parties</h2>
       <p>
         We use <strong>Clerk</strong> for authentication. Clerk processes your email address on our behalf under its own
         privacy policy, available at
-        <a href="https://clerk.com/privacy" target="_blank" rel="noopener noreferrer">clerk.com/privacy</a>. We do not
-        sell or share your data with any other third party.
+        <a href="https://clerk.com/privacy" target="_blank" rel="noopener noreferrer">clerk.com/privacy</a>. Our hosting
+        providers, <strong>Cloudflare</strong> and <strong>Render</strong>, are described above. We do not sell or share
+        your data with any other third party.
       </p>
 
       <h2 id="data-deletion" class="card-title">Data deletion</h2>
@@ -95,14 +99,14 @@ export default { name: 'PrivacyView' }
           directly and we'll verify it's your account first.
         </li>
         <li>
-          We'll confirm the request and permanently delete your account, email, season records, and API keys within 30
-          days.
+          We'll confirm the request and permanently delete your account, email, season records, goals, and API keys
+          within 30 days.
         </li>
       </ol>
       <p>
-        Standard infrastructure request logs kept by our hosting provider, Cloudflare (e.g. IP address and timestamp of
-        requests — see "Where your data is stored" above), are not covered by this process and age out per Cloudflare's
-        own retention policy, independent of your account.
+        Standard infrastructure request logs kept by our hosting providers, Cloudflare and Render (e.g. IP address and
+        timestamp of requests — see "Where your data is stored" above), are not covered by this process and age out per
+        their own retention policies, independent of your account.
       </p>
 
       <h2 class="card-title">Children's privacy</h2>

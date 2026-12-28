@@ -168,17 +168,6 @@
   flex: 1;
 }
 
-.btn-danger {
-  color: var(--danger);
-  border-color: color-mix(in oklab, var(--danger) 30%, var(--surface));
-}
-.btn-danger:hover {
-  border-color: color-mix(in oklab, var(--danger) 55%, var(--surface));
-  box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.45),
-    0 0 0 3px color-mix(in oklab, var(--danger) 30%, transparent);
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

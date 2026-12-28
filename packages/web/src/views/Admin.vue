@@ -321,9 +321,6 @@ watch(
   font-family: var(--font-mono, monospace);
   color: var(--text-strong);
 }
-.muted {
-  color: var(--muted);
-}
 .switch {
   display: inline-flex;
   align-items: center;

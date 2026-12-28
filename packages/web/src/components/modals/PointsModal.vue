@@ -1,68 +1,67 @@
 <template>
-  <div class="modal-backdrop" @click.self="$emit('close')">
-    <div class="modal">
-      <header class="modal-header">
-        <h3>Points</h3>
-        <label v-if="seasonOptions.length > 1" class="season-pick">
-          Season
-          <select :value="season" aria-label="Season" @change="$emit('update:season', $event.target.value)">
-            <option v-for="o in seasonOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-          </select>
-        </label>
-      </header>
-      <section class="modal-body">
-        <p v-if="barError" class="edit-error" role="alert">{{ barError }}</p>
-        <p v-if="readOnly" class="muted">This season has ended, so its scores can't be changed.</p>
-        <p v-if="!sortedPointsReverse.length" class="muted">No points yet.</p>
-        <ul class="points-ul" v-else>
-          <li v-for="pt in sortedPointsReverse" :key="pt.date">
-            <template v-if="editing === pt.date">
-              <div class="edit-row">
-                <label>
-                  date
-                  <input v-model="editDate" type="date" :min="minDate" :max="today" required />
-                </label>
-                <ScoreInput v-model="editY" :table="table" />
-              </div>
-              <div class="row-actions">
-                <button class="btn-primary" @click="onSaveEdit" :disabled="!canSaveEdit"> save </button>
-                <button class="btn-ghost" @click="cancelEdit">cancel</button>
-              </div>
-              <p v-if="dateError" class="edit-error" role="alert">{{ dateError }}</p>
-            </template>
-            <template v-else>
-              <span class="score">
-                <span class="muted">{{ dayLabel(pt.date) }}</span>
-                <ScoreText :y="pt.y" :table="table" />
-                <span v-if="hiddenDays.get(pt.date)" class="muted">◇ not in points per day</span>
-              </span>
-              <div class="row-actions">
-                <button
-                  v-if="hiddenDays.has(pt.date)"
-                  class="btn-ghost"
-                  title="Whether this day is drawn in the points-per-day graph. The score itself stays."
-                  @click="toggleBar(pt.date)"
-                >
-                  {{ hiddenDays.get(pt.date) ? 'show bar' : 'hide bar' }}
-                </button>
-                <template v-if="!readOnly">
-                  <button class="btn-primary" @click="openEdit(getOriginalIndex(pt))"> edit </button>
-                  <button class="btn-ghost" @click="$emit('remove-point', getOriginalIndex(pt))"> remove </button>
-                </template>
-              </div>
-            </template>
-          </li>
-        </ul>
-      </section>
-      <footer class="modal-footer">
-        <button @click="$emit('close')">Close</button>
-      </footer>
-    </div>
-  </div>
+  <ModalDialog aria-labelledby="points-title" @close="$emit('close')">
+    <header class="modal-header">
+      <h3 id="points-title">Points</h3>
+      <label v-if="seasonOptions.length > 1" class="season-pick">
+        Season
+        <select :value="season" aria-label="Season" @change="$emit('update:season', $event.target.value)">
+          <option v-for="o in seasonOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+      </label>
+    </header>
+    <section class="modal-body">
+      <p v-if="barError" class="edit-error" role="alert">{{ barError }}</p>
+      <p v-if="readOnly" class="muted">This season has ended, so its scores can't be changed.</p>
+      <p v-if="!sortedPointsReverse.length" class="muted">No points yet.</p>
+      <ul class="points-ul" v-else>
+        <li v-for="pt in sortedPointsReverse" :key="pt.date">
+          <template v-if="editing === pt.date">
+            <div class="edit-row">
+              <label>
+                date
+                <input v-model="editDate" type="date" :min="minDate" :max="today" required />
+              </label>
+              <ScoreInput v-model="editY" :table="table" />
+            </div>
+            <div class="row-actions">
+              <button class="btn-primary" @click="onSaveEdit" :disabled="!canSaveEdit"> save </button>
+              <button class="btn-ghost" @click="cancelEdit">cancel</button>
+            </div>
+            <p v-if="dateError" class="edit-error" role="alert">{{ dateError }}</p>
+          </template>
+          <template v-else>
+            <span class="score">
+              <span class="muted">{{ dayLabel(pt.date) }}</span>
+              <ScoreText :y="pt.y" :table="table" />
+              <span v-if="hiddenDays.get(pt.date)" class="muted">◇ not in points per day</span>
+            </span>
+            <div class="row-actions">
+              <button
+                v-if="hiddenDays.has(pt.date)"
+                class="btn-ghost"
+                title="Whether this day is drawn in the points-per-day graph. The score itself stays."
+                @click="toggleBar(pt.date)"
+              >
+                {{ hiddenDays.get(pt.date) ? 'show bar' : 'hide bar' }}
+              </button>
+              <template v-if="!readOnly">
+                <button class="btn-primary" @click="openEdit(getOriginalIndex(pt))"> edit </button>
+                <button class="btn-ghost" @click="$emit('remove-point', getOriginalIndex(pt))"> remove </button>
+              </template>
+            </div>
+          </template>
+        </li>
+      </ul>
+    </section>
+    <footer class="modal-footer">
+      <button @click="$emit('close')">Close</button>
+    </footer>
+  </ModalDialog>
 </template>
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import ModalDialog from '@/components/modals/ModalDialog.vue'
 import { dayLabel, isValidDateStr } from '@/utils/date'
 import { dayError, isScore } from '@/utils/score'
 import ScoreInput from '@/components/ScoreInput.vue'

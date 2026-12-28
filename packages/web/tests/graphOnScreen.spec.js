@@ -29,7 +29,8 @@ async function open(props) {
     seasonGoalOptions: WT_RANKS_BY_SEASON,
     ...props,
   })
-  await vi.waitFor(() => expect(requestAnimationFrame).toHaveBeenCalled(), { interval: 5 }) // the scores are in
+  await vi.waitFor(() => expect(account.api.getRecords).toHaveBeenCalled(), { interval: 5 })
+  await new Promise((resolve) => setImmediate(resolve)) // the scores are in
   await nextTick()
 }
 const named = (name) => (el) => [el.attrs.class].flat().includes(name)
