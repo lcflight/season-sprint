@@ -100,7 +100,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
   const displayTitle = computed(() => {
     if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.name
     if (awaitingNewSeason.value) return currentSeason.value.name
-    return props.headerTitle || seasonTitle.value || 'Interactive Line Graph'
+    return props.headerTitle || seasonTitle.value || (seasonsMissing.value ? 'Interactive Line Graph' : '')
   })
 
   // Clear an overlay that collides with the newly selected season (can't overlay

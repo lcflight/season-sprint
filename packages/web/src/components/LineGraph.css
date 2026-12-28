@@ -271,7 +271,12 @@
 }
 
 .chart-overlay-error {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
   color: #ff6b6b;
+  /* The overlay lets clicks through to the graph. */
+  pointer-events: auto;
 }
 
 .error {
