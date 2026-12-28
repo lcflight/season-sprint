@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createTestD1 } from "./helpers/d1";
 import { app } from "../src/index";
+import { MAX_BULK_RECORDS } from "@season-sprint/shared";
 import { DbService } from "../src/services/db";
 
 const DEV_AUTH_TOKEN = "test-dev-token";
@@ -75,6 +76,67 @@ describe("Baseline security headers", () => {
     // Cross-origin isolation headers stay OFF so CORS fetches aren't disturbed.
     expect(res.headers.get("cross-origin-resource-policy")).toBeNull();
     expect(res.headers.get("cross-origin-opener-policy")).toBeNull();
+  });
+});
+
+describe("Oversized and unauthenticated requests", () => {
+  const post = (d1: D1Database, records: unknown) =>
+    appFetch(d1, "/me/records/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ records }),
+    });
+  const scores = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10),
+      winPoints: i,
+    }));
+
+  it("imports years of scores, but not without limit", async () => {
+    const d1 = await createTestD1();
+    expect((await post(d1, scores(60))).status).toBe(200);
+    expect((await post(d1, scores(MAX_BULK_RECORDS + 1))).status).toBe(400);
+  });
+
+  it("refuses a body over 1 MB with an answer the website can read", async () => {
+    const res = await post(await createTestD1(), "x".repeat(1024 * 1024));
+    expect(res.status).toBe(413);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("answers a preflight with a huge header quickly", async () => {
+    const d1 = await createTestD1();
+    const start = performance.now();
+    const res = await appFetch(d1, "/me/records", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://app.seasonsprint.com",
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": `authorization,content-type${" ".repeat(120_000)}x`,
+      },
+    });
+    expect(res.status).toBe(204);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("lets nobody past sign-in, also with line breaks in the address", async () => {
+    vi.stubEnv("CLERK_PUBLISHABLE_KEY", "pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk");
+    vi.stubEnv("CLERK_SECRET_KEY", "sk_test_x");
+    const d1 = await createTestD1();
+    const routes = app.routes.filter((r) => r.method !== "ALL");
+    expect(routes.length).toBeGreaterThan(20);
+    const answered = new Set<string>();
+    for (const { method, path } of routes) {
+      for (const part of ["x", "a%0Ab", "%0D", "%E2%80%A8"]) {
+        for (const end of ["", part, `/${part}`]) {
+          const url = `http://localhost${path.replace(/:\w+/g, part)}${end}`;
+          const res = await app.fetch(new Request(url, { method }), makeEnv(d1));
+          if (![401, 404].includes(res.status)) answered.add(`${method} ${path}${end}`);
+        }
+      }
+    }
+    vi.unstubAllEnvs();
+    expect([...answered].sort()).toEqual(["GET /", "GET /seasons"]);
   });
 });
 

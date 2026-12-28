@@ -28,6 +28,9 @@ export const UpdateRecordInputSchema = z.object({
 });
 export type UpdateRecordInput = z.infer<typeof UpdateRecordInputSchema>;
 
+/** One score per day, so more than 13 years of them. */
+export const MAX_BULK_RECORDS = 5000;
+
 /** POST /me/records/bulk body. */
 export const BulkUpsertInputSchema = z.object({
   records: z.array(
@@ -35,7 +38,7 @@ export const BulkUpsertInputSchema = z.object({
       date: DateStringSchema,
       winPoints: WinPointsSchema,
     })
-  ),
+  ).max(MAX_BULK_RECORDS),
   mode: GameModeSchema.optional(),
 });
 export type BulkUpsertInput = z.infer<typeof BulkUpsertInputSchema>;
