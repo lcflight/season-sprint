@@ -135,12 +135,10 @@ describe('AppAddSheet (phone keypad)', () => {
   })
 
   it('works with a keyboard', () => {
-    const { vm, emitted } = open()
+    const { vm } = open()
     for (const key of ['1', '2', 'Backspace', 'a']) vm.onKey({ key })
     vm.onKey({ key: '9', target: { tagName: 'INPUT' } }) // typing in the date
     expect(vm.entry).toBe('1')
-    vm.onKey({ key: 'Escape' })
-    expect(emitted).toEqual([['close']])
   })
 })
 

@@ -3,11 +3,7 @@ import { ref } from 'vue'
 import { usePointsData } from '@/composables/usePointsData'
 import { formatDate } from '@/utils/date'
 
-// incrementWinPoints persists via getAuthorizationHeader() -> upsertRecord(),
-// which otherwise falls through to an 8s wait for window.Clerk (never present
-// in this test environment) before resolving unauthenticated. Short-circuit
-// it so the test exercises the local optimistic-update logic under test, not
-// unrelated auth-resolution timing.
+// Nobody is signed in. The real one waits 8 seconds for Clerk before it says so.
 vi.mock('@/services/api', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, getAuthorizationHeader: async () => null }
@@ -60,29 +56,5 @@ describe('usePointsData — season boundary', () => {
     points.push({ date: todayStr, y: 500 }) // this season's placement match
 
     expect(todayGain.value).toBe(0)
-  })
-
-  it('incrementWinPoints bases off zero, not a prior-season total', async () => {
-    const { points, incrementWinPoints } = setup('world-tour')
-    points.push({ date: lastSeasonStr, y: 2400 })
-
-    await incrementWinPoints(25)
-
-    const todayEntry = points.find((p) => p.date === todayStr)
-    // Without the fix this would be 2400 + 25 = 2425.
-    expect(todayEntry.y).toBe(25)
-  })
-
-  it('incrementWinPoints still bases off an in-season prior point', async () => {
-    const { points, incrementWinPoints } = setup('world-tour')
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-    points.push({ date: lastSeasonStr, y: 2400 })
-    points.push({ date: formatDate(yesterday), y: 100 })
-
-    await incrementWinPoints(25)
-
-    const todayEntry = points.find((p) => p.date === todayStr)
-    expect(todayEntry.y).toBe(125)
   })
 })

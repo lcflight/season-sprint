@@ -20,10 +20,10 @@ pnpm -F landing dev      # serves this folder on http://localhost:3000
 - `styles.css` — THE FINALS-inspired theme (mirrors `packages/web`)
 - `assets/logo.svg` — brand logo (copied from `packages/web/public/logo.svg`)
 - `assets/og-landing.png` — social preview image (`og:image`/`twitter:image` for
-  `index.html`). A 2400×1260 (2× of 1200×630, the 1.91:1 ratio Discord/Twitter
+  `index.html`). A 2400×1260 (1.5× of 1600×840, the 1.91:1 ratio Discord/Twitter
   crop to) capture of the landing hero. Regenerate after a hero redesign with:
-  `chromium --headless --hide-scrollbars --force-device-scale-factor=2 \
-  --window-size=1200,630 --screenshot=assets/og-landing.png https://www.seasonsprint.com/`
+  `chromium --headless --hide-scrollbars --force-device-scale-factor=1.5 \
+  --window-size=1600,840 --screenshot=assets/og-landing.png https://www.seasonsprint.com/`
 - `assets/fonts/` — self-hosted Inter, Space Grotesk and JetBrains Mono (latin
   subset, variable woff2) with their SIL OFL licences
 - `favicon.ico`

@@ -178,7 +178,7 @@ export async function createApiKey(name, authorizationHeader) {
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to create API key: ${response.status}`)
+    throw withStatus(response.status, `Failed to create API key: ${response.status}`)
   }
 
   return response.json()

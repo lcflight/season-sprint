@@ -61,11 +61,6 @@ export function usePointsData({
 
   const sortedPointsReverse = computed(() => [...points].sort((a, b) => dateToMs(b.date) - dateToMs(a.date)))
 
-  const currentWinPoints = computed(() => {
-    const pts = sortedPoints.value
-    return pts.length ? Number(pts[pts.length - 1].y) : 0
-  })
-
   const today = useToday()
   const todayPoint = computed(() => {
     return sortedPoints.value.find((p) => p.date === today.value) || null
@@ -294,35 +289,6 @@ export function usePointsData({
     await save(formatDate(new Date()), val)
   }
 
-  async function incrementWinPoints(increment) {
-    if (!canChange()) return
-    const inc = Number(increment)
-    if (!isFinite(inc)) return
-    const today = formatDate(new Date())
-    const todayMs = dateToMs(today)
-    const idxToday = points.findIndex((p) => dateToMs(p.date) === todayMs)
-
-    let base = 0
-    if (idxToday !== -1) {
-      base = Number(points[idxToday].y) || 0
-    } else {
-      // Only base off a point within the current season — otherwise the
-      // first "+points" of a new season adds on top of last season's final
-      // total instead of starting fresh from zero.
-      const seasonStartMs = dateToMs(seasonStart?.value)
-      let last = null
-      for (const p of sortedPoints.value) {
-        const ms = dateToMs(p.date)
-        if (isFinite(ms) && ms <= todayMs && (!isFinite(seasonStartMs) || ms >= seasonStartMs)) {
-          last = p
-        }
-      }
-      base = last ? Number(last.y) || 0 : 0
-    }
-
-    await save(today, base + inc)
-  }
-
   openSync()
 
   return {
@@ -334,7 +300,6 @@ export function usePointsData({
     liveStatus,
     sortedPoints,
     sortedPointsReverse,
-    currentWinPoints,
     todayPoint,
     todayGain,
     loadPointsFromAPI,
@@ -346,7 +311,6 @@ export function usePointsData({
     clearPoints,
     onImportedRows,
     addWinPoints,
-    incrementWinPoints,
     unsaved,
     isRetrying,
     retryUnsaved,

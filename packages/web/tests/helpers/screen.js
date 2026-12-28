@@ -23,6 +23,16 @@ export function show(component, props = {}) {
       parent: null,
       addEventListener() {},
       getRootNode: () => page,
+      // A <dialog>'s
+      showModal() {
+        this.open = true
+      },
+      close() {
+        this.open = false
+      },
+      focus() {
+        page.focused = this
+      },
       fire(name, details) {
         const listener = this.attrs[`on${name[0].toUpperCase()}${name.slice(1)}`]
         listener({ preventDefault() {}, currentTarget: this, ...details })

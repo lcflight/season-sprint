@@ -1,77 +1,71 @@
 <template>
-  <div class="modal-backdrop" @click.self="emit('close')">
-    <div class="modal">
-      <header class="modal-header">
-        <h3>Import CSV</h3>
-      </header>
-      <section v-if="result" class="modal-body" role="status">
-        <p>
-          <strong
-            >{{ count(result.added) }} imported{{
-              result.skipped.length ? `, ${count(result.skipped.length, 'line')} skipped` : ''
-            }}.</strong
-          >
-        </p>
-        <p v-if="result.skipped.length"> There's no score, or no real date, on {{ listLines(result.skipped) }}. </p>
-      </section>
-      <section v-else-if="question" class="modal-body">
-        <p>
-          <strong>Which date is {{ question.ambiguous }}?</strong>
-          The file doesn't show whether the day or the month comes first. Nothing is imported yet.
-        </p>
-        <div class="order-choices">
-          <button
-            v-for="order in ['day', 'month']"
-            :key="order"
-            type="button"
-            @click="importText(question.text, order)"
-          >
-            {{ written(question.ambiguous, order) }}
-          </button>
-        </div>
-        <p v-if="importError" class="error" role="alert">{{ importError }}</p>
-      </section>
-      <section v-else class="modal-body">
-        <p
-          >Provide a CSV with columns: <strong>date,y</strong> (y = points, whole numbers only). Supported date formats
-          include YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional.
-          Delimiters supported: comma, semicolon, colon, or tab.</p
+  <ModalDialog aria-labelledby="import-title" @close="emit('close')">
+    <header class="modal-header">
+      <h3 id="import-title">Import CSV</h3>
+    </header>
+    <section v-if="result" class="modal-body" role="status">
+      <p>
+        <strong
+          >{{ count(result.added) }} imported{{
+            result.skipped.length ? `, ${count(result.skipped.length, 'line')} skipped` : ''
+          }}.</strong
         >
-        <p>Imported points are added to the ones you have. If a date is in both, the file's points are used.</p>
-        <pre class="example">
+      </p>
+      <p v-if="result.skipped.length"> There's no score, or no real date, on {{ listLines(result.skipped) }}. </p>
+    </section>
+    <section v-else-if="question" class="modal-body">
+      <p>
+        <strong>Which date is {{ question.ambiguous }}?</strong>
+        The file doesn't show whether the day or the month comes first. Nothing is imported yet.
+      </p>
+      <div class="order-choices">
+        <button v-for="order in ['day', 'month']" :key="order" type="button" @click="importText(question.text, order)">
+          {{ written(question.ambiguous, order) }}
+        </button>
+      </div>
+      <p v-if="importError" class="error" role="alert">{{ importError }}</p>
+    </section>
+    <section v-else class="modal-body">
+      <p
+        >Provide a CSV with columns: <strong>date,y</strong> (y = points, whole numbers only). Supported date formats
+        include YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, DD/MM/YYYY, and names like 5 Jan 2025. Header row is optional.
+        Delimiters supported: comma, semicolon, colon, or tab.</p
+      >
+      <p>Imported points are added to the ones you have. If a date is in both, the file's points are used.</p>
+      <pre class="example">
 date,y
 2025-03-01,2
 2025-03-07,5
 2025-03-15,7
 </pre>
-        <div class="dropzone" @dragover.prevent @dragenter.prevent @drop.prevent="onDropCSV">
-          <p>Drag and drop a CSV file here</p>
-          <p>or</p>
-          <input ref="fileInput" type="file" accept=".csv,text/csv" @change="onFilePick" />
-        </div>
-        <label v-if="canWiden" class="import-options">
-          <input type="checkbox" :checked="autoSetSeasonFromImport" @change="onToggleAutoSet" />
-          Widen the season range to fit the imported dates
-        </label>
-        <label class="import-options">
-          <input type="checkbox" :checked="simplifyImport" @change="onToggleSimplify" />
-          Simplify consecutive duplicates
-        </label>
-        <div class="import-hint"
-          >If enabled, consecutive rows with the same y value are collapsed into a single point (keeps the first, skips
-          the rest).</div
-        >
-        <p v-if="importError" class="error" role="alert">{{ importError }}</p>
-      </section>
-      <footer class="modal-footer">
-        <button @click="emit('close')">{{ result ? 'Done' : 'Cancel' }}</button>
-      </footer>
-    </div>
-  </div>
+      <div class="dropzone" @dragover.prevent @dragenter.prevent @drop.prevent="onDropCSV">
+        <p>Drag and drop a CSV file here</p>
+        <p>or</p>
+        <input ref="fileInput" type="file" accept=".csv,text/csv" @change="onFilePick" />
+      </div>
+      <label v-if="canWiden" class="import-options">
+        <input type="checkbox" :checked="autoSetSeasonFromImport" @change="onToggleAutoSet" />
+        Widen the season range to fit the imported dates
+      </label>
+      <label class="import-options">
+        <input type="checkbox" :checked="simplifyImport" @change="onToggleSimplify" />
+        Simplify consecutive duplicates
+      </label>
+      <div class="import-hint"
+        >If enabled, consecutive rows with the same y value are collapsed into a single point (keeps the first, skips
+        the rest).</div
+      >
+      <p v-if="importError" class="error" role="alert">{{ importError }}</p>
+    </section>
+    <footer class="modal-footer">
+      <button @click="emit('close')">{{ result ? 'Done' : 'Cancel' }}</button>
+    </footer>
+  </ModalDialog>
 </template>
 
 <script setup>
 import { ref } from 'vue'
+import ModalDialog from '@/components/modals/ModalDialog.vue'
 import { listLines, readCSV } from '@/utils/csv'
 import { parseFlexibleDate } from '@/utils/date'
 

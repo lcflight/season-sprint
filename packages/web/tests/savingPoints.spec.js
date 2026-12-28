@@ -57,7 +57,6 @@ describe('loading', () => {
     account.give({ '2026-12-20': 21000 }, 'ranked')
     const page = await open()
     expect(page.shown()).toEqual(SAVED)
-    expect(page.currentWinPoints.value).toBe(119000)
     expect(page.sortedPointsReverse.value[0].date).toBe('2026-12-25')
     expect([page.isLoaded.value, page.isAuthenticated.value, page.isLoading.value]).toEqual([true, true, false])
   })
@@ -95,14 +94,6 @@ describe('changing scores', () => {
     expect(account.saved()).toEqual(page.shown())
   })
 
-  it('adds to the last score', async () => {
-    const page = await open()
-    await page.incrementWinPoints(1000)
-    await page.incrementWinPoints(500)
-    expect(account.saved()).toEqual({ ...SAVED, '2026-12-26': 120500 })
-    expect(page.shown()).toEqual(account.saved())
-  })
-
   it('adds or replaces the score of another day', async () => {
     const page = await open()
     await page.addPointAtDate('2026-12-15', 110000)
@@ -114,7 +105,6 @@ describe('changing scores', () => {
   it('ignores what is not a score or a date', async () => {
     const page = await open()
     await page.addWinPoints('abc')
-    await page.incrementWinPoints(NaN)
     await page.addPointAtDate('2026-12-15', 'abc')
     await page.addPointAtDate('someday', 5)
     await page.onSaveEdit({ index: 0, date: '2026-11-20', y: 'abc' })
@@ -212,7 +202,6 @@ describe('changing scores', () => {
   it('changes nothing while looking at a past season', async () => {
     const page = await open({ isReadOnly: ref(true), isPastSeasonDay: () => true })
     await page.addWinPoints(1)
-    await page.incrementWinPoints(1)
     await page.addPointAtDate('2026-12-15', 1)
     await page.onSaveEdit({ index: 0, date: '2026-11-20', y: 1 })
     await page.removePoint(0)

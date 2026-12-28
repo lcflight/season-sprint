@@ -257,6 +257,9 @@ html.app-mode .modal {
   border-radius: 18px 18px 0 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
+html.app-mode dialog.modal {
+  margin: auto auto 0;
+}
 html.app-mode .menu-scrim {
   display: block;
   position: fixed;

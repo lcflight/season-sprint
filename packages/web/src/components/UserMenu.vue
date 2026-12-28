@@ -175,8 +175,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  min-height: 0; /* or it becomes an oval */
   padding: 0;
   border-radius: 999px;
   border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--surface));
@@ -187,6 +188,14 @@ onBeforeUnmount(() => {
     box-shadow 120ms ease,
     border-color 120ms ease,
     transform 120ms ease;
+}
+
+/* Easier to tap */
+@media (max-width: 480px) {
+  .avatar-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .avatar-btn:hover {

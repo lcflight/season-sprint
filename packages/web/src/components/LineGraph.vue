@@ -348,7 +348,7 @@ import ImportModal from '@/components/modals/ImportModal.vue'
 import PointsModal from '@/components/modals/PointsModal.vue'
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['win-points', 'read-only', 'season-goals', 'season-total', 'first-day'])
+const emit = defineEmits(['read-only', 'season-goals', 'season-total', 'first-day'])
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -460,7 +460,6 @@ const {
   isAuthenticated,
   liveStatus,
   sortedPoints,
-  currentWinPoints,
   todayPoint,
   todayGain,
   loadPointsFromAPI,
@@ -472,7 +471,6 @@ const {
   clearPoints,
   onImportedRows,
   addWinPoints,
-  incrementWinPoints,
   unsaved,
   isRetrying,
   retryUnsaved,
@@ -680,22 +678,10 @@ function closePointsModal() {
 // eslint-disable-next-line no-undef
 defineExpose({
   addWinPoints,
-  incrementWinPoints,
   addPointAtDate,
   setGoalWinPoints,
   getGoalWinPoints,
 })
-
-watch(
-  points,
-  () => {
-    emit('win-points', currentWinPoints.value)
-  },
-  { deep: true },
-)
-
-// Also emit when loaded and when points potentially change via import or initial state
-watch(currentWinPoints, (v) => emit('win-points', v))
 
 onMounted(async () => {
   loadSettings()
@@ -706,8 +692,6 @@ onMounted(async () => {
   controlsMounted.value = true
   // Load points from D1
   await reloadScores()
-  // Emit initial after load tick
-  requestAnimationFrame(() => emit('win-points', currentWinPoints.value))
 })
 
 // Re-load data when Clerk auth state changes (e.g. user signs in after mount, or

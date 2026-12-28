@@ -10,7 +10,6 @@
           :seasonGoalOptions="seasonThresholds"
           headerDisclaimer="Based on World Tour wiki thresholds."
           season-controls-to="#season-controls-world-tour"
-          @win-points="onWinPoints"
           @read-only="onReadOnly"
           @season-goals="onSeasonGoals"
           @season-total="(v) => (seasonTotal = v)"
@@ -44,7 +43,7 @@
   </section>
 </template>
 <script>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import LineGraph from '@/components/LineGraph.vue'
 import SetPointsCard from '@/components/SetPointsCard.vue'
 import ScreenTrackerCard from '@/components/ScreenTrackerCard.vue'
@@ -52,7 +51,6 @@ import { useFlags } from '@/composables/useFlags'
 import { useAppMode } from '@/composables/useAppMode'
 import { useScreenTracker } from '@/composables/useScreenTracker'
 import ModeLayout from '@/components/ModeLayout.vue'
-import { useRankInfo } from '@/composables/useRankInfo'
 // worldTourRanks.json is the table for Season 11 and earlier; seasons whose
 // thresholds changed are listed in worldTourRanksBySeason.json.
 import WT_THRESHOLDS from '@/data/worldTourRanks.json'
@@ -62,31 +60,24 @@ export default {
   name: 'WorldTourView',
   components: { LineGraph, SetPointsCard, ScreenTrackerCard, ModeLayout },
   setup() {
-    const winPoints = ref(0)
-    const thresholds = computed(() => WT_THRESHOLDS)
-    const seasonThresholds = WT_THRESHOLDS_BY_SEASON
-    const { rankInfo, toNext, progressPct } = useRankInfo(winPoints, thresholds)
     // Screen tracker test build: shown only to users with the flag on.
     const { flags } = useFlags()
     // Phones can't share their screen, so the app layout leaves the card out.
     const { isApp, inView } = useAppMode()
     const { isSupported } = useScreenTracker()
     const showTracker = computed(() => !!flags.screenTracker && (!isApp.value || isSupported()))
-    return { winPoints, thresholds, seasonThresholds, rankInfo, toNext, progressPct, showTracker, isApp, inView }
+    return { thresholds: WT_THRESHOLDS, seasonThresholds: WT_THRESHOLDS_BY_SEASON, showTracker, isApp, inView }
   },
   data() {
     return {
       readOnly: false,
       firstDay: '', // of the live season
-      seasonTotal: 0, // this season's only, unlike winPoints
+      seasonTotal: 0, // this season's only
       // Season 12+ counts fans (see utils/fans.js); set from the viewed season.
       fans: true,
     }
   },
   methods: {
-    onWinPoints(v) {
-      this.winPoints = Number(v) || 0
-    },
     onReadOnly(v) {
       this.readOnly = !!v
     },

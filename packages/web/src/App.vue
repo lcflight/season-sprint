@@ -55,7 +55,6 @@ import SignInLoading from './components/SignInLoading.vue'
 import SignInView from './components/SignInView.vue'
 import AppBody from './components/AppBody.vue'
 import { ClerkLoading, ClerkLoaded, SignedIn, SignedOut } from '@clerk/vue'
-import { loadSeasonJson } from '@/utils/season'
 import { isClerkEnabled } from '@/services/clerk'
 import { useFlags } from '@/composables/useFlags'
 import { useAppMode } from '@/composables/useAppMode'
@@ -112,29 +111,12 @@ export default {
     return { isApp, showBar, scroller }
   },
   data() {
-    return { seasonInfo: null, clerkEnabled: isClerkEnabled() }
+    return { clerkEnabled: isClerkEnabled() }
   },
   computed: {
     isPublicRoute() {
       return !!this.$route.meta?.public
     },
-    seasonName() {
-      return this.seasonInfo?.name || ''
-    },
-    startDate() {
-      return this.seasonInfo ? new Date(this.seasonInfo.start).toLocaleDateString() : ''
-    },
-    endDate() {
-      return this.seasonInfo ? new Date(this.seasonInfo.end).toLocaleDateString() : ''
-    },
-  },
-  async created() {
-    try {
-      const data = await loadSeasonJson()
-      this.seasonInfo = data?.currentSeason || null
-    } catch (e) {
-      // ignore; banner will just not show
-    }
   },
 }
 </script>
@@ -219,37 +201,16 @@ button:disabled,
   background: color-mix(in oklab, var(--surface) 92%, #000);
 }
 
-.season-banner {
-  max-width: 1000px;
-  margin: 8px auto 0;
-  padding: 10px 14px;
-  border: 1px solid color-mix(in oklab, var(--primary) 20%, var(--surface));
-  border-radius: 10px;
-  background: color-mix(in oklab, var(--surface) 90%, #000);
+/* button.: also on a .btn-ghost, whose own color would win otherwise. */
+button.btn-danger {
+  color: var(--danger);
+  border-color: color-mix(in oklab, var(--danger) 30%, var(--surface));
 }
-.season-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  justify-content: center;
-}
-.season-banner .badge {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
-.season-banner .season-name {
-  color: var(--text-strong);
-  margin: 0 6px;
-}
-.season-banner .dates {
-  color: var(--text-strong);
-}
-.season-banner .disclaimer {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--muted);
+button.btn-danger:hover {
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--surface));
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.45),
+    0 0 0 3px color-mix(in oklab, var(--danger) 30%, transparent);
 }
 
 .container {
@@ -305,6 +266,9 @@ button:disabled,
   padding: 8px 16px;
   color: var(--muted);
   border-top: 1px solid color-mix(in oklab, var(--primary) 20%, var(--surface));
+}
+.site-footer a {
+  color: inherit;
 }
 .site-footer .footer-note {
   margin-top: 6px;
