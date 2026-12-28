@@ -67,7 +67,7 @@
           </svg>
         </button>
       </div>
-      <button type="button" class="btn-primary as-save" :disabled="total === null || !date" @click="save">Save</button>
+      <button type="button" class="btn-primary as-save" :disabled="!canSave" @click="save">Save</button>
     </div>
   </div>
 </template>
@@ -79,6 +79,7 @@ import { computed, onMounted, ref } from 'vue'
 import AppPicker from '@/components/AppPicker.vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
 import { getRankSolidColor } from '@/utils/rankColors'
+import { dayError } from '@/utils/score'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -122,7 +123,10 @@ const total = computed(() => {
   if (badge.value === null) return null
   return fansTotalFromReadout(Number(entry.value), needed.value, badge.value)
 })
+const dateError = computed(() => dayError(date.value, props.minDate, props.today))
+const canSave = computed(() => total.value !== null && !!date.value && !dateError.value)
 const note = computed(() => {
+  if (dateError.value) return dateError.value
   if (props.fans && badge.value === null) return "Your saved scores haven't loaded yet. Choose your badge first."
   if (entry.value === '')
     return props.fans ? 'Type the first number from the World Tour panel.' : 'Type your current total.'
@@ -143,7 +147,7 @@ function erase() {
   entry.value = entry.value.slice(0, -1)
 }
 function save() {
-  if (total.value !== null && date.value) emit('save', { date: date.value, y: total.value })
+  if (canSave.value) emit('save', { date: date.value, y: total.value })
 }
 function onKey(e) {
   if (e.key === 'Escape') return emit('close')

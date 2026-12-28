@@ -3,6 +3,13 @@ import { MAX_WIN_POINTS, WinPointsSchema } from '@season-sprint/shared'
 /** Whether this can be saved as a score: the server's own rule. An empty box ('') can't. */
 export const isScore = (value) => WinPointsSchema.safeParse(value).success
 
+/** Why a score can't be saved on this day, or ''. Days are YYYY-MM-DD; without firstDay any past day is fine. */
+export function dayError(date, firstDay, today) {
+  if (!date) return ''
+  if (today && date > today) return "That day hasn't come yet."
+  return firstDay && date < firstDay ? 'That day is before this season started.' : ''
+}
+
 /** What to say under a score box. Nothing while it's empty. */
 export function scoreError(value) {
   if (value === '' || isScore(value)) return ''

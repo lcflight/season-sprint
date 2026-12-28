@@ -49,6 +49,22 @@ describe('SetPointsCard (computer)', () => {
     expect(emitted).toEqual([])
   })
 
+  it('takes only days of this season, up to today', async () => {
+    const { vm, emitted, html } = start(SetPointsCard, { minDate: '2026-10-20' })
+    vm.customY = 5
+    vm.useCustomDate = true
+    vm.customDate = '2026-10-19'
+    expect(await html()).toContain('before this season started')
+    vm.submit()
+    vm.customDate = '9999-01-01'
+    expect(await html()).toContain('come yet')
+    vm.submit()
+    expect(emitted).toEqual([])
+    vm.customDate = '2026-10-20'
+    vm.submit()
+    expect(emitted).toEqual([['add-at-date', { date: '2026-10-20', y: 5 }]])
+  })
+
   it('takes the plain total in Ranked', () => {
     const { vm, emitted } = start(SetPointsCard)
     vm.customY = ''
@@ -105,6 +121,17 @@ describe('AppAddSheet (phone keypad)', () => {
     expect(vm.note).toBe('= 20,900 this season, -100 today')
     vm.save()
     expect(emitted).toEqual([['save', { date: '2026-12-26', y: 20900 }]])
+  })
+
+  it('takes only days of this season, up to today', () => {
+    const { vm, emitted } = open({ minDate: '2026-10-20' })
+    type(vm, '9500')
+    for (const date of ['2026-12-27', '2026-10-19']) {
+      vm.date = date
+      expect(vm.note).toMatch(/come yet|before this season/)
+      vm.save()
+    }
+    expect(emitted).toEqual([])
   })
 
   it('works with a keyboard', () => {

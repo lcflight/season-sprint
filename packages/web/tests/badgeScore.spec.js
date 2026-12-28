@@ -1,0 +1,69 @@
+// A season total as the badge and points the game shows, and back.
+import { describe, expect, it } from 'vitest'
+import { badgeFromScore, badgeSteps, progressText, scoreFromBadge } from '@/utils/badgeScore'
+import { fansBadgeName, fansReadoutFromTotal, fansTotalFromReadout } from '@/utils/fans'
+import WIN_POINTS from '@/data/worldTourRanks.json'
+import BY_SEASON from '@/data/worldTourRanksBySeason.json'
+
+const FANS = BY_SEASON['Season 12']
+const RANKED = {
+  ranked: true,
+  thresholds: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'].flatMap((metal, m) =>
+    [4, 3, 2, 1].map((tier, i) => ({ badge: `${metal} ${tier}`, points: m * 10000 + i * 2500 })),
+  ),
+}
+const shown = (total, table) => {
+  const at = badgeFromScore(total, table)
+  return `${at.badge} ${progressText(at)}`
+}
+
+it('shows fans as the game does, the same as the fans forms', () => {
+  expect(shown(0, FANS)).toBe('Unranked 0 / 2,000')
+  expect(shown(119000, FANS)).toBe('Gold 3 9,000 / 22,000')
+  expect(shown(444000, FANS)).toBe('Emerald 1 444,000 / 444,000')
+  for (let total = 0; total <= 444000; total += 500) {
+    const { badge, inRank, required } = fansReadoutFromTotal(total)
+    expect(shown(total, FANS)).toBe(`${fansBadgeName(badge)} ${progressText({ value: inRank, of: required })}`)
+    expect(scoreFromBadge(badge, inRank, FANS)).toBe(fansTotalFromReadout(inRank, required, badge))
+  }
+})
+
+it('shows ranked as the game does, where the top badge has no end', () => {
+  expect(shown(0, RANKED)).toBe('Bronze 4 0 / 2,499')
+  expect(shown(22689, RANKED)).toBe('Gold 3 189 / 2,499')
+  expect(shown(51234, RANKED)).toBe('Diamond 1 3,734')
+})
+
+it.each([
+  ['fans', FANS, 444000],
+  ['ranked', RANKED, 60000],
+  ['win points', { thresholds: WIN_POINTS }, 3000],
+])('gives back every total it shows (%s)', (_, table, max) => {
+  for (let total = 0; total <= max; total += Math.ceil(max / 700)) {
+    const { index, value } = badgeFromScore(total, table)
+    expect(scoreFromBadge(index, value, table)).toBe(total)
+  }
+})
+
+describe("a number that doesn't fit", () => {
+  it.each([
+    ['', null],
+    [-1, null],
+    [5.5, null],
+    [22000, 132000],
+    [22001, null],
+  ])('Gold 3 with %s', (value, total) => {
+    expect(scoreFromBadge(10, value, FANS)).toBe(total)
+  })
+  it('ranked stops at 2,499, and the top fans badge takes only its total', () => {
+    expect(scoreFromBadge(0, 2499, RANKED)).toBe(2499)
+    expect(scoreFromBadge(0, 2500, RANKED)).toBeNull()
+    expect(scoreFromBadge(24, 443999, FANS)).toBeNull()
+    expect(scoreFromBadge(24, 444000, FANS)).toBe(444000)
+  })
+  it('there are no badges without a table', () => {
+    expect(badgeSteps({})).toEqual([])
+    expect(badgeFromScore(100, {})).toBeNull()
+    expect(scoreFromBadge(0, 100, {})).toBeNull()
+  })
+})

@@ -3,35 +3,40 @@
     <div class="modal">
       <header class="modal-header">
         <h3>Points</h3>
+        <label v-if="seasonOptions.length > 1" class="season-pick">
+          Season
+          <select :value="season" aria-label="Season" @change="$emit('update:season', $event.target.value)">
+            <option v-for="o in seasonOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+        </label>
       </header>
       <section class="modal-body">
         <p v-if="barError" class="edit-error" role="alert">{{ barError }}</p>
-        <p v-if="!points.length" class="muted">No points yet.</p>
+        <p v-if="readOnly" class="muted">This season has ended, so its scores can't be changed.</p>
+        <p v-if="!sortedPointsReverse.length" class="muted">No points yet.</p>
         <ul class="points-ul" v-else>
           <li v-for="pt in sortedPointsReverse" :key="pt.date">
             <template v-if="editing === pt.date">
               <div class="edit-row">
                 <label>
                   date
-                  <input v-model="editDate" type="date" required />
+                  <input v-model="editDate" type="date" :min="minDate" :max="today" required />
                 </label>
-                <label>
-                  points
-                  <input v-model.number="editY" type="number" min="0" step="1" inputmode="numeric" required />
-                </label>
+                <ScoreInput v-model="editY" :table="table" />
               </div>
               <div class="row-actions">
                 <button class="btn-primary" @click="onSaveEdit" :disabled="!canSaveEdit"> save </button>
                 <button class="btn-ghost" @click="cancelEdit">cancel</button>
               </div>
-              <p v-if="scoreError(editY)" class="edit-error" role="alert">{{ scoreError(editY) }}</p>
+              <p v-if="dateError" class="edit-error" role="alert">{{ dateError }}</p>
             </template>
             <template v-else>
-              <span
-                >({{ pt.date }} , {{ pt.y }} pts)
+              <span class="score">
+                <span class="muted">{{ dayLabel(pt.date) }}</span>
+                <ScoreText :y="pt.y" :table="table" />
                 <span v-if="hiddenDays.get(pt.date)" class="muted">◇ not in points per day</span>
               </span>
-              <div class="row-actions" v-if="!readOnly">
+              <div class="row-actions">
                 <button
                   v-if="hiddenDays.has(pt.date)"
                   class="btn-ghost"
@@ -40,8 +45,10 @@
                 >
                   {{ hiddenDays.get(pt.date) ? 'show bar' : 'hide bar' }}
                 </button>
-                <button class="btn-primary" @click="openEdit(getOriginalIndex(pt))"> edit </button>
-                <button class="btn-ghost" @click="$emit('remove-point', getOriginalIndex(pt))"> remove </button>
+                <template v-if="!readOnly">
+                  <button class="btn-primary" @click="openEdit(getOriginalIndex(pt))"> edit </button>
+                  <button class="btn-ghost" @click="$emit('remove-point', getOriginalIndex(pt))"> remove </button>
+                </template>
               </div>
             </template>
           </li>
@@ -56,14 +63,23 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { isValidDateStr } from '@/utils/date'
-import { isScore, scoreError } from '@/utils/score'
+import { dayLabel, isValidDateStr } from '@/utils/date'
+import { dayError, isScore } from '@/utils/score'
+import ScoreInput from '@/components/ScoreInput.vue'
+import ScoreText from '@/components/ScoreText.vue'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  points: { type: Array, required: true },
-  sortedPointsReverse: { type: Array, required: true },
-  // When true (viewing a past season), the list is view-only: edit/remove hidden.
+  points: { type: Array, required: true }, // all of them: events give a score's place in here
+  sortedPointsReverse: { type: Array, required: true }, // the ones to list, newest first
+  // The listed season's ranks (see utils/badgeScore), and the days a score can be saved on.
+  table: { type: Object, default: () => ({}) },
+  minDate: { type: String, default: '' },
+  today: { type: String, default: '' },
+  // What can be listed, [{ value, label }], and what is.
+  seasonOptions: { type: Array, default: () => [] },
+  season: { type: String, default: '' },
+  // A past season: edit and remove are hidden.
   readOnly: { type: Boolean, default: false },
   // The viewed season's days and what they earned (buildEarnedDays): these have a bar.
   earnedDays: { type: Array, default: () => [] },
@@ -71,7 +87,7 @@ const props = defineProps({
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['close', 'save-edit', 'remove-point', 'set-bar'])
+const emit = defineEmits(['close', 'update:season', 'save-edit', 'remove-point', 'set-bar'])
 
 const hiddenDays = computed(() => new Map(props.earnedDays.filter((d) => d.y).map((d) => [d.date, d.hidden])))
 const toggleBar = (date) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
@@ -81,7 +97,13 @@ const editing = ref('')
 const editDate = ref('')
 const editY = ref(0)
 
-const canSaveEdit = computed(() => isValidDateStr(editDate.value) && isScore(editY.value))
+// A score that's already on such a day can stay there.
+const dateError = computed(() =>
+  editDate.value === editing.value ? '' : dayError(editDate.value, props.minDate, props.today),
+)
+const canSaveEdit = computed(() => isValidDateStr(editDate.value) && !dateError.value && isScore(editY.value))
+// Another season is listed now: its rows and ranks aren't the ones being edited.
+watch([() => props.season, () => props.readOnly], () => (editing.value = ''))
 
 // Another device can change this score while the form is open. Follow it, unless
 // another number was typed here, and close the form if the score is gone.
@@ -117,6 +139,29 @@ function cancelEdit() {
 </script>
 
 <style scoped>
+.modal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.season-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.score {
+  display: grid;
+  gap: 2px;
+}
+.score .muted {
+  font-size: 13px;
+}
+.edit-row {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
 .edit-error {
   width: 100%;
   margin: 0;

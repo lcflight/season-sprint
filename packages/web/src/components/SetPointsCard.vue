@@ -8,8 +8,9 @@
       </label>
     </div>
     <div class="cp-row" v-if="useCustomDate">
-      <input type="date" v-model="customDate" />
+      <input type="date" v-model="customDate" :min="minDate" :max="today" />
     </div>
+    <p v-if="dateError" class="cp-hint cp-error" role="alert">{{ dateError }}</p>
     <!-- Fans (Season 12+ World Tour): the badge first, then the first number of
          the game's "X / Y". The badge says what Y is. -->
     <template v-if="fans">
@@ -58,7 +59,11 @@
       >{{ fans ? hint : scoreError(customY) }}</p
     >
     <div class="cp-row">
-      <button class="btn-primary" @click="submit" :disabled="value === null || (useCustomDate && !customDate)">
+      <button
+        class="btn-primary"
+        @click="submit"
+        :disabled="value === null || (useCustomDate && (!customDate || !!dateError))"
+      >
         {{ useCustomDate ? 'Add' : 'Add for today' }}
       </button>
     </div>
@@ -69,7 +74,7 @@
 import { computed, ref, watch } from 'vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
 import { getRankSolidColor } from '@/utils/rankColors'
-import { isScore, scoreError } from '@/utils/score'
+import { dayError, isScore, scoreError } from '@/utils/score'
 import { useToday } from '@/composables/useToday'
 
 // eslint-disable-next-line no-undef
@@ -78,6 +83,7 @@ const props = defineProps({
   // Season 12+ World Tour: take the badge and fans in it, store the season total.
   fans: { type: Boolean, default: false },
   total: { type: Number, default: 0 }, // saved season total
+  minDate: { type: String, default: '' }, // the season's first day
 })
 
 // eslint-disable-next-line no-undef
@@ -90,6 +96,7 @@ const customDate = ref(today.value)
 watch(today, (now, before) => {
   if (!useCustomDate.value && customDate.value === before) customDate.value = now
 })
+const dateError = computed(() => (useCustomDate.value ? dayError(customDate.value, props.minDate, today.value) : ''))
 const customY = ref('')
 const fansInRank = ref('')
 
@@ -129,7 +136,7 @@ const value = computed(() => {
 function submit() {
   if (value.value === null) return
   if (useCustomDate.value) {
-    if (!customDate.value) return
+    if (!customDate.value || dateError.value) return
     emit('add-at-date', { date: customDate.value, y: value.value })
   } else {
     emit('add-today', { y: value.value })

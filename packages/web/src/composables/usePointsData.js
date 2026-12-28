@@ -4,6 +4,7 @@ import { connectLiveUpdates } from '@/services/liveUpdates'
 import { clearRecordsCache } from '@/services/recordsCache'
 import { createScoreSync, currentUser } from '@/services/scoreSync'
 import { useToday } from '@/composables/useToday'
+import { dayError } from '@/utils/score'
 
 /**
  * Manages the points array and everything that changes it. Changes show at once;
@@ -14,6 +15,8 @@ import { useToday } from '@/composables/useToday'
  * @param {import('vue').Ref<string>} opts.seasonStart
  * @param {import('vue').Ref<string>} opts.seasonEnd
  * @param {import('vue').Ref<boolean>} opts.autoSetSeasonFromImport
+ * @param {import('vue').Ref<string>} [opts.firstDay]  of the live season: no scores before it. '' if unknown
+ * @param {(date: string) => boolean} [opts.isPastSeasonDay]  in a season that has ended: can't be changed
  * @param {(badge: string) => void} [opts.onGoal]  another device changed this mode's goal
  * @param {() => void} [opts.onConnected]  live updates (re)connected: changes may have been missed
  */
@@ -24,13 +27,16 @@ export function usePointsData({
   autoSetSeasonFromImport,
   mode = 'world-tour',
   isReadOnly,
+  firstDay,
+  isPastSeasonDay = () => false,
   onGoal,
   onConnected,
 }) {
   // When viewing a previous (read-only) season, all mutations are inert — the
   // graph still shows that season's data, but nothing can be edited or saved.
-  function canChange() {
-    if (isReadOnly?.value) return false
+  const canChange = () => !isReadOnly?.value && isMine()
+  /** Whether the scores here are still those of whoever is signed in. */
+  function isMine() {
     if (sync.user === currentUser()) return true
     loadPointsFromAPI() // somebody else signed in: what was on screen isn't theirs
     return false
@@ -214,7 +220,7 @@ export function usePointsData({
   async function addPointAtDate(dateStr, yVal) {
     if (!canChange()) return
     if (!isSeasonValid.value) return
-    if (!isValidDateStr(dateStr)) return
+    if (!isValidDateStr(dateStr) || dayError(dayOf(dateStr), firstDay?.value, today.value)) return
     const yNum = Number(yVal)
     if (!isFinite(yNum)) return
     await save(dateStr, yNum)
@@ -228,15 +234,17 @@ export function usePointsData({
   }
 
   async function removePoint(index) {
-    if (!canChange() || !points[index]) return
+    // The list shows its own season, so what the graph shows doesn't matter.
+    if (!points[index] || isPastSeasonDay(points[index].date) || !isMine()) return
     await sync.remove(points[index].date)
   }
 
   async function onSaveEdit({ index, date, y }) {
-    if (!canChange()) return
+    const old = points[index]
+    if (isPastSeasonDay(old?.date ?? date) || !isMine()) return
     const yNum = Number(y)
     if (!isFinite(yNum)) return
-    const old = points[index]
+    if (old?.date !== dayOf(date) && dayError(dayOf(date), firstDay?.value, today.value)) return
     if (old && old.date !== dayOf(date)) {
       await sync.move(old.date, dayOf(date), yNum)
       if (old.bar) await onSetBar({ date: dayOf(date), bar: old.bar })
@@ -246,7 +254,7 @@ export function usePointsData({
   const barError = ref('')
   /** Shows or hides a day in the points-per-day graph. bar: 'shown' | 'hidden' */
   async function onSetBar({ date, bar }) {
-    if (!canChange()) return
+    if (!isMine()) return
     barError.value = ''
     try {
       await sync.setBar(date, bar)

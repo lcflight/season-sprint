@@ -116,7 +116,7 @@
       :total-known="isLoaded && !seasonsMissing"
       :start-of-today="plan.startOfToday"
       :today="todayKey"
-      :min-date="viewedStart"
+      :min-date="firstDay"
       @save="onAddFromSheet"
       @close="adding = false"
     />
@@ -138,12 +138,17 @@
     <!-- Points Modal -->
     <PointsModal
       v-if="showPointsModal"
+      v-model:season="listSeason"
+      :season-options="listOptions"
       :points="points"
-      :sorted-points-reverse="sortedPointsReverse"
-      :read-only="isViewingPastSeason"
-      @save-edit="onSaveEdit"
-      :earned-days="earnedDays"
+      :sorted-points-reverse="listScores"
+      :table="listTable"
+      :min-date="firstDay"
+      :today="todayKey"
+      :read-only="listReadOnly"
+      :earned-days="listEarnedDays"
       :bar-error="barError"
+      @save-edit="onSaveEdit"
       @set-bar="onSetBar"
       @remove-point="removePoint"
       @close="closePointsModal"
@@ -247,20 +252,34 @@
     <AppPointsList
       v-if="isApp"
       v-show="inView('records')"
+      :key="listSeason"
+      :title="listSeason === OTHER_DATES ? 'Records on other dates' : 'Records'"
       :points="points"
-      :sorted-points-reverse="sortedPointsReverse"
-      :read-only="isViewingPastSeason"
-      @save-edit="onSaveEdit"
-      :earned-days="earnedDays"
+      :sorted-points-reverse="listScores"
+      :table="listTable"
+      :min-date="firstDay"
+      :today="todayKey"
+      :read-only="listReadOnly"
+      :earned-days="listEarnedDays"
       :bar-error="barError"
+      @save-edit="onSaveEdit"
       @set-bar="onSetBar"
       @remove-point="removePoint"
     />
+    <button
+      v-if="isApp && (otherCount || listSeason === OTHER_DATES)"
+      v-show="inView('records')"
+      type="button"
+      class="btn-ghost"
+      @click="listSeason = listSeason === OTHER_DATES ? selectedSeasonKey : OTHER_DATES"
+    >
+      {{ listSeason === OTHER_DATES ? 'Back to the season' : `Records on other dates (${otherCount})` }}
+    </button>
 
     <div v-show="inView('records')" class="chart-actions">
       <div class="action-group">
         <button v-if="!isApp" @click="openPointsModal" :disabled="points.length === 0">
-          View points ({{ points.length }})
+          View points ({{ currentCount }})
         </button>
         <button @click="exportCSV" :disabled="points.length === 0"> Export CSV </button>
         <button @click="openImportModal" :disabled="!isAuthenticated || isViewingPastSeason"> Import CSV </button>
@@ -293,6 +312,7 @@ import { useGraphGoal } from '@/composables/useGraphGoal'
 import { useChartSize } from '@/composables/useChartSize'
 import { usePointsData } from '@/composables/usePointsData'
 import { useRecordActions } from '@/composables/useRecordActions'
+import { OTHER_DATES, useScoreList } from '@/composables/useScoreList'
 import { useChartGeometry } from '@/composables/useChartGeometry'
 import GraphDrawing from '@/components/GraphDrawing.vue'
 import GoalControls from '@/components/GoalControls.vue'
@@ -307,7 +327,7 @@ import ImportModal from '@/components/modals/ImportModal.vue'
 import PointsModal from '@/components/modals/PointsModal.vue'
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['win-points', 'read-only', 'season-goals', 'season-total'])
+const emit = defineEmits(['win-points', 'read-only', 'season-goals', 'season-total', 'first-day'])
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -374,6 +394,7 @@ const {
   activeYAxisLabel,
   viewedStart,
   viewedEnd,
+  firstDay,
   overlayStart,
   overlayEnd,
   endIsEstimated,
@@ -417,7 +438,6 @@ const {
   isAuthenticated,
   liveStatus,
   sortedPoints,
-  sortedPointsReverse,
   currentWinPoints,
   todayPoint,
   todayGain,
@@ -443,6 +463,8 @@ const {
   autoSetSeasonFromImport,
   mode: props.mode,
   isReadOnly: isViewingPastSeason,
+  firstDay,
+  isPastSeasonDay: (date) => isPastSeasonDay(date),
   onGoal: (badge) => goalSync.receive(badge),
   onConnected: () => goalSync.sync(),
 })
@@ -456,7 +478,23 @@ const { seasonOptions, overlayOptions, seasonModuleDisabled, seasonDisabledMessa
   overlaySeasonKey,
 })
 
+// The list of saved scores: in a window with its own season choice, or on the phone's
+// Log tab, where it follows the season on screen.
+const {
+  listOptions,
+  listSeason,
+  listScores,
+  listTable,
+  listReadOnly,
+  listEarnedDays,
+  currentCount,
+  otherCount,
+  isPastSeasonDay,
+} = useScoreList({ props, sortedPoints, seasons, currentSeasonKey })
+watch(selectedSeasonKey, (key) => isApp.value && (listSeason.value = key))
+
 watch(isViewingPastSeason, (v) => emit('read-only', v), { immediate: true })
+watch(firstDay, (v) => emit('first-day', v), { immediate: true })
 
 // The goal: picking it, keeping it the same on every device (see useGraphGoal).
 const { goalSync, goalSettled, goalIndex, selectedGoal, chartGoal, onSelectGoal, setGoalWinPoints, getGoalWinPoints } =
@@ -498,7 +536,7 @@ const geometry = useChartGeometry({
   overlayStart,
   overlayEnd,
 })
-const { scaledPoints, requiredPerDayZero, isFromLastDefined, earnedDays } = geometry
+const { scaledPoints, requiredPerDayZero, isFromLastDefined } = geometry
 
 // ── App layout: main screen ──
 const todayKey = useToday()
@@ -589,6 +627,7 @@ function onAddFromSheet({ date, y }) {
 }
 
 function openPointsModal() {
+  listSeason.value = currentSeasonKey.value
   showPointsModal.value = true
 }
 

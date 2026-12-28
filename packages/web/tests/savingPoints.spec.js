@@ -210,7 +210,7 @@ describe('changing scores', () => {
   })
 
   it('changes nothing while looking at a past season', async () => {
-    const page = await open({ isReadOnly: ref(true) })
+    const page = await open({ isReadOnly: ref(true), isPastSeasonDay: () => true })
     await page.addWinPoints(1)
     await page.incrementWinPoints(1)
     await page.addPointAtDate('2026-12-15', 1)
@@ -220,6 +220,33 @@ describe('changing scores', () => {
     await page.onImportedRows([{ date: '2026-12-15', y: 1 }])
     expect(page.shown()).toEqual(SAVED)
     expect(account.saved()).toEqual(SAVED)
+  })
+
+  it("changes this season's scores from the list while the graph shows a past one", async () => {
+    const page = await open({ isReadOnly: ref(true), isPastSeasonDay: (date) => date < '2026-10-20' })
+    await page.onSaveEdit({ index: page.at('2026-12-05'), date: '2026-12-05', y: 99000 })
+    await page.removePoint(page.at('2026-11-20'))
+    expect(account.saved()).toEqual({ '2026-12-05': 99000, '2026-12-25': 119000 })
+  })
+
+  it("doesn't save on a day that hasn't come, or before the season", async () => {
+    const page = await open({ firstDay: ref('2026-10-20') })
+    for (const date of ['2026-12-27', '2027-01-26', '2026-10-19']) {
+      await page.addPointAtDate(date, 5)
+      await page.onSaveEdit({ index: 0, date, y: 5 })
+    }
+    expect(account.saved()).toEqual(SAVED)
+    await page.addPointAtDate('2026-10-20', 5) // its first day
+    expect(account.saved()).toEqual({ ...SAVED, '2026-10-20': 5 })
+  })
+
+  it('can correct a score that was already on such a day', async () => {
+    account.give({ '2027-01-26': 70000 })
+    const page = await open({ firstDay: ref('2026-10-20') })
+    await page.onSaveEdit({ index: page.at('2027-01-26'), date: '2027-01-26', y: 71000 })
+    expect(account.saved()['2027-01-26']).toBe(71000)
+    await page.onSaveEdit({ index: page.at('2027-01-26'), date: '2026-12-26', y: 71000 })
+    expect(account.saved()).toEqual({ ...SAVED, '2026-12-26': 71000 })
   })
 
   it('keeps a new score on screen when the server cannot be reached', async () => {
