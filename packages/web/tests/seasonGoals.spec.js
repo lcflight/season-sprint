@@ -45,6 +45,16 @@ describe('resolveSeasonGoals', () => {
     expect(r.fans).toBe(true)
   })
 
+  it('keeps the table of its own time for a season without a number (#228)', () => {
+    const next = { thresholds: [{ badge: 'Bronze 4', points: 1 }] }
+    const bySeason = { ...WT_BY_SEASON, 'Season 13': next }
+    const seasons = ['Season 11', 'PRIME TIME', 'Season 13', 'ENCORE'].map((name) => ({ key: name, name }))
+    const table = (seasonKey) => resolveSeasonGoals({ ...base, bySeason, seasons, seasonKey }).thresholds
+    expect(table('PRIME TIME')).toBe(WT_BY_SEASON['Season 12'].thresholds)
+    for (const key of ['Season 13', 'ENCORE']) expect(table(key)).toBe(next.thresholds)
+    expect(table('Season 11')).toBe(WT_THRESHOLDS)
+  })
+
   it('keeps the original table and units for earlier seasons', () => {
     for (const key of ['Season 11', 'Season 3', 'Season 0']) {
       const r = resolveSeasonGoals({ ...base, seasonKey: key })

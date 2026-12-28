@@ -5,8 +5,8 @@
 // An entry applies from its season onward: "Season 12" covers Season 12, 13,
 // … until a later entry takes over. Seasons before the first entry use the
 // fallback table. A season whose name has no number (the wiki calls Season 12
-// "PRIME TIME") is treated as current-era and gets the newest entry, so only
-// the old numbered seasons fall back.
+// "PRIME TIME") gets its number from the seasons before it; if that can't be told
+// it gets the newest entry, so only the old numbered seasons fall back.
 
 /** "Season 12" -> 12; null for names without a number. */
 export function seasonNumber(name) {
@@ -37,10 +37,10 @@ function latestEntry(bySeason) {
 }
 
 /** The bySeason entry in force for a season, or null. */
-function entryFor(bySeason, seasonKey) {
+function entryFor(bySeason, seasonKey, seasons) {
   const own = (bySeason || {})[seasonKey]
   if (own) return own
-  const n = seasonNumber(seasonKey)
+  const n = seasonNumber(seasonKey) ?? seasonOrdinal(seasons, seasonKey)
   if (n === null) return latestEntry(bySeason)
   let best = null
   let bestN = -Infinity
@@ -61,14 +61,22 @@ function entryFor(bySeason, seasonKey) {
  * @param {Record<string, {thresholds: Array, note?: string, unit?: string, yAxisLabel?: string, fans?: boolean}>} [opts.bySeason]
  *        per-season tables keyed by the first season they apply to ("Season 12")
  * @param {string} opts.seasonKey  name of the season being viewed
+ * @param {Array<{key: string, name: string}>} [opts.seasons]  every season, oldest first
  * @param {Array} opts.fallback    table for seasons before every bySeason entry
  * @param {string} [opts.fallbackNote] header note for those seasons
  * @param {boolean} [opts.upcoming] the "Upcoming season" placeholder: no
  *        thresholds, but the latest entry's units (it's a newer season)
  * @returns {{ thresholds: Array, note: string, unit: string|null, yAxisLabel: string|null, fans: boolean }}
  */
-export function resolveSeasonGoals({ bySeason, seasonKey, fallback, fallbackNote = '', upcoming = false }) {
-  const own = upcoming ? latestEntry(bySeason) : entryFor(bySeason, seasonKey)
+export function resolveSeasonGoals({
+  bySeason,
+  seasonKey,
+  seasons = [],
+  fallback,
+  fallbackNote = '',
+  upcoming = false,
+}) {
+  const own = upcoming ? latestEntry(bySeason) : entryFor(bySeason, seasonKey, seasons)
   const units = {
     unit: own?.unit || null,
     yAxisLabel: own?.yAxisLabel || null,

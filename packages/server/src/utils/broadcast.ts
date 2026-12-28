@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { Env } from "../index";
+import { inBackground } from "./inBackground";
 
 /**
  * Send an SSE event to all of a user's connected clients via their Durable Object.
@@ -27,10 +28,5 @@ export function broadcast(
     );
   })();
 
-  try {
-    c.executionCtx.waitUntil(promise);
-  } catch {
-    // executionCtx not available (e.g., in tests) — fire and forget
-    void promise;
-  }
+  inBackground(c, promise);
 }

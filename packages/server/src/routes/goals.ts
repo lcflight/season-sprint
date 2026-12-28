@@ -17,8 +17,8 @@ goals.get("/", async (c) => {
 goals.put("/:mode", zValidator("json", SetGoalInputSchema), async (c) => {
   const mode = GameModeSchema.safeParse(c.req.param("mode"));
   if (!mode.success) return c.text("Unknown mode", 404);
-  const { userId, email: cachedEmail } = c.get("auth");
-  const email = await getEmail(userId, c.env, cachedEmail);
+  const { userId } = c.get("auth");
+  const email = await getEmail(c);
 
   const goal = { mode: mode.data, badge: c.req.valid("json").badge };
   await c.get("db").setGoal(userId, email, goal.mode, goal.badge);

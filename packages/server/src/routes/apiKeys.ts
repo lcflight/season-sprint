@@ -8,8 +8,8 @@ import { generateApiKey, hashApiKey, keyPrefix } from "../utils/apiKey";
 const apiKeys = new Hono<Env>();
 
 apiKeys.post("/", zValidator("json", CreateApiKeyInputSchema), async (c) => {
-  const { userId, email: cachedEmail } = c.get("auth");
-  const email = await getEmail(userId, c.env, cachedEmail);
+  const { userId } = c.get("auth");
+  const email = await getEmail(c);
   const db = c.get("db");
 
   const { name } = c.req.valid("json");

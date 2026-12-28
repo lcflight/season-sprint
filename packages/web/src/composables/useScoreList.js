@@ -50,6 +50,7 @@ export function useScoreList({ props, sortedPoints, seasons, currentSeasonKey })
     const { thresholds, fans, unit } = resolveSeasonGoals({
       bySeason: props.seasonGoalOptions,
       seasonKey: listSeason.value,
+      seasons: seasons.value,
       fallback: props.goalOptions,
       upcoming: !!season.value?.upcoming,
     })

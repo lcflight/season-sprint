@@ -22,8 +22,8 @@ records.get("/", async (c) => {
 });
 
 records.post("/", zValidator("json", CreateRecordInputSchema), async (c) => {
-  const { userId, email: cachedEmail } = c.get("auth");
-  const email = await getEmail(userId, c.env, cachedEmail);
+  const { userId } = c.get("auth");
+  const email = await getEmail(c);
   const db = c.get("db");
 
   const { date, winPoints, mode } = c.req.valid("json");
@@ -116,8 +116,8 @@ records.delete("/", async (c) => {
 });
 
 records.post("/bulk", zValidator("json", BulkUpsertInputSchema), async (c) => {
-  const { userId, email: cachedEmail } = c.get("auth");
-  const email = await getEmail(userId, c.env, cachedEmail);
+  const { userId } = c.get("auth");
+  const email = await getEmail(c);
   const db = c.get("db");
 
   const { records: input, mode } = c.req.valid("json");

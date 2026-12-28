@@ -7,7 +7,7 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { getCachedSeasons, scrapeAndStore } from "./services/seasonScraper";
 import { clerkOrDevToken, refuseApiKeys, resolveAuth } from "./middleware/auth";
-import getEmail from "./getEmail";
+import { getCurrentEmail } from "./getEmail";
 import records from "./routes/records";
 import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
@@ -144,8 +144,7 @@ app.post(
   "/me/deletion-requests",
   zValidator("json", CreateDeletionRequestInputSchema),
   async (c) => {
-    const { userId, email: cachedEmail } = c.get("auth");
-    const email = await getEmail(userId, c.env, cachedEmail);
+    const email = await getCurrentEmail(c);
     const { reason } = c.req.valid("json");
     const db = c.get("db");
     const request = await db.createDeletionRequest(email, reason);
