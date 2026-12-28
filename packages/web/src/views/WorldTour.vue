@@ -14,6 +14,7 @@
           @read-only="onReadOnly"
           @season-goals="onSeasonGoals"
           @season-total="(v) => (seasonTotal = v)"
+          @first-day="(v) => (firstDay = v)"
         />
       </template>
       <template #aside>
@@ -29,6 +30,7 @@
           <SetPointsCard
             :fans="fans"
             :total="seasonTotal"
+            :min-date="firstDay"
             :title="fans ? 'Set fans' : 'Set points'"
             @add-at-date="addCustom"
             @add-today="addToday"
@@ -75,6 +77,7 @@ export default {
   data() {
     return {
       readOnly: false,
+      firstDay: '', // of the live season
       seasonTotal: 0, // this season's only, unlike winPoints
       // Season 12+ counts fans (see utils/fans.js); set from the viewed season.
       fans: true,

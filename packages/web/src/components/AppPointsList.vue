@@ -1,23 +1,16 @@
 <template>
   <section class="app-points" aria-labelledby="app-points-title">
-    <h2 id="app-points-title" class="app-group-title">Records</h2>
-    <p v-if="!points.length" class="ap-empty">No records yet. Points you add show up here.</p>
+    <h2 id="app-points-title" class="app-group-title">{{ title }}</h2>
+    <p v-if="readOnly" class="ap-hint">This season has ended, so its scores can't be changed.</p>
+    <p v-if="!sortedPointsReverse.length" class="ap-empty">No records yet. Points you add show up here.</p>
     <ul v-else class="ap-list">
       <li v-for="pt in sortedPointsReverse" :key="pt.date">
         <form v-if="editing === pt.date" class="ap-edit" @submit.prevent="save(pt)">
           <div class="ap-fields">
-            <input v-model="editDate" type="date" required aria-label="Date" />
-            <input
-              v-model.number="editY"
-              type="number"
-              min="0"
-              step="1"
-              inputmode="numeric"
-              required
-              aria-label="Season total"
-            />
+            <input v-model="editDate" type="date" :min="minDate" :max="today" required aria-label="Date" />
           </div>
-          <p v-if="scoreError(editY)" class="ap-error" role="alert">{{ scoreError(editY) }}</p>
+          <ScoreInput v-model="editY" :table="table" />
+          <p v-if="dateError" class="ap-error" role="alert">{{ dateError }}</p>
           <div class="ap-fields">
             <button type="submit" class="btn-primary" :disabled="!canSave">Save</button>
             <button type="button" class="btn-ghost" @click="editing = ''">Cancel</button>
@@ -32,8 +25,8 @@
           </template>
         </form>
         <button v-else type="button" class="ap-row" :disabled="readOnly" @click="open(pt)">
-          <span>{{ label(pt.date) }}</span>
-          <span class="ap-value">{{ Number(pt.y).toLocaleString() }}</span>
+          <span>{{ dayLabel(pt.date) }}</span>
+          <ScoreText class="ap-value" :y="pt.y" :table="table" />
         </button>
       </li>
     </ul>
@@ -44,14 +37,21 @@
 // The Log tab's record list: tap a row to edit or delete it. The browser layout
 // uses PointsModal; both emit the same events.
 import { computed, ref, watch } from 'vue'
-import { isValidDateStr } from '@/utils/date'
-import { isScore, scoreError } from '@/utils/score'
+import { dayLabel, isValidDateStr } from '@/utils/date'
+import { dayError, isScore } from '@/utils/score'
+import ScoreInput from '@/components/ScoreInput.vue'
+import ScoreText from '@/components/ScoreText.vue'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  points: { type: Array, required: true },
-  sortedPointsReverse: { type: Array, required: true },
-  readOnly: { type: Boolean, default: false },
+  points: { type: Array, required: true }, // all of them: events give a score's place in here
+  sortedPointsReverse: { type: Array, required: true }, // the ones to list, newest first
+  // The listed season's ranks (see utils/badgeScore), and the days a score can be saved on.
+  table: { type: Object, default: () => ({}) },
+  minDate: { type: String, default: '' },
+  today: { type: String, default: '' },
+  title: { type: String, default: 'Records' },
+  readOnly: { type: Boolean, default: false }, // a past season
   // The viewed season's days and what they earned (buildEarnedDays): these have a bar.
   earnedDays: { type: Array, default: () => [] },
   barError: { type: String, default: '' },
@@ -65,7 +65,16 @@ const toggleBar = (date) => emit('set-bar', { date, bar: hiddenDays.value.get(da
 const editing = ref('')
 const editDate = ref('')
 const editY = ref(0)
-const canSave = computed(() => isValidDateStr(editDate.value) && isScore(editY.value))
+// A score that's already on such a day can stay there.
+const dateError = computed(() =>
+  editDate.value === editing.value ? '' : dayError(editDate.value, props.minDate, props.today),
+)
+const canSave = computed(() => isValidDateStr(editDate.value) && !dateError.value && isScore(editY.value))
+// A past season is listed now: nothing here can be saved.
+watch(
+  () => props.readOnly,
+  () => (editing.value = ''),
+)
 
 // Another device can change this score while the form is open. Follow it, unless
 // another number was typed here, and close the form if the score is gone.
@@ -76,19 +85,6 @@ watch(
     else if (editY.value === before) editY.value = y
   },
 )
-
-// Dates are plain YYYY-MM-DD days, so format them in UTC to avoid shifting a day.
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-function label(date) {
-  const d = new Date(`${date}T00:00:00Z`)
-  return Number.isNaN(d.getTime()) ? date : dayFormat.format(d)
-}
 
 const indexOf = (pt) => props.points.findIndex((p) => p.date === pt.date && p.y === pt.y)
 
@@ -124,7 +120,8 @@ function remove(pt) {
   width: 100%;
   min-height: 48px;
   justify-content: space-between;
-  padding: 0 14px;
+  gap: 12px;
+  padding: 6px 14px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -137,10 +134,11 @@ function remove(pt) {
 .ap-row:disabled {
   opacity: 1;
 }
+.ap-row > :first-child {
+  flex: none;
+}
 .ap-value {
-  color: var(--text-strong);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  justify-content: flex-end;
 }
 .ap-edit {
   display: grid;
@@ -165,7 +163,7 @@ function remove(pt) {
   color: var(--danger, #e5484d);
 }
 .ap-hint {
-  margin: 0;
+  margin: 0 0 6px;
   font-size: 13px;
   color: var(--muted);
 }

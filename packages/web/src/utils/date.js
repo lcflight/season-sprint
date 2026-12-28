@@ -105,6 +105,20 @@ export function formatDate(d) {
   return `${y}-${m}-${da}`
 }
 
+// Days are plain YYYY-MM-DD, so they're formatted in UTC to avoid shifting one.
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+/** "Sun, Dec 20, 2026", the way this device writes dates. */
+export function dayLabel(day) {
+  const d = new Date(`${day}T00:00:00Z`)
+  return Number.isNaN(d.getTime()) ? day : dayFormat.format(d)
+}
+
 export function msToDateInput(ms) {
   return formatDate(new Date(ms))
 }

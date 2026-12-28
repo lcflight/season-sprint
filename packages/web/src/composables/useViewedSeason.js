@@ -69,6 +69,11 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.start
     return awaitingNewSeason.value ? msToDateInput(currentSeason.value.startMs) : seasonStart.value
   })
+  // The first day a new score can be on: the live season's, also while a past one is on screen.
+  const firstDay = computed(() => {
+    const s = currentSeason.value
+    return s ? s.start || msToDateInput(s.startMs) : ''
+  })
   const viewedEnd = computed(() => {
     if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.end
     return awaitingNewSeason.value ? '9999-12-31' : seasonEnd.value
@@ -142,6 +147,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
     activeYAxisLabel,
     viewedStart,
     viewedEnd,
+    firstDay,
     overlayStart,
     overlayEnd,
     endIsEstimated,

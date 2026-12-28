@@ -519,11 +519,11 @@ describe('actions', () => {
 
     it('all of them with scores this season', async () => {
       await open()
-      expect(await enabled()).toEqual(['View points (8)', 'Export CSV', 'Import CSV', 'Clear'])
+      expect(await enabled()).toEqual(['View points (5)', 'Export CSV', 'Import CSV', 'Clear'])
     })
     it('only looking and exporting in a past season', async () => {
       await look(await open(), 'Season 11')
-      expect(await enabled()).toEqual(['View points (8)', 'Export CSV'])
+      expect(await enabled()).toEqual(['View points (5)', 'Export CSV'])
     })
     it('only importing without scores', async () => {
       account.reset()
