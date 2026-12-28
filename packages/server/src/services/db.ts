@@ -455,9 +455,9 @@ export class DbService {
 
   // ── Deletion requests ────────────────────────────────────────────────────
 
-  async createDeletionRequest(email: string, reason?: string) {
+  async createDeletionRequest(clerkUserId: string, email: string, reason?: string) {
     return await this.prisma.deletionRequest.create({
-      data: { email, reason },
+      data: { clerkUserId, email, reason },
       select: { id: true, email: true, reason: true, createdAt: true },
     });
   }

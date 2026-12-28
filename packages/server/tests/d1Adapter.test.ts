@@ -47,7 +47,7 @@ describe("text that looks like a date", () => {
   it("is kept as written in a deletion request, next to ordinary ones", async () => {
     const reasons = ["moving on", ...DATE_LIKE, undefined];
     for (const reason of reasons) {
-      const made = await db.createDeletionRequest(EMAIL, reason);
+      const made = await db.createDeletionRequest("clerk-1", EMAIL, reason);
       expect(made.reason).toBe(reason ?? null);
       // Whichever row comes first decides the guess, so look after each one.
       await db.listDeletionRequests();
