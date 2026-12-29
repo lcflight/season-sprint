@@ -705,7 +705,7 @@ try {
       reloadScores()
     }
   })
-} catch (_) {
+} catch {
   // Clerk not available (e.g. dev mode)
 }
 </script>

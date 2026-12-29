@@ -17,7 +17,7 @@ pnpm workspace; every package lives under `packages/*`.
 
 | Package | What it is | Stack |
 |---------|-----------|-------|
-| [`web`](packages/web) | The main app at `app.seasonsprint.com`; also installs to a phone's Home Screen | Vue 3 (Vite, JavaScript), Vitest |
+| [`web`](packages/web) | The main app at `app.seasonsprint.com`; also installs to a phone's Home Screen | Vue 3 (Vite, moving to TypeScript), Vitest |
 | [`server`](packages/server) | The API, live updates and database | Cloudflare Worker, Hono, Prisma, D1 (SQLite), Durable Objects, Clerk |
 | [`shared`](packages/shared) | The shape of every request body, used by both `web` and `server` | TypeScript, zod |
 | [`landing`](packages/landing) | Marketing site (`www`) | Static HTML/CSS/JS |
@@ -70,7 +70,7 @@ Every pull request must pass these before it can merge into `main`:
 
 | Check | What it runs |
 |-------|--------------|
-| `lint` | `pnpm -F web run lint --no-fix`, `pnpm -F web run format:check`, `pnpm -F server run lint`, `pnpm -F server run typecheck` |
+| `lint` | `pnpm -F web run lint --no-fix`, `pnpm -F web run format:check`, `pnpm -F web run typecheck`, `pnpm -F server run lint`, `pnpm -F server run typecheck` |
 | `test` | `pnpm -F web run test`, `pnpm -F server run test` |
 | `build` | `pnpm -F web run build` |
 | `Workers Builds` | Cloudflare builds the server |

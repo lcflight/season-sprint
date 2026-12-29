@@ -6,9 +6,10 @@
     "serve": "vite",
     "build": "vite build",
     "dev": "pnpm serve",
-    "lint": "eslint --fix --ext .js,.mjs,.vue .",
-    "format": "prettier --write \"*.{js,mjs}\" \"{src,tests,scripts}/**/*.{js,mjs,vue,css}\"",
-    "format:check": "prettier --check \"*.{js,mjs}\" \"{src,tests,scripts}/**/*.{js,mjs,vue,css}\"",
+    "lint": "eslint --fix --ext .js,.mjs,.ts,.vue .",
+    "format": "prettier --write \"*.{js,mjs}\" \"{src,tests,scripts}/**/*.{js,mjs,ts,vue,css}\"",
+    "format:check": "prettier --check \"*.{js,mjs}\" \"{src,tests,scripts}/**/*.{js,mjs,ts,vue,css}\"",
+    "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
@@ -19,16 +20,16 @@
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "eslint": "^8.57.1",
-    "eslint-plugin-vue": "^8.7.1",
-    "globals": "^16.5.0",
-    "jiti": "^2.7.0",
+    "eslint-plugin-vue": "^9.33.0",
     "prettier": "3.10.3",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.6",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.4.5"
   },
   "eslintConfig": {
     "root": true,
@@ -41,11 +42,38 @@
       "eslint:recommended"
     ],
     "parserOptions": {
+      "parser": "@typescript-eslint/parser",
       "ecmaVersion": "latest",
       "sourceType": "module"
     },
     "rules": {
       "no-extra-semi": "off"
-    }
+    },
+    "overrides": [
+      {
+        "files": [
+          "*.ts"
+        ],
+        "extends": [
+          "plugin:@typescript-eslint/recommended"
+        ],
+        "rules": {
+          "no-undef": "off"
+        }
+      },
+      {
+        "files": [
+          "*.vue"
+        ],
+        "plugins": [
+          "@typescript-eslint"
+        ],
+        "rules": {
+          "no-unused-vars": "off",
+          "@typescript-eslint/no-unused-vars": "error",
+          "@typescript-eslint/no-explicit-any": "error"
+        }
+      }
+    ]
   }
 }

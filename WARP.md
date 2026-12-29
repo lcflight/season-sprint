@@ -22,6 +22,7 @@ Web app (packages/web)
 - Dev server (hot reload): pnpm -F web run serve
 - Build for production: pnpm -F web run build
 - Lint: pnpm -F web run lint
+- Check types: pnpm -F web run typecheck
 - Run all tests (CI mode): pnpm -F web run test
 - Watch tests interactively: pnpm -F web exec vitest
 - Run a single test file: pnpm -F web exec vitest run tests/file.spec.js
@@ -34,7 +35,8 @@ Cloudflare Worker API (packages/server)
 
 Notes
 - packages/web/vite.config.mjs configures the build, the dev server and the tests, with alias @ -> src. Tests run in Node; *OnScreen.spec.js files get a small stand-in for the page
-- ESLint config is embedded in packages/web/package.json and uses plugin:vue/vue3-essential and eslint:recommended
+- ESLint config is embedded in packages/web/package.json and uses plugin:vue/vue3-essential, eslint:recommended and, for .ts files, plugin:@typescript-eslint/recommended
+- New files in packages/web/src are TypeScript: .ts, and <script setup lang="ts"> for components. Avoid any, and take request types from @season-sprint/shared
 - Auth/UI dependencies in web include @clerk/vue and @clerk/themes
 - The server uses Hono v4 on Cloudflare Workers with Wrangler. When instantiating Hono, bind environment types as per the server README:
   - Hono<{ Bindings: CloudflareBindings }>
