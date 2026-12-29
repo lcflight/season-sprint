@@ -152,3 +152,13 @@ describe("Admin (#233)", () => {
     expect((await db.listFlags())[0].description).toBe("New");
   });
 });
+
+it("only takes days that exist, written as 2026-12-01", async () => {
+  for (const date of ["2026-02-29", "2026-13-01", "2026-12-1", "2026-12-01T00:00:00Z", "", undefined, null, 5]) {
+    const score = { date, winPoints: 1 };
+    expect((await call("POST", "/me/records", score)).status).toBe(400);
+    expect((await call("POST", "/me/records/bulk", { records: [score] })).status).toBe(400);
+  }
+  expect(await db.getUserRecords("ann")).toEqual([]);
+  expect((await save("2028-02-29")).status).toBe(200);
+});
