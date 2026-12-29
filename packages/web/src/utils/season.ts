@@ -1,5 +1,5 @@
 // The season list from the server, or the last one this browser got from it.
-import type { SeasonList } from './types'
+import type { SeasonsAnswer } from '@season-sprint/shared'
 import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
 
 // The same for everyone, so not kept per user.
@@ -11,14 +11,14 @@ const isLocalDevHost =
 
 const API_BASE = process.env.VUE_APP_API_BASE_URL || (isLocalDevHost ? 'http://localhost:8787' : '')
 
-const hasSeasons = (data: Partial<SeasonList> | null): data is SeasonList =>
+const hasSeasons = (data: Partial<SeasonsAnswer> | null): data is SeasonsAnswer =>
   Array.isArray(data?.seasons) && data.seasons.length > 0
 
 /** Throws if the server can't be reached and this browser never had a list. */
-export async function loadSeasonJson(signal?: AbortSignal): Promise<SeasonList> {
+export async function loadSeasonJson(signal?: AbortSignal): Promise<SeasonsAnswer> {
   try {
     const res = await fetch(`${API_BASE}/seasons`, { signal })
-    const data: Partial<SeasonList> | null = res.ok ? await res.json() : null
+    const data: Partial<SeasonsAnswer> | null = res.ok ? await res.json() : null
     if (hasSeasons(data)) {
       saveStateWithKey(LAST_KEY, data)
       return data
@@ -26,7 +26,7 @@ export async function loadSeasonJson(signal?: AbortSignal): Promise<SeasonList> 
   } catch {
     // Go by the last list.
   }
-  const last = loadStateWithKey(LAST_KEY) as Partial<SeasonList> | null
+  const last = loadStateWithKey(LAST_KEY) as Partial<SeasonsAnswer> | null
   if (hasSeasons(last)) return last
   throw new Error("Couldn't load the seasons")
 }

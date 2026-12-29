@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 process.env.VUE_APP_API_BASE_URL = 'https://api.test'
 const clerk = vi.hoisted(() => ({ getAuthToken: vi.fn(async () => 'tok') }))
-vi.mock('@/services/clerk.js', () => clerk)
+vi.mock('@/services/clerk', () => clerk)
 const fetch = vi.fn()
 vi.stubGlobal('fetch', fetch)
 const api = await import('@/services/api')
