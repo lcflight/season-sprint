@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { CreateApiKeyInputSchema } from "@season-sprint/shared";
+import type { ApiKeyInfo, CreateApiKeyAnswer, RevokeApiKeyAnswer } from "@season-sprint/shared";
 import type { Env } from "../index";
+import type { Answer } from "../utils/answer";
 import getEmail from "../getEmail";
 import { generateApiKey, hashApiKey, keyPrefix } from "../utils/apiKey";
 
@@ -25,7 +27,7 @@ apiKeys.post("/", zValidator("json", CreateApiKeyInputSchema), async (c) => {
 
   const record = await db.createApiKey(userId, email, name, hash, prefix);
 
-  return c.json({ ...record, key: rawKey });
+  return c.json({ ...record, key: rawKey }) satisfies Answer<CreateApiKeyAnswer>;
 });
 
 apiKeys.get("/", async (c) => {
@@ -33,7 +35,7 @@ apiKeys.get("/", async (c) => {
   const db = c.get("db");
 
   const keys = await db.listApiKeys(userId);
-  return c.json(keys);
+  return c.json(keys) satisfies Answer<ApiKeyInfo[]>;
 });
 
 apiKeys.delete("/:id", async (c) => {
@@ -46,7 +48,7 @@ apiKeys.delete("/:id", async (c) => {
     return c.text("Not found", 404);
   }
 
-  return c.json({ revoked: true });
+  return c.json({ revoked: true }) satisfies Answer<RevokeApiKeyAnswer>;
 });
 
 export default apiKeys;

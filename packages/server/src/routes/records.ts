@@ -5,7 +5,15 @@ import {
   UpdateRecordInputSchema,
   BulkUpsertInputSchema,
 } from "@season-sprint/shared";
+import type {
+  BulkUpsertAnswer,
+  CreateRecordAnswer,
+  DeleteAllRecordsAnswer,
+  DeleteRecordAnswer,
+  SavedRecord,
+} from "@season-sprint/shared";
 import type { Env } from "../index";
+import type { Answer } from "../utils/answer";
 import getEmail from "../getEmail";
 import { parseDate } from "../utils/parseDate";
 import { broadcast } from "../utils/broadcast";
@@ -18,7 +26,7 @@ records.get("/", async (c) => {
 
   const mode = c.req.query("mode") ?? "world-tour";
   const result = await db.getUserRecords(userId, mode);
-  return c.json(result);
+  return c.json(result) satisfies Answer<SavedRecord[]>;
 });
 
 records.post("/", zValidator("json", CreateRecordInputSchema), async (c) => {
@@ -44,7 +52,7 @@ records.post("/", zValidator("json", CreateRecordInputSchema), async (c) => {
     userEmail: email,
     userId,
     record,
-  });
+  }) satisfies Answer<CreateRecordAnswer>;
 });
 
 records.put("/:id", async (c) => {
@@ -85,7 +93,7 @@ records.put("/:id", async (c) => {
 
   broadcast(c, userId, "record:upsert", updated);
 
-  return c.json(updated);
+  return c.json(updated) satisfies Answer<SavedRecord>;
 });
 
 records.delete("/:id", async (c) => {
@@ -100,7 +108,7 @@ records.delete("/:id", async (c) => {
 
   broadcast(c, userId, "record:delete", { id, mode: deleted.mode });
 
-  return c.json({ deleted: true });
+  return c.json({ deleted: true }) satisfies Answer<DeleteRecordAnswer>;
 });
 
 records.delete("/", async (c) => {
@@ -112,7 +120,7 @@ records.delete("/", async (c) => {
 
   broadcast(c, userId, "record:delete-all", { mode });
 
-  return c.json({ deleted: count });
+  return c.json({ deleted: count }) satisfies Answer<DeleteAllRecordsAnswer>;
 });
 
 records.post("/bulk", zValidator("json", BulkUpsertInputSchema), async (c) => {
@@ -135,7 +143,7 @@ records.post("/bulk", zValidator("json", BulkUpsertInputSchema), async (c) => {
     mode: resolvedMode,
   });
 
-  return c.json({ records: result });
+  return c.json({ records: result }) satisfies Answer<BulkUpsertAnswer>;
 });
 
 export default records;

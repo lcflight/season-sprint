@@ -1,5 +1,7 @@
 import { Hono } from "hono";
+import type { MyFlagsAnswer } from "@season-sprint/shared";
 import type { Env } from "../index";
+import type { Answer } from "../utils/answer";
 import { isAdmin } from "../middleware/admin";
 
 const flags = new Hono<Env>();
@@ -14,7 +16,7 @@ flags.get("/", async (c) => {
     isAdmin(c),
   ]);
 
-  return c.json({ flags: resolved, isAdmin: admin });
+  return c.json({ flags: resolved, isAdmin: admin }) satisfies Answer<MyFlagsAnswer>;
 });
 
 export default flags;

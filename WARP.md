@@ -7,7 +7,7 @@ Repository overview
 - Packages:
   - packages/web: Vue 3 app (Vite 8), Vitest for tests, ESLint
   - packages/server: Cloudflare Worker using Hono (TypeScript), built/run via Wrangler
-  - packages/shared: zod schemas for request bodies, used by web and server
+  - packages/shared: zod schemas for request bodies and types for the answers, used by web and server
   - packages/landing: the marketing site
 
 Conventions
@@ -44,5 +44,5 @@ Notes
 High-level architecture
 - packages/web (frontend): SPA built with Vue 3 and Vite. Module alias @ points to src for clean imports. Testing uses Vitest. Linting uses ESLint v8 and eslint-plugin-vue.
 - packages/server (backend/edge): Cloudflare Worker powered by Hono, configured and run via Wrangler. TypeScript compiler options target ESNext with Bundler resolution and JSX via hono/jsx for any server-side templating. CloudflareBindings types can be generated with Wrangler and passed to Hono’s generic to get strongly-typed environment bindings.
-- The web app calls the Worker's API. Both build against packages/shared, which defines the request bodies.
+- The web app calls the Worker's API. Both build against packages/shared, which defines the request bodies and the answers.
 

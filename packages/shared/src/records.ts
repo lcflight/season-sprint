@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GameModeSchema } from "./gameMode";
+import { GameModeSchema, type GameMode } from "./gameMode";
 
 /** Date-only wire format used everywhere records are sent, e.g. "2026-03-01". */
 const DateStringSchema = z.iso.date();
@@ -42,3 +42,35 @@ export const BulkUpsertInputSchema = z.object({
   mode: GameModeSchema.optional(),
 });
 export type BulkUpsertInput = z.infer<typeof BulkUpsertInputSchema>;
+
+/** A saved score. `date` is midnight UTC of its day. GET /me/records answers a list, newest first. */
+export interface SavedRecord {
+  id: string;
+  date: string;
+  winPoints: number;
+  mode: GameMode;
+  bar: BarChoice;
+}
+
+/** POST /me/records answer. */
+export interface CreateRecordAnswer {
+  message: string;
+  userEmail: string;
+  userId: string;
+  record: SavedRecord;
+}
+
+/** POST /me/records/bulk answer. */
+export interface BulkUpsertAnswer {
+  records: SavedRecord[];
+}
+
+/** DELETE /me/records/:id answer. */
+export interface DeleteRecordAnswer {
+  deleted: true;
+}
+
+/** DELETE /me/records answer: how many. */
+export interface DeleteAllRecordsAnswer {
+  deleted: number;
+}
