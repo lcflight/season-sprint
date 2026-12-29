@@ -1,9 +1,10 @@
 // CSV utilities: import/export points [ { date: 'YYYY-MM-DD', y: number } ]
 // Pure functions, no DOM. Returns normalized data.
-import { dateOrder, parseFlexibleDate, formatDate } from './date'
+import { dateOrder, parseFlexibleDate, formatDate, type DateOrder } from './date'
+import type { Point } from './types'
 import { isScore } from './score'
 
-export function detectDelimiter(lines) {
+export function detectDelimiter(lines: string[]): string {
   const sample = lines.slice(0, Math.min(5, lines.length))
   const delims = [',', ';', '\t', ':']
   let delim = ','
@@ -18,8 +19,8 @@ export function detectDelimiter(lines) {
   return delim
 }
 
-export function splitCSVLine(s, delim) {
-  const out = []
+export function splitCSVLine(s: string, delim: string): string[] {
+  const out: string[] = []
   let cur = ''
   let inQuotes = false
   for (let i = 0; i < s.length; i++) {
@@ -54,12 +55,8 @@ const EUROPEAN_NUMBER = /,\d\d?$|^\d{1,3}(\.\d{3})+$/
  *
  * If nothing in the file tells the day from the month in dates like 11/12/2026, the
  * answer is only { ambiguous }, such a date. Ask, and call again with `order`.
- *
- * @param {string} text
- * @param {'day'|'month'} [order]
- * @returns {{ rows: Array<{date: string, y: number}>, skipped: number[] } | { ambiguous: string }}
  */
-export function readCSV(text, order) {
+export function readCSV(text: string, order?: DateOrder): { rows: Point[]; skipped: number[] } | { ambiguous: string } {
   let t = text || ''
   if (t.charCodeAt(0) === 0xfeff) t = t.slice(1) // strip BOM
   const rawLines = t.split(/\r?\n/)
@@ -77,14 +74,14 @@ export function readCSV(text, order) {
   }
   if (found === 'unknown' && !order) {
     // 11/11/2026 is the same day either way.
-    const day = (s, first) => parseFlexibleDate(s, first).getTime()
+    const day = (s: string, first: DateOrder) => parseFlexibleDate(s, first).getTime()
     const ambiguous = table.map((l) => l.fields[0]).find((s) => dateOrder([s]) && day(s, 'day') !== day(s, 'month'))
     if (ambiguous) return { ambiguous }
   }
   const dayOrMonth = found === 'unknown' ? order : found
-  const rows = []
-  const skipped = []
-  const unusable = []
+  const rows: Point[] = []
+  const skipped: number[] = []
+  const unusable: number[] = []
   let columns = 2
   table.forEach(({ number, fields }, i) => {
     const [dstr, ystr = ''] = fields
@@ -110,12 +107,12 @@ export function readCSV(text, order) {
 }
 
 /** "line 4", "lines 4, 7", "lines 1, 2, 3, 4, 5 and 3 more" */
-export function listLines(numbers) {
+export function listLines(numbers: number[]): string {
   const more = numbers.length > 5 ? ` and ${numbers.length - 5} more` : ''
   return `line${numbers.length > 1 ? 's' : ''} ${numbers.slice(0, 5).join(', ')}${more}`
 }
 
-export function buildCSV(points) {
+export function buildCSV(points: Point[]): string {
   const header = 'date,y\n'
   const rows = points.map((p) => `${p.date},${p.y}`).join('\n')
   return header + rows + '\n'

@@ -1,16 +1,19 @@
 // Date utilities (pure) for local, date-only handling
 // All functions assume date strings like YYYY-MM-DD unless parsing flexible formats.
 
+/** Which comes first in dates like 11/12/2026. */
+export type DateOrder = 'day' | 'month'
+
 const MONTHS = 'january february march april may june july august september october november december'.split(' ')
 
 /** 0-11 for a full or shortened name ("Sept", "Sep."), -1 if there is no such month. */
-function monthNameToNum(name) {
+function monthNameToNum(name: string): number {
   const short = name.toLowerCase().replace(/\.$/, '')
   return MONTHS.findIndex((month) => month.startsWith(short))
 }
 
 /** That day in local time; an invalid date if it doesn't exist, like 31 February. */
-function realDay(y, month, day) {
+function realDay(y: number, month: number, day: number): Date {
   const d = new Date(y, month, day)
   return d.getMonth() === month && d.getDate() === day ? d : new Date(NaN)
 }
@@ -22,8 +25,8 @@ const NUMERIC_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/
  * 'day', 'month', 'mixed' if they contradict each other, 'unknown' if any could be
  * either, or null if there are none.
  */
-export function dateOrder(strings) {
-  const dates = strings.map((s) => NUMERIC_DATE.exec(s.trim())).filter(Boolean)
+export function dateOrder(strings: string[]): DateOrder | 'mixed' | 'unknown' | null {
+  const dates = strings.map((s) => NUMERIC_DATE.exec(s.trim())).filter((m) => m !== null)
   const dayFirst = dates.some((m) => +m[1] > 12)
   const monthFirst = dates.some((m) => +m[2] > 12)
   if (dayFirst && monthFirst) return 'mixed'
@@ -32,7 +35,7 @@ export function dateOrder(strings) {
 }
 
 /** `order` ('day' or 'month') settles dates like 11/12/2026, which are month-first otherwise. */
-export function parseFlexibleDate(str, order) {
+export function parseFlexibleDate(str: unknown, order?: DateOrder | null): Date {
   if (str instanceof Date) return new Date(str.getFullYear(), str.getMonth(), str.getDate())
   if (typeof str !== 'string') return new Date(NaN)
   const s = str.trim()
@@ -47,13 +50,13 @@ export function parseFlexibleDate(str, order) {
   // 2) DD-MM-YYYY or MM-DD-YYYY (disambiguate by values)
   m = s.match(NUMERIC_DATE)
   if (m) {
-    let a = +m[1],
-      b = +m[2],
-      y = +m[3]
+    const a = +m[1],
+      b = +m[2]
+    let y = +m[3]
     if (y < 100) y += 2000
     // if a > 12, it's definitely day-first
     // else it's month-first, or ambiguous: default to month-first
-    let mo, da
+    let mo: number, da: number
     if (order === 'day' || (order !== 'month' && a > 12)) {
       da = a
       mo = b
@@ -81,22 +84,23 @@ export function parseFlexibleDate(str, order) {
   return new Date(NaN)
 }
 
-export function parseDateLocal(str) {
+export function parseDateLocal(str: unknown): Date {
   const d = parseFlexibleDate(str)
   if (isNaN(d.getTime())) return d
   return new Date(d.getFullYear(), d.getMonth(), d.getDate())
 }
 
-export function isValidDateStr(str) {
+export function isValidDateStr(str: unknown): boolean {
   const d = parseFlexibleDate(str)
   return !isNaN(d.getTime())
 }
 
 // The website compares the same few hundred days over and over: midnight of each, by its text.
-const midnights = new Map()
+const midnights = new Map<string, { at: Date; day: number }>()
 const MOST_DAYS = 5000
 
-export function dateToMs(d) {
+/** Midnight of that day; NaN if it isn't one. */
+export function dateToMs(d: unknown): number {
   if (typeof d === 'string') {
     const known = midnights.get(d)
     // It no longer is midnight there if the device's time zone has changed since.
@@ -114,7 +118,7 @@ export function dateToMs(d) {
   return NaN
 }
 
-export function formatDate(d) {
+export function formatDate(d: Date): string {
   const y = d.getFullYear()
   const m = (d.getMonth() + 1).toString().padStart(2, '0')
   const da = d.getDate().toString().padStart(2, '0')
@@ -130,12 +134,12 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC',
 })
 /** "Sun, Dec 20, 2026", the way this device writes dates. */
-export function dayLabel(day) {
+export function dayLabel(day: string): string {
   const d = new Date(`${day}T00:00:00Z`)
   return Number.isNaN(d.getTime()) ? day : dayFormat.format(d)
 }
 
-export function msToDateInput(ms) {
+export function msToDateInput(ms: number): string {
   return formatDate(new Date(ms))
 }
 
@@ -144,17 +148,17 @@ export function msToDateInput(ms) {
  * server's dates are days, not moments: in local time that one is still the
  * evening of the 19th in the US. '' if it isn't a date.
  */
-export function serverDay(iso) {
+export function serverDay(iso: string): string {
   const d = new Date(iso)
   return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10)
 }
 
-export function addDays(d, n) {
+export function addDays(d: string | Date, n: number): Date {
   const dt = typeof d === 'string' ? parseDateLocal(d) : new Date(d.getFullYear(), d.getMonth(), d.getDate())
   dt.setDate(dt.getDate() + n)
   return dt
 }
 
-export function clamp(n, min, max) {
+export function clamp(n: number, min: number, max: number): number {
   return Math.min(Math.max(n, min), max)
 }

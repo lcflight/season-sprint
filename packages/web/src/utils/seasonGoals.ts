@@ -8,8 +8,47 @@
 // "PRIME TIME") gets its number from the seasons before it; if that can't be told
 // it gets the newest entry, so only the old numbered seasons fall back.
 
+import type { Threshold } from './types'
+
+/** Ranks from one season onward. */
+interface SeasonRanks {
+  thresholds?: Threshold[]
+  note?: string
+  unit?: string
+  yAxisLabel?: string
+  fans?: boolean
+}
+/** By the first season they apply to ("Season 12"). */
+type RanksBySeason = Record<string, SeasonRanks>
+
+interface NamedSeason {
+  key: string
+  name: string
+}
+
+interface SeasonGoalsOptions {
+  bySeason?: RanksBySeason | null
+  /** Name of the season being viewed. */
+  seasonKey: string
+  /** Every season, oldest first. */
+  seasons?: NamedSeason[]
+  /** The table for seasons before every bySeason entry, and their header note. */
+  fallback?: Threshold[]
+  fallbackNote?: string
+  /** The "Upcoming season" placeholder: no thresholds, but the latest entry's units (it's a newer season). */
+  upcoming?: boolean
+}
+
+interface SeasonGoals {
+  thresholds: Threshold[]
+  note: string
+  unit: string | null
+  yAxisLabel: string | null
+  fans: boolean
+}
+
 /** "Season 12" -> 12; null for names without a number. */
-export function seasonNumber(name) {
+export function seasonNumber(name: string | null | undefined): number | null {
   const m = String(name || '').match(/(\d+)\s*$/)
   return m ? Number(m[1]) : null
 }
@@ -19,7 +58,7 @@ export function seasonNumber(name) {
  * wiki only names ("PRIME TIME" after "Season 11" -> 12). null if unknown.
  * `seasons` is oldest first.
  */
-export function seasonOrdinal(seasons, key) {
+export function seasonOrdinal(seasons: NamedSeason[], key: string): number | null {
   const at = seasons.findIndex((s) => s.key === key)
   for (let i = at; i >= 0; i--) {
     const n = seasonNumber(seasons[i].name)
@@ -29,7 +68,7 @@ export function seasonOrdinal(seasons, key) {
 }
 
 /** The entry for the highest-numbered season, or null. */
-function latestEntry(bySeason) {
+function latestEntry(bySeason: RanksBySeason | null | undefined): SeasonRanks | null {
   const entries = Object.entries(bySeason || {})
   return entries.length
     ? entries.reduce((a, b) => ((seasonNumber(b[0]) ?? -1) > (seasonNumber(a[0]) ?? -1) ? b : a))[1]
@@ -37,12 +76,16 @@ function latestEntry(bySeason) {
 }
 
 /** The bySeason entry in force for a season, or null. */
-function entryFor(bySeason, seasonKey, seasons) {
+function entryFor(
+  bySeason: RanksBySeason | null | undefined,
+  seasonKey: string,
+  seasons: NamedSeason[],
+): SeasonRanks | null {
   const own = (bySeason || {})[seasonKey]
   if (own) return own
   const n = seasonNumber(seasonKey) ?? seasonOrdinal(seasons, seasonKey)
   if (n === null) return latestEntry(bySeason)
-  let best = null
+  let best: SeasonRanks | null = null
   let bestN = -Infinity
   for (const [key, entry] of Object.entries(bySeason || {})) {
     const k = seasonNumber(key)
@@ -54,20 +97,7 @@ function entryFor(bySeason, seasonKey, seasons) {
   return best
 }
 
-/**
- * Pick the rank-threshold table, header note and units for the season on screen.
- *
- * @param {object} opts
- * @param {Record<string, {thresholds: Array, note?: string, unit?: string, yAxisLabel?: string, fans?: boolean}>} [opts.bySeason]
- *        per-season tables keyed by the first season they apply to ("Season 12")
- * @param {string} opts.seasonKey  name of the season being viewed
- * @param {Array<{key: string, name: string}>} [opts.seasons]  every season, oldest first
- * @param {Array} opts.fallback    table for seasons before every bySeason entry
- * @param {string} [opts.fallbackNote] header note for those seasons
- * @param {boolean} [opts.upcoming] the "Upcoming season" placeholder: no
- *        thresholds, but the latest entry's units (it's a newer season)
- * @returns {{ thresholds: Array, note: string, unit: string|null, yAxisLabel: string|null, fans: boolean }}
- */
+/** Pick the rank-threshold table, header note and units for the season on screen. */
 export function resolveSeasonGoals({
   bySeason,
   seasonKey,
@@ -75,7 +105,7 @@ export function resolveSeasonGoals({
   fallback,
   fallbackNote = '',
   upcoming = false,
-}) {
+}: SeasonGoalsOptions): SeasonGoals {
   const own = upcoming ? latestEntry(bySeason) : entryFor(bySeason, seasonKey, seasons)
   const units = {
     unit: own?.unit || null,

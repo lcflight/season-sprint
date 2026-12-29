@@ -1,18 +1,38 @@
 // Chart math utilities (pure)
 import { addDays, dateToMs, msToDateInput } from './date'
+import type { Point, ScorePoint } from './types'
+
+/** Lowest and highest value. */
+export type Domain = [number, number]
+/** A place in the drawing. */
+export interface XY {
+  x: number
+  y: number
+}
+/** Where a line starts: see buildAveragePacePath. */
+interface Baseline {
+  ms: number
+  y: number
+}
+type ScaleX = (date: string) => number
+type ScaleY = (y: number) => number
 
 export const MS_PER_DAY = 86400000
 
-export function calcXDomain(seasonStart, seasonEnd, today = new Date()) {
+export function calcXDomain(
+  seasonStart: string | null | undefined,
+  seasonEnd: string | null | undefined,
+  today = new Date(),
+): Domain {
   const startMs = dateToMs(seasonStart || today)
   const endMs = dateToMs(seasonEnd || new Date(today.getTime() + MS_PER_DAY))
   return startMs === endMs ? [startMs - MS_PER_DAY, endMs + MS_PER_DAY] : [startMs, endMs]
 }
 
-export function calcYDomain(points, goalWinPoints) {
+export function calcYDomain(points: Point[], goalWinPoints?: number | null): Domain {
   // Lower bound fixed at 0, upper bound is the maximum across data points and goal
   const ys = points.length ? points.map((p) => p.y) : []
-  if (Number.isFinite(goalWinPoints)) ys.push(goalWinPoints)
+  if (Number.isFinite(goalWinPoints)) ys.push(goalWinPoints!)
   const max = ys.length ? Math.max(0, ...ys) : 1
   const min = 0
   // Ensure non-zero height
@@ -23,14 +43,14 @@ export function calcYDomain(points, goalWinPoints) {
 // Y-domain for the pace sub-graph. Always includes 0 so the zero reference line
 // is meaningful, and allows a negative floor so ranked RS losses (negative
 // earned/required values) render below the line instead of clipping off-bottom.
-export function calcPaceYDomain(allY) {
+export function calcPaceYDomain(allY: number[]): Domain {
   if (!allY.length) return [0, 1]
   const max = Math.max(0, ...allY)
   const min = Math.min(0, ...allY)
   return max === min ? [min, min + 1] : [min, max]
 }
 
-export function roundTidy(n) {
+export function roundTidy(n: number): number {
   if (!isFinite(n)) return 0
   const absn = Math.abs(n)
   if (absn === 0) return 0
@@ -38,7 +58,7 @@ export function roundTidy(n) {
   return Math.round(n / pow) * pow
 }
 
-export function scaleXFactory(xDomain, width, padding) {
+export function scaleXFactory(xDomain: Domain, width: number, padding: number): ScaleX {
   const plotWidth = width - padding * 2
   return (dateStr) => {
     const [min, max] = xDomain
@@ -48,7 +68,7 @@ export function scaleXFactory(xDomain, width, padding) {
   }
 }
 
-export function scaleYFactory(yDomain, height, padding) {
+export function scaleYFactory(yDomain: Domain, height: number, padding: number): ScaleY {
   const plotHeight = height - padding * 2
   return (y) => {
     const [min, max] = yDomain
@@ -56,7 +76,7 @@ export function scaleYFactory(yDomain, height, padding) {
   }
 }
 
-export function buildPathD(pointsScaled) {
+export function buildPathD(pointsScaled: XY[]): string {
   if (pointsScaled.length < 2) return ''
   return pointsScaled.reduce((d, p, i) => d + `${i === 0 ? 'M' : ' L'}${p.x},${p.y}`, '')
 }
@@ -68,14 +88,14 @@ export function buildPathD(pointsScaled) {
 // `activeShare` slows the pace down for the days without a score since the last
 // one: the share of the time so far that came before it.
 export function buildAveragePacePath(
-  pointsInSeason,
-  seasonStartMs,
-  seasonEndMs,
-  scaleX,
-  scaleY,
-  baseline = { ms: seasonStartMs, y: 0 },
+  pointsInSeason: Point[],
+  seasonStartMs: number,
+  seasonEndMs: number,
+  scaleX: ScaleX,
+  scaleY: ScaleY,
+  baseline: Baseline | null = { ms: seasonStartMs, y: 0 },
   activeShare = 1,
-) {
+): string {
   if (!pointsInSeason.length) return ''
 
   const baseMs = baseline?.ms ?? seasonStartMs
@@ -117,7 +137,7 @@ export function buildAveragePacePath(
 }
 
 /** Where a line from (x1, y1) to (x2, y2) goes if it can't drop below 0: its corners after the start. */
-function lineDownToZero(x1, y1, x2, y2) {
+function lineDownToZero(x1: number, y1: number, x2: number, y2: number): XY[] {
   if (y2 >= 0) return [{ x: x2, y: y2 }]
   const x = x1 + (x2 - x1) * (y1 / (y1 - y2))
   return [
@@ -129,14 +149,14 @@ function lineDownToZero(x1, y1, x2, y2) {
 // See buildAveragePacePath for `baseline` and `activeShare`. The wedge is anchored at the same
 // point so its uncertainty band fans out from the baseline, not from 0.
 export function buildDeviationWedgePath(
-  pointsInSeason,
-  seasonStartMs,
-  seasonEndMs,
-  scaleX,
-  scaleY,
-  baseline = { ms: seasonStartMs, y: 0 },
+  pointsInSeason: Point[],
+  seasonStartMs: number,
+  seasonEndMs: number,
+  scaleX: ScaleX,
+  scaleY: ScaleY,
+  baseline: Baseline | null = { ms: seasonStartMs, y: 0 },
   activeShare = 1,
-) {
+): string {
   if (pointsInSeason.length < 2) return ''
 
   const baseMs = baseline?.ms ?? seasonStartMs
@@ -207,14 +227,19 @@ export function buildDeviationWedgePath(
 // Required points/day to reach the goal from a baseline anchor by season end,
 // i.e. the slope of the baseline→goal projection. World Tour anchors at
 // (seasonStart, 0); ranked anchors at the placement point.
-export function requiredPerDayFromBaseline(goalWinPoints, baselineY, baselineMs, seasonEndMs) {
+export function requiredPerDayFromBaseline(
+  goalWinPoints: number,
+  baselineY: number,
+  baselineMs: number,
+  seasonEndMs: number,
+): number {
   const days = Math.max(1, Math.round((seasonEndMs - baselineMs) / MS_PER_DAY))
   return (goalWinPoints - baselineY) / days
 }
 
 // 0 once the goal is passed.
-export function buildRequiredPaceData(sortedPoints, goalWinPoints, seasonEndMs) {
-  const out = []
+export function buildRequiredPaceData(sortedPoints: Point[], goalWinPoints: number, seasonEndMs: number): Point[] {
+  const out: Point[] = []
   for (const p of sortedPoints) {
     const daysRemaining = (seasonEndMs - dateToMs(p.date)) / MS_PER_DAY
     if (daysRemaining <= 0) continue
@@ -226,7 +251,7 @@ export function buildRequiredPaceData(sortedPoints, goalWinPoints, seasonEndMs) 
 // `baselineY` is the value the first point is measured against. Defaults to 0
 // (World Tour starts at 0). In ranked, pass the placement value so the
 // placement day shows 0 earned rather than the full placement total.
-export function buildPointsEarnedData(sortedPoints, baselineY = 0) {
+export function buildPointsEarnedData(sortedPoints: Point[], baselineY = 0): Point[] {
   let prev = baselineY
   return sortedPoints.map((p) => {
     const delta = p.y - prev
@@ -237,7 +262,14 @@ export function buildPointsEarnedData(sortedPoints, baselineY = 0) {
 
 const CATCH_UP_TIMES = 4
 const CATCH_UP_MIN_OTHERS = 3
-const median = (sorted) => (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+const median = (sorted: number[]) => (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+
+/** What a score earned. */
+export interface EarnedDay extends Point {
+  /** The score before it, if days are missing in between; else ''. */
+  since: string
+  hidden: boolean
+}
 
 /**
  * What each score earned (see buildPointsEarnedData), and whether to leave it out of
@@ -245,13 +277,10 @@ const median = (sorted) => (sorted[(sorted.length - 1) >> 1] + sorted[sorted.len
  * a catch-up is left out: days without a score came before it, and it is far above
  * what their other scores usually earn.
  *
- * @param {{date: string, y: number, bar?: 'shown'|'hidden'|null}[]} sortedPoints
- * @param {number} baselineY  see buildPointsEarnedData
- * @param {number} [startMs]  the first day scores count from: a late first score is a catch-up too
- * @returns {{date: string, y: number, since: string, hidden: boolean}[]} `since`: the
- *          score before it, if days are missing in between; else ''
+ * @param baselineY  see buildPointsEarnedData
+ * @param startMs  the first day scores count from: a late first score is a catch-up too
  */
-export function buildEarnedDays(sortedPoints, baselineY = 0, startMs = NaN) {
+export function buildEarnedDays(sortedPoints: ScorePoint[], baselineY = 0, startMs = NaN): EarnedDay[] {
   const earned = buildPointsEarnedData(sortedPoints, baselineY)
   const sizes = earned.map((e) => Math.abs(e.y))
   return earned.map((e, i) => {
@@ -269,8 +298,11 @@ export function buildEarnedDays(sortedPoints, baselineY = 0, startMs = NaN) {
 // Keys of the seasons the user has at least one point inside, where each
 // season is { key, startMs, endMs } and the window is inclusive. Used to gate
 // the season picker so we never offer a previous season with no data.
-export function seasonsWithDataKeys(points, seasons) {
-  const keys = new Set()
+export function seasonsWithDataKeys(
+  points: Point[],
+  seasons: { key: string; startMs: number; endMs: number }[],
+): Set<string> {
+  const keys = new Set<string>()
   for (const s of seasons) {
     const has = points.some((p) => {
       const ms = dateToMs(p.date)
@@ -286,8 +318,13 @@ export function seasonsWithDataKeys(points, seasons) {
 // last season vs this one"). Returns raw { date, y } pairs, with the score they
 // come from as `score`, which the caller scales with the viewed season's scaleX/scaleY. Points whose elapsed day falls past
 // the viewed season's end are dropped rather than clamped to the right edge.
-export function mapOverlayByDayOfSeason(overlayPoints, overlayStartMs, viewedStartMs, viewedEndMs) {
-  const out = []
+export function mapOverlayByDayOfSeason<P extends Point>(
+  overlayPoints: P[],
+  overlayStartMs: number,
+  viewedStartMs: number,
+  viewedEndMs: number,
+): (Point & { score: P })[] {
+  const out: (Point & { score: P })[] = []
   if (!isFinite(overlayStartMs) || !isFinite(viewedStartMs)) return out
   for (const p of overlayPoints) {
     const ms = dateToMs(p.date)
@@ -301,10 +338,10 @@ export function mapOverlayByDayOfSeason(overlayPoints, overlayStartMs, viewedSta
   return out
 }
 
-export function buildXTicks(xDomain, width, padding, n = 4) {
+export function buildXTicks(xDomain: Domain, width: number, padding: number, n = 4): { x: number; label: string }[] {
   const plotWidth = width - padding * 2
   const [min, max] = xDomain
-  const out = []
+  const out: { x: number; label: string }[] = []
   for (let i = 0; i <= n; i++) {
     const ms = min + (i / n) * (max - min)
     const x = padding + (i / n) * plotWidth
