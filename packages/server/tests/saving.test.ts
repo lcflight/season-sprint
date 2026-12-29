@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getUser = vi.hoisted(() => vi.fn());
-vi.mock("@clerk/clerk-sdk-node", () => ({ clerkClient: { users: { getUser } } }));
-vi.mock("@hono/clerk-auth", () => ({
+vi.mock("@clerk/backend", () => ({ createClerkClient: () => ({ users: { getUser } }) }));
+vi.mock("@clerk/hono", () => ({
   clerkMiddleware: () => (_: unknown, next: () => Promise<void>) => next(),
   getAuth: () => ({ tokenType: "session_token", isAuthenticated: true, userId: "ann" }),
 }));

@@ -3,8 +3,8 @@ import { createRenderer, markRaw } from 'vue'
 /**
  * Draws a component into plain objects instead of a browser's page, so a test can find
  * an element and use it: el.fire('wheel', { … }). Unlike start() in component.js, the
- * template's refs and listeners are real. The spec has to be listed under
- * testTransformMode in vitest.config.
+ * template's refs and listeners are real. The spec's name has to end in
+ * OnScreen.spec.js: vitest.config.js treats those differently.
  *
  * An element: { tag, attrs, children, fire(event, details) }
  */
