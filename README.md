@@ -17,7 +17,7 @@ pnpm workspace; every package lives under `packages/*`.
 
 | Package | What it is | Stack |
 |---------|-----------|-------|
-| [`web`](packages/web) | The main app at `app.seasonsprint.com`; also installs to a phone's Home Screen | Vue 3 (Vue CLI, JavaScript), Vitest |
+| [`web`](packages/web) | The main app at `app.seasonsprint.com`; also installs to a phone's Home Screen | Vue 3 (Vite, JavaScript), Vitest |
 | [`server`](packages/server) | The API, live updates and database | Cloudflare Worker, Hono, Prisma, D1 (SQLite), Durable Objects, Clerk |
 | [`shared`](packages/shared) | The shape of every request body, used by both `web` and `server` | TypeScript, zod |
 | [`landing`](packages/landing) | Marketing site (`www`) | Static HTML/CSS/JS |

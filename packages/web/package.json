@@ -15,20 +15,11 @@
     "@clerk/themes": "^2.4.57",
     "@clerk/vue": "^1.17.27",
     "@season-sprint/shared": "workspace:*",
-    "core-js": "^3.52.0",
     "vue": "^3.5.48",
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.21",
-    "@babel/eslint-parser": "^7.29.20",
-    "@babel/plugin-transform-private-methods": "^7.29.17",
-    "@babel/plugin-transform-private-property-in-object": "^7.29.17",
-    "@babel/preset-typescript": "^7.29.17",
     "@vitejs/plugin-vue": "^6.0.0",
-    "@vue/cli-plugin-babel": "~5.0.9",
-    "@vue/cli-plugin-eslint": "~5.0.9",
-    "@vue/cli-service": "~5.0.9",
     "eslint": "^8.57.1",
     "eslint-plugin-vue": "^8.7.1",
     "globals": "^16.5.0",
@@ -42,30 +33,19 @@
   "eslintConfig": {
     "root": true,
     "env": {
-      "node": true
+      "node": true,
+      "es2022": true
     },
     "extends": [
       "plugin:vue/vue3-essential",
       "eslint:recommended"
     ],
     "parserOptions": {
-      "parser": "@babel/eslint-parser",
-      "requireConfigFile": false,
-      "babelOptions": {
-        "presets": [
-          "@babel/preset-typescript",
-          "@vue/cli-plugin-babel/preset"
-        ]
-      }
+      "ecmaVersion": "latest",
+      "sourceType": "module"
     },
     "rules": {
       "no-extra-semi": "off"
     }
-  },
-  "browserslist": [
-    "> 1%",
-    "last 2 versions",
-    "not dead",
-    "not ie 11"
-  ]
+  }
 }

@@ -1,6 +1,6 @@
 # Season Sprint: web
 
-The main app at **https://app.seasonsprint.com**: Vue 3 with Vue CLI, plain
+The main app at **https://app.seasonsprint.com**: Vue 3 with Vite, plain
 JavaScript. On a phone it can be added to the Home Screen, where it switches to an
 app-style layout.
 

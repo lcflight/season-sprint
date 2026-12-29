@@ -1,4 +1,5 @@
-import { defineConfig, loadEnv } from 'vite'
+import { loadEnv } from 'vite'
+import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 
@@ -49,9 +50,16 @@ function settings(mode, command) {
   return Object.fromEntries(names.map((name) => [`process.env.${name}`, JSON.stringify(env[name] ?? '')]))
 }
 
+// Tests that need elements on the page (tests/helpers/screen.js).
+const ON_SCREEN = '**/*OnScreen.spec.js'
+
+// The same dates on every computer.
+if (process.env.VITEST) process.env.TZ = 'UTC'
+
 export default defineConfig(({ mode, command }) => ({
   plugins: [vue(), assetManifest()],
-  define: settings(mode, command),
+  // Tests set their own.
+  define: process.env.VITEST ? {} : settings(mode, command),
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -67,4 +75,16 @@ export default defineConfig(({ mode, command }) => ({
   },
   worker: { rolldownOptions: { output: scripts } },
   server: { port: 8080, allowedHosts: ['.ngrok-free.app'] },
+  test: {
+    // Processes, not threads: only a process can change time zone, which
+    // useSeasons.spec.js does.
+    pool: 'forks',
+    projects: [
+      { extends: true, test: { name: 'code', environment: 'node', exclude: [ON_SCREEN, '**/node_modules/**'] } },
+      {
+        extends: true,
+        test: { name: 'screen', environment: './tests/helpers/screenEnvironment.js', include: [ON_SCREEN] },
+      },
+    ],
+  },
 }))
