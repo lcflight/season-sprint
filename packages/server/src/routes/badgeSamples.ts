@@ -1,7 +1,13 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { CreateBadgeSampleInputSchema } from "@season-sprint/shared";
+import type {
+  CountBadgeSamplesAnswer,
+  CreateBadgeSampleAnswer,
+  DeleteBadgeSamplesAnswer,
+} from "@season-sprint/shared";
 import type { Env } from "../index";
+import type { Answer } from "../utils/answer";
 import getEmail from "../getEmail";
 
 // Opt-in badge samples from the web screen tracker. The client sends them only
@@ -23,18 +29,18 @@ badgeSamples.post("/", zValidator("json", CreateBadgeSampleInputSchema), async (
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { consent, ...data } = c.req.valid("json");
   const sample = await db.createBadgeSample(userId, email, data);
-  return c.json(sample);
+  return c.json(sample) satisfies Answer<CreateBadgeSampleAnswer>;
 });
 
 badgeSamples.get("/count", async (c) => {
   const { userId } = c.get("auth");
-  return c.json({ count: await c.get("db").countBadgeSamples(userId) });
+  return c.json({ count: await c.get("db").countBadgeSamples(userId) }) satisfies Answer<CountBadgeSamplesAnswer>;
 });
 
 // "Delete what I've shared": every sample of the caller's.
 badgeSamples.delete("/", async (c) => {
   const { userId } = c.get("auth");
-  return c.json({ deleted: await c.get("db").deleteBadgeSamples(userId) });
+  return c.json({ deleted: await c.get("db").deleteBadgeSamples(userId) }) satisfies Answer<DeleteBadgeSamplesAnswer>;
 });
 
 export default badgeSamples;

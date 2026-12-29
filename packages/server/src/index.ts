@@ -1,6 +1,12 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { CreateDeletionRequestInputSchema } from "@season-sprint/shared";
+import type {
+  CreateDeletionRequestAnswer,
+  SeasonsAnswer,
+  StreamTokenAnswer,
+} from "@season-sprint/shared";
+import type { Answer } from "./utils/answer";
 import { DbService } from "./services/db";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -102,11 +108,11 @@ app.get("/seasons", async (c) => {
     const cached = await getCachedSeasons(c.env.D1);
     if (cached) {
       c.header("Cache-Control", "public, max-age=3600");
-      return c.json(cached);
+      return c.json(cached) satisfies Answer<SeasonsAnswer>;
     }
     const fresh = await scrapeAndStore(c.env.D1);
     c.header("Cache-Control", "public, max-age=3600");
-    return c.json(fresh);
+    return c.json(fresh) satisfies Answer<SeasonsAnswer>;
   } catch {
     return c.json({ error: "Season data unavailable" }, 503);
   }
@@ -148,7 +154,7 @@ app.post(
     const { reason } = c.req.valid("json");
     const db = c.get("db");
     const request = await db.createDeletionRequest(c.get("auth").userId, email, reason);
-    return c.json({ message: "Deletion request received", request });
+    return c.json({ message: "Deletion request received", request }) satisfies Answer<CreateDeletionRequestAnswer>;
   }
 );
 
@@ -172,7 +178,7 @@ app.post("/me/stream/token", async (c) => {
   const sigHex = Array.from(new Uint8Array(sig))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-  return c.json({ token: `${payload}:${sigHex}`, expiresIn: 300 });
+  return c.json({ token: `${payload}:${sigHex}`, expiresIn: 300 }) satisfies Answer<StreamTokenAnswer>;
 });
 
 export { app };

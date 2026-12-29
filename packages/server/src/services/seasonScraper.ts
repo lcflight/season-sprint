@@ -1,18 +1,6 @@
 const WIKI_URL = "https://www.thefinals.wiki/wiki/Seasons";
 
-export interface Season {
-  name: string;
-  start: string | null;
-  end: string | null;
-  source: string;
-}
-
-export interface SeasonsPayload {
-  fetchedAt: string;
-  source: string;
-  seasons: Season[];
-  currentSeason: { name: string; start: string | null; end: string | null } | null;
-}
+import type { Season, SeasonsAnswer } from "@season-sprint/shared";
 
 /** An HTML table cell as plain text, with ordinary spaces and dashes. */
 function stripHtml(html: string): string {
@@ -237,7 +225,7 @@ export function pickCurrentSeason(
 
 export async function getCachedSeasons(
   d1: D1Database
-): Promise<SeasonsPayload | null> {
+): Promise<SeasonsAnswer | null> {
   const row = await d1
     .prepare(`SELECT "value" FROM "ScrapeCache" WHERE "key" = ?`)
     .bind("finals-seasons")
@@ -246,7 +234,7 @@ export async function getCachedSeasons(
   if (!row) return null;
 
   try {
-    return JSON.parse(row.value) as SeasonsPayload;
+    return JSON.parse(row.value) as SeasonsAnswer;
   } catch {
     return null;
   }
@@ -304,7 +292,7 @@ function logProblem(message: string, details: unknown[] = []) {
 
 export async function scrapeAndStore(
   d1: D1Database
-): Promise<SeasonsPayload> {
+): Promise<SeasonsAnswer> {
   const cached = await getCachedSeasons(d1);
   let html: string;
   try {
@@ -348,7 +336,7 @@ export async function scrapeAndStore(
 
   const currentSeason = pickCurrentSeason(seasons);
 
-  const payload: SeasonsPayload = {
+  const payload: SeasonsAnswer = {
     fetchedAt: new Date().toISOString(),
     source: WIKI_URL,
     seasons,

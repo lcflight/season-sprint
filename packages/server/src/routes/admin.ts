@@ -7,7 +7,17 @@ import {
   SetUserAdminInputSchema,
   ReviewBadgeSampleInputSchema,
 } from "@season-sprint/shared";
+import type {
+  ClearUserOverrideAnswer,
+  DeletionRequestInfo,
+  DismissDeletionRequestAnswer,
+  Flag,
+  FoundUser,
+  SetUserAdminAnswer,
+  SetUserOverrideAnswer,
+} from "@season-sprint/shared";
 import type { Env } from "../index";
+import type { Answer } from "../utils/answer";
 import { requireAdmin, allowlist } from "../middleware/admin";
 import { refuseApiKeys } from "../middleware/auth";
 import { audit } from "../utils/audit";
@@ -28,14 +38,14 @@ admin.use("*", limitApiKeys);
 // ── Flags ─────────────────────────────────────────────────────────────────
 
 admin.get("/flags", async (c) => {
-  return c.json(await c.get("db").listFlags());
+  return c.json(await c.get("db").listFlags()) satisfies Answer<Flag[]>;
 });
 
 admin.post("/flags", zValidator("json", CreateFlagInputSchema), async (c) => {
   const { key, description } = c.req.valid("json");
   const flag = await c.get("db").createFlag(key, description);
   audit(c, "flag.create", { key });
-  return c.json(flag);
+  return c.json(flag) satisfies Answer<Flag>;
 });
 
 admin.patch("/flags/:key", zValidator("json", ToggleFlagInputSchema), async (c) => {
@@ -44,7 +54,7 @@ admin.patch("/flags/:key", zValidator("json", ToggleFlagInputSchema), async (c) 
   const flag = await c.get("db").setFlagGlobal(key, enabledGlobally);
   if (!flag) return c.text("Not found", 404);
   audit(c, "flag.setGlobal", { key, enabledGlobally });
-  return c.json(flag);
+  return c.json(flag) satisfies Answer<Flag>;
 });
 
 // ── Users & per-user overrides ──────────────────────────────────────────────
@@ -61,7 +71,7 @@ admin.get("/users", async (c) => {
       ...u,
       allowlisted: allow.has(clerkUserId),
     }))
-  );
+  ) satisfies Answer<FoundUser[]>;
 });
 
 admin.put(
@@ -74,7 +84,7 @@ admin.put(
     const override = await c.get("db").setUserOverride(userId, flagKey, enabled);
     if (!override) return c.text("Not found", 404);
     audit(c, "user.flag.override.set", { userId, flagKey, enabled });
-    return c.json(override);
+    return c.json(override) satisfies Answer<SetUserOverrideAnswer>;
   }
 );
 
@@ -83,7 +93,7 @@ admin.delete("/users/:userId/flags/:flagKey", async (c) => {
   const flagKey = c.req.param("flagKey");
   const cleared = await c.get("db").clearUserOverride(userId, flagKey);
   audit(c, "user.flag.override.clear", { userId, flagKey, cleared });
-  return c.json({ cleared });
+  return c.json({ cleared }) satisfies Answer<ClearUserOverrideAnswer>;
 });
 
 admin.patch("/users/:userId", zValidator("json", SetUserAdminInputSchema), async (c) => {
@@ -92,20 +102,20 @@ admin.patch("/users/:userId", zValidator("json", SetUserAdminInputSchema), async
   const user = await c.get("db").setUserAdmin(userId, isAdmin);
   if (!user) return c.text("Not found", 404);
   audit(c, "user.setAdmin", { userId, isAdmin });
-  return c.json(user);
+  return c.json(user) satisfies Answer<SetUserAdminAnswer>;
 });
 
 // ── Deletion requests ────────────────────────────────────────────────────
 
 admin.get("/deletion-requests", async (c) => {
-  return c.json(await c.get("db").listDeletionRequests());
+  return c.json(await c.get("db").listDeletionRequests()) satisfies Answer<DeletionRequestInfo[]>;
 });
 
 admin.delete("/deletion-requests/:id", async (c) => {
   const id = c.req.param("id");
   const dismissed = await c.get("db").dismissDeletionRequest(id);
   audit(c, "deletionRequest.dismiss", { id });
-  return c.json({ dismissed });
+  return c.json({ dismissed }) satisfies Answer<DismissDeletionRequestAnswer>;
 });
 
 // ── Badge samples (Badge Lab) ─────────────────────────────────────────────

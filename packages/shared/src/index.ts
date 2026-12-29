@@ -6,3 +6,5 @@ export * from "./admin";
 export * from "./deletionRequests";
 export * from "./badgeSamples";
 export * from "./goals";
+export type * from "./seasons";
+export type * from "./liveUpdates";

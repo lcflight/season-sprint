@@ -66,3 +66,19 @@ export const ReviewBadgeSampleInputSchema = z.object({
   reviewInvalid: z.boolean().optional(),
 });
 export type ReviewBadgeSampleInput = z.infer<typeof ReviewBadgeSampleInputSchema>;
+
+/** POST /me/badge-samples answer. */
+export interface CreateBadgeSampleAnswer {
+  id: string;
+  createdAt: string;
+}
+
+/** GET /me/badge-samples/count answer. */
+export interface CountBadgeSamplesAnswer {
+  count: number;
+}
+
+/** DELETE /me/badge-samples answer: how many. */
+export interface DeleteBadgeSamplesAnswer {
+  deleted: number;
+}

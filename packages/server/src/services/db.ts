@@ -1,9 +1,23 @@
 import { createD1Adapter } from "./d1Adapter";
 import { Prisma, PrismaClient } from "../generated/prisma";
-import type { BarChoice, CreateBadgeSampleInput } from "@season-sprint/shared";
+import type { BarChoice, CreateBadgeSampleInput, GameMode } from "@season-sprint/shared";
 import { isPlaceholder } from "../getEmail";
 
-const RECORD_FIELDS = { id: true, date: true, winPoints: true, mode: true, bar: true } as const;
+/** What is read of a score. The routes check `mode` and `bar` before they're saved; to Prisma they're any text. */
+interface RecordRow {
+  id: string;
+  date: Date;
+  winPoints: number;
+  mode: GameMode;
+  bar: BarChoice;
+}
+const RECORD_FIELDS = {
+  id: true,
+  date: true,
+  winPoints: true,
+  mode: true,
+  bar: true,
+} as const satisfies Record<keyof RecordRow, true>;
 
 /** Whether a write failed because a row with the same unique values exists. */
 const isUniqueViolation = (e: unknown) =>
@@ -90,17 +104,20 @@ export class DbService {
     const replace = async () => {
       const existing = await this.prisma.record.findFirst({ where, select: { id: true } });
       return existing
-        ? await this.prisma.record.update({
+        ? ((await this.prisma.record.update({
             where: { id: existing.id },
             data: { winPoints },
             select: RECORD_FIELDS,
-          })
+          })) as RecordRow)
         : null;
     };
     const replaced = await replace();
     if (replaced) return replaced;
     try {
-      return await this.prisma.record.create({ data: { ...where, winPoints }, select: RECORD_FIELDS });
+      return (await this.prisma.record.create({
+        data: { ...where, winPoints },
+        select: RECORD_FIELDS,
+      })) as RecordRow;
     } catch (e) {
       // Another device saved this day in the meantime: the later save wins.
       const retried = isUniqueViolation(e) ? await replace() : null;
@@ -110,7 +127,7 @@ export class DbService {
   }
 
   async getUserRecords(clerkUserId: string, mode = "world-tour") {
-    return await this.prisma.record.findMany({
+    return (await this.prisma.record.findMany({
       where: {
         mode,
         User: {
@@ -121,7 +138,7 @@ export class DbService {
       orderBy: {
         date: "desc",
       },
-    });
+    })) as RecordRow[];
   }
 
   async createRecord(
@@ -219,7 +236,7 @@ export class DbService {
          RETURNING "id", "date", "winPoints", "mode", "bar"`
       )
       .bind(user.id, mode, sqlDate(new Date()), JSON.stringify(rows))
-      .all<{ id: string; date: string; winPoints: number; mode: string; bar: string | null }>();
+      .all<Omit<RecordRow, "date"> & { date: string }>();
     return results.map((r) => ({ ...r, date: new Date(r.date) }));
   }
 
@@ -333,11 +350,11 @@ export class DbService {
     }
 
     try {
-      return await this.prisma.record.update({
+      return (await this.prisma.record.update({
         where: { id: recordId },
         data,
         select: RECORD_FIELDS,
-      });
+      })) as RecordRow;
     } catch (e) {
       if (isUniqueViolation(e)) return "day-taken" as const;
       throw e;

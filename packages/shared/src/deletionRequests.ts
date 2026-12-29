@@ -12,3 +12,24 @@ export const CreateDeletionRequestInputSchema = z.object({
 export type CreateDeletionRequestInput = z.infer<
   typeof CreateDeletionRequestInputSchema
 >;
+
+/** GET /admin/deletion-requests answers a list of these. */
+export interface DeletionRequestInfo {
+  id: string;
+  email: string;
+  /** Null for requests from before December 2026. */
+  clerkUserId: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+/** POST /me/deletion-requests answer. */
+export interface CreateDeletionRequestAnswer {
+  message: string;
+  request: Omit<DeletionRequestInfo, "clerkUserId">;
+}
+
+/** DELETE /admin/deletion-requests/:id answer. */
+export interface DismissDeletionRequestAnswer {
+  dismissed: boolean;
+}
