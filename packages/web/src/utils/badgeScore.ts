@@ -2,12 +2,33 @@
 // season's own rank table, so also for World Tour before it counted fans. Ranked shows the
 // season total itself: "Gold 1, 27,710 / 29,999".
 //
-// A table: { thresholds: [{ badge, points }], fans?, ranked? }, lowest badge first.
-// Without thresholds there are no badges, and scores are plain totals.
 import { isScore } from '@/utils/score'
+import type { Threshold } from './types'
 
-/** Every badge from the bottom: { badge, from, of }. `of`: the "Y" of the game's "X / Y"; null: no end. */
-export function badgeSteps({ thresholds = [], fans = false }) {
+export interface RankTable {
+  /** Lowest badge first. Without any there are no badges, and scores are plain totals. */
+  thresholds?: Threshold[]
+  fans?: boolean
+  ranked?: boolean
+}
+
+export interface BadgeStep {
+  badge: string
+  from: number
+  /** The "Y" of the game's "X / Y"; null: no end. */
+  of: number | null
+}
+
+/** Where a total is: `index` in badgeSteps, and `value` of `of` in that badge. */
+export interface BadgePlace {
+  index: number
+  badge: string
+  value: number
+  of: number | null
+}
+
+/** Every badge from the bottom. */
+export function badgeSteps({ thresholds = [], fans = false }: RankTable): BadgeStep[] {
   if (!thresholds.length) return []
   const steps = thresholds.map((t) => ({ badge: t.badge, from: Number(t.points) }))
   if (steps[0].from > 0) steps.unshift({ badge: 'Unranked', from: 0 })
@@ -19,10 +40,10 @@ export function badgeSteps({ thresholds = [], fans = false }) {
   })
 }
 
-const isFinished = (steps, i, { fans }) => !!fans && i === steps.length - 1
+const isFinished = (steps: BadgeStep[], i: number, { fans }: RankTable) => !!fans && i === steps.length - 1
 
-/** Where a total is: { index, badge, value, of }, `index` in badgeSteps. null without badges. */
-export function badgeFromScore(total, table) {
+/** Where a total is. null without badges. */
+export function badgeFromScore(total: number, table: RankTable): BadgePlace | null {
   const steps = badgeSteps(table)
   if (!steps.length) return null
   const y = Math.max(0, Math.floor(Number(total) || 0))
@@ -30,11 +51,11 @@ export function badgeFromScore(total, table) {
   const { badge, from, of } = steps[index]
   // Up to the last score that is still in the badge.
   if (table.ranked) return { index, badge, value: y, of: of === null ? null : from + of - 1 }
-  return { index, badge, value: isFinished(steps, index, table) ? of : y - from, of }
+  return { index, badge, value: isFinished(steps, index, table) ? of! : y - from, of }
 }
 
 /** The season total for the number shown in a badge, or null if it doesn't fit that badge. Not for Ranked. */
-export function scoreFromBadge(index, value, table) {
+export function scoreFromBadge(index: number, value: number, table: RankTable): number | null {
   const steps = badgeSteps(table)
   const step = steps[index]
   if (!step || !isScore(value)) return null
@@ -44,21 +65,21 @@ export function scoreFromBadge(index, value, table) {
 }
 
 /** "9,000 / 22,000" */
-export const progressText = ({ value, of }) =>
+export const progressText = ({ value, of }: Pick<BadgePlace, 'value' | 'of'>): string =>
   of === null ? value.toLocaleString() : `${value.toLocaleString()} / ${of.toLocaleString()}`
 
 /**
  * The score at the same place in another season's ranks: halfway Gold 2 is halfway Gold 2,
  * whether a season counted fans or win points. As it is when a table is missing.
  */
-export function sameRankScore(score, from, to) {
+export function sameRankScore(score: number, from?: Threshold[], to?: Threshold[]): number {
   const [mine, theirs] = [badgeSteps({ thresholds: from }), badgeSteps({ thresholds: to })]
   if (from === to || !mine.length || !theirs.length) return score
   const i = mine.findLastIndex((s) => score >= s.from)
   const step = mine[i]
   const j = theirs.findIndex((s) => s.badge === step.badge)
   // A rank the other season doesn't have: above all of it.
-  if (j < 0) return theirs.at(-1).from
+  if (j < 0) return theirs.at(-1)!.from
   const { from: start, of } = theirs[j]
   return step.of === null || of === null ? start : start + ((score - step.from) / step.of) * of
 }

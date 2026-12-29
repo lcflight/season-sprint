@@ -76,7 +76,7 @@ POST_HEADER_MODES = {
 # World Tour fans (Season 12+): badge n (unranked = 0, Bronze 4 = 1 … Emerald 1 = 24)
 # needs FANS_STEP·(n+1) fans (Bronze 2 = 8,000, Silver 1 = 18,000 in game), and
 # FANS_CAP from Gold 2 up. Emerald 1 is the end and shows the season total,
-# FANS_TOP / FANS_TOP. Mirrors packages/web/src/utils/fans.js.
+# FANS_TOP / FANS_TOP. Mirrors packages/web/src/utils/fans.ts.
 FANS_STEP = 2000
 FANS_CAP = 24000
 FANS_TOP = 444000

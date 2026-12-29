@@ -73,7 +73,7 @@ export default {
       readOnly: false,
       firstDay: '', // of the live season
       seasonTotal: 0, // this season's only
-      // Season 12+ counts fans (see utils/fans.js); set from the viewed season.
+      // Season 12+ counts fans (see utils/fans.ts); set from the viewed season.
       fans: true,
     }
   },
