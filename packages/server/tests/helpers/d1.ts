@@ -45,9 +45,20 @@ export async function applySql(d1: D1Database, sql: string) {
 /** A database without any tables, closed after the test. */
 export async function createEmptyD1(): Promise<D1Database> {
   const mf = new Miniflare({
-    modules: true,
-    script: "export default { fetch() { return new Response('ok'); } }",
-    d1Databases: { DB: "test-db" },
+    workers: [
+      {
+        config: {
+          name: "test",
+          compatibilityDate: "2025-09-11", // as in wrangler.jsonc
+          manifest: {
+            mainModule: "index.mjs",
+            modulesRoot: "/",
+            modules: { "index.mjs": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
+          },
+          env: { DB: { type: "d1", id: "test-db" } },
+        },
+      },
+    ],
   });
   running.push(mf);
   return await mf.getD1Database("DB");
