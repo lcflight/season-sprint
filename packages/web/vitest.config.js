@@ -5,15 +5,21 @@ import path from 'path'
 // The same dates on every computer.
 process.env.TZ = 'UTC'
 
+const ON_SCREEN = '**/*OnScreen.spec.js'
+
 export default defineConfig({
   plugins: [vue()],
   test: {
-    environment: 'node',
     // Processes, not threads: only a process can change time zone, which
     // useSeasons.spec.js does.
     pool: 'forks',
-    // Compiled as for a browser, with its refs and listeners (tests/helpers/screen.js).
-    testTransformMode: { web: ['**/*OnScreen.spec.js'] },
+    projects: [
+      { extends: true, test: { name: 'code', environment: 'node', exclude: [ON_SCREEN, '**/node_modules/**'] } },
+      {
+        extends: true,
+        test: { name: 'screen', environment: './tests/helpers/screenEnvironment.js', include: [ON_SCREEN] },
+      },
+    ],
   },
   resolve: {
     alias: {

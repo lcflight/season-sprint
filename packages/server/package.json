@@ -12,9 +12,8 @@
   },
   "dependencies": {
     "@clerk/backend": "^3.41.0",
-    "@clerk/clerk-sdk-node": "^5.1.6",
-    "@hono/clerk-auth": "^3.1.2",
-    "@hono/zod-validator": "^0.8.0",
+    "@clerk/hono": "^1.0.9",
+    "@hono/zod-validator": "^0.9.3",
     "@prisma/adapter-d1": "^6.19.3",
     "@prisma/client": "^6.19.3",
     "@season-sprint/shared": "workspace:*",
@@ -31,7 +30,7 @@
     "prisma": "^6.19.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",
-    "vitest": "^3.2.7",
+    "vitest": "^4.1.12",
     "wrangler": "^4.177.0"
   }
 }

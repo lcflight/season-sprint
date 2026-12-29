@@ -1,4 +1,4 @@
-import { clerkClient } from "@clerk/clerk-sdk-node";
+import { createClerkClient } from "@clerk/backend";
 import type { Context } from "hono";
 import type { Env } from "./index";
 import { inBackground } from "./utils/inBackground";
@@ -12,13 +12,11 @@ const PLACEHOLDER = "@unknown.local";
 export const isPlaceholder = (email: string) => email.endsWith(PLACEHOLDER);
 
 /** The account's primary address at Clerk, or null if it doesn't answer in time. */
-async function askClerk(userId: string): Promise<string | null> {
+async function askClerk(userId: string, secretKey: string): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // @clerk/clerk-sdk-node is a Node SDK and is fragile inside Cloudflare
-  // Workers (V8 isolates, no Node runtime): it can throw at runtime.
   try {
     const user = await Promise.race([
-      clerkClient.users.getUser(userId),
+      createClerkClient({ secretKey }).users.getUser(userId),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => { reject(new Error("no answer in time")); }, CLERK_TIMEOUT_MS);
       }),
@@ -51,15 +49,15 @@ export default async function getEmail(c: Context<Env>): Promise<string> {
   const db = c.get("db");
   const saved = await db.getUserEmail(userId);
   if (saved && !isPlaceholder(saved.email)) {
-    if (Date.now() - saved.updatedAt.getTime() > FRESH_MS) inBackground(c, refresh(userId, db));
+    if (Date.now() - saved.updatedAt.getTime() > FRESH_MS) inBackground(c, refresh(userId, c.env.CLERK_SECRET_KEY, db));
     return saved.email;
   }
-  return (await askClerk(userId)) ?? userId + PLACEHOLDER;
+  return (await askClerk(userId, c.env.CLERK_SECRET_KEY)) ?? userId + PLACEHOLDER;
 }
 
-async function refresh(userId: string, db: Env["Variables"]["db"]) {
+async function refresh(userId: string, secretKey: string, db: Env["Variables"]["db"]) {
   try {
-    const email = await askClerk(userId);
+    const email = await askClerk(userId, secretKey);
     if (email) await db.setUserEmail(userId, email);
   } catch (err) {
     console.warn(`[getEmail] Couldn't refresh the address of userId=${userId}:`, err);
@@ -71,6 +69,6 @@ export async function getCurrentEmail(c: Context<Env>): Promise<string> {
   const known = knownEmail(c);
   if (known) return known;
   const { userId } = c.get("auth");
-  const current = await askClerk(userId);
+  const current = await askClerk(userId, c.env.CLERK_SECRET_KEY);
   return current ?? (await c.get("db").getUserEmail(userId))?.email ?? userId + PLACEHOLDER;
 }

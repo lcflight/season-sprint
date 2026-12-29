@@ -1,0 +1,20 @@
+# Once a month, one pull request with the small updates and one for the actions the
+# checks use. Big updates (a new major version) need a look at what they change, so
+# those get a pull request each.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
