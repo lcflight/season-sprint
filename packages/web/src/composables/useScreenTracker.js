@@ -1002,7 +1002,7 @@ export async function start(options = {}) {
   track.addEventListener('ended', () => stop())
 
   try {
-    worker = new Worker(new URL('../tracker/tracker.worker.js', import.meta.url))
+    worker = new Worker(new URL('../tracker/tracker.worker.js', import.meta.url), { type: 'module' })
     let limit
     const ready = new Promise((resolve, reject) => {
       const cantLoad = () => reject(new Error("its files didn't load. Check your connection and reload this page"))
