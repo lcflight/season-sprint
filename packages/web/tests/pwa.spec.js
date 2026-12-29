@@ -71,7 +71,7 @@ async function runInstall(handlers) {
   return Promise.all(p)
 }
 
-// What Vue CLI emits: unquoted attributes, defer scripts, prefetch for lazy routes.
+// As Vue CLI wrote it: unquoted attributes, defer scripts, prefetch for lazy routes.
 const BUILD_HTML =
   '<!doctype html><html><head><link href=/js/about.aaaaaaaa.js rel=prefetch>' +
   '<script defer=defer src=/js/chunk-vendors.bbbbbbbb.js></script><script defer src="/js/app.cccccccc.js"></script>' +
@@ -239,9 +239,16 @@ describe('service worker safety', () => {
   })
 })
 
+it('saves every kind of file the build makes', () => {
+  // Both files write it as: NAME = /^…$/i
+  const pattern = (file, name) => readFileSync(file, 'utf8').match(new RegExp(`${name} = /\\^(.+)\\$/i`))[1]
+  const built = pattern(path.resolve(__dirname, '../vite.config.mjs'), 'HASHED_FILE')
+  expect(pattern(path.join(PUBLIC, 'sw.js'), 'HASHED_RE')).toBe('\\/' + built)
+})
+
 describe('manifest + iOS tags', () => {
   const manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'manifest.webmanifest'), 'utf8'))
-  const html = readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
+  const html = readFileSync(path.resolve(__dirname, '../index.html'), 'utf8')
 
   it('is installable as a standalone app', () => {
     expect(manifest.display).toBe('standalone')

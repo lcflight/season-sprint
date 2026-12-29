@@ -1,5 +1,5 @@
-// Registers public/sw.js in production builds only. Dev (vue-cli-service
-// serve) never gets a service worker, so stale caches can't confuse local work.
+// Registers public/sw.js in production builds only. The local site
+// never gets a service worker, so stale caches can't confuse local work.
 export function registerServiceWorker({
   env = process.env.NODE_ENV,
   nav = typeof navigator !== 'undefined' ? navigator : undefined,
