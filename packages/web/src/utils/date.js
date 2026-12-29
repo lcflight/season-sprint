@@ -92,8 +92,24 @@ export function isValidDateStr(str) {
   return !isNaN(d.getTime())
 }
 
+// The website compares the same few hundred days over and over: midnight of each, by its text.
+const midnights = new Map()
+const MOST_DAYS = 5000
+
 export function dateToMs(d) {
-  if (typeof d === 'string') return parseDateLocal(d).getTime()
+  if (typeof d === 'string') {
+    const known = midnights.get(d)
+    // It no longer is midnight there if the device's time zone has changed since.
+    if (known && known.at.getHours() === 0 && known.at.getMinutes() === 0 && known.at.getDate() === known.day) {
+      return known.at.getTime()
+    }
+    const at = parseDateLocal(d)
+    if (!isNaN(at.getTime())) {
+      if (midnights.size >= MOST_DAYS) midnights.clear()
+      midnights.set(d, { at, day: at.getDate() })
+    }
+    return at.getTime()
+  }
   if (d instanceof Date) return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   return NaN
 }

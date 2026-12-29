@@ -114,7 +114,7 @@ const SCREENS = {
   'tracker/modes_4051': '4051 / 8000',
   'tracker/modes_5736': '5736 / 8000',
   'tracker/modes_6998': '6998 / 8000',
-  'badges/wt_platinum4_6450': '6450 / 24000',
+  'badges/wt_diamond4_6450': '6450 / 24000',
   'tracker/cb_tabyellow_240': '240 / 24000',
   'tracker/ranked_189': '189 / 2499',
   'tracker/ranked_27710': '27710 / 29999',
@@ -180,7 +180,7 @@ describe('with another brightness', () => {
   }
   for (const [label, fn] of Object.entries(tones)) {
     it(`${label}: 0 stays 0, 5 stays 5 and 6 stays 6`, () => {
-      for (const name of ['tracker/modes_4051', 'tracker/modes_6998', 'badges/wt_platinum4_6450']) {
+      for (const name of ['tracker/modes_4051', 'tracker/modes_6998', 'badges/wt_diamond4_6450']) {
         expect(numbers(read(capture(load(name), { tone: fn })))).toBe(SCREENS[name])
       }
     })

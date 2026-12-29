@@ -67,7 +67,11 @@ total, the readers:
 3. refuse a result more than 2,000 RS from that saved score (1,000 if the
    tier couldn't be read), rather than guess.
 
-So ranked tracking needs one ranked score entered in the app each season.
+Some screens show the season total itself, out of where the tier ends
+("27,710 / 29,999"). That is taken as it is, unless the badges show another tier.
+
+So ranked tracking needs one ranked score entered in the app each season, unless
+the game shows the season total.
 
 Tier numbers use their own font. Cut missing ones from a ranked MODES
 screenshot by passing the tier on its current (left) badge, which writes both

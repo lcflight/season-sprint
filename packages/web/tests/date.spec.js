@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { parseFlexibleDate, dateToMs, formatDate, msToDateInput, addDays, clamp } from '@/utils/date'
 
 describe('date utils', () => {
@@ -30,5 +30,33 @@ describe('date utils', () => {
   })
   it('clamp works', () => {
     expect(clamp(5, 0, 3)).toBe(3)
+  })
+})
+
+describe('dateToMs remembers days', () => {
+  afterEach(() => {
+    process.env.TZ = 'UTC'
+  })
+  const midnight = (y, m, d) => new Date(y, m - 1, d).getTime()
+
+  it('but not past a change of time zone', () => {
+    // Half an hour, a few hours and a whole day apart, and one without a midnight that day.
+    for (const zone of [
+      'UTC',
+      'America/New_York',
+      'Asia/Kolkata',
+      'Pacific/Niue',
+      'Pacific/Tongatapu',
+      'Africa/Cairo',
+    ]) {
+      process.env.TZ = zone
+      for (let i = 0; i < 2; i++) {
+        expect(dateToMs('2026-12-27'), zone).toBe(midnight(2026, 12, 27))
+        expect(dateToMs('2026-04-24'), zone).toBe(midnight(2026, 4, 24)) // the clocks go forward in Cairo
+      }
+    }
+  })
+  it('and still says when a day does not exist', () => {
+    for (const day of ['2026-02-30', '', 'soon']) expect([dateToMs(day), dateToMs(day)]).toEqual([NaN, NaN])
   })
 })

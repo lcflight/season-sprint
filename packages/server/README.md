@@ -82,6 +82,8 @@ Clerk. This bypass is disabled in production (the token is never set in
 ENVIRONMENT=development
 DEV_AUTH_TOKEN=<choose-a-local-only-value>
 DEV_USER_ID=the-dev-user-id
+# Any made-up value: live updates sign their tokens with it.
+CLERK_SECRET_KEY=sk_test_made-up
 ```
 
 ```bash

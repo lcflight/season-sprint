@@ -31,16 +31,19 @@ the game's UI scales with vertical resolution.
 
 World Tour counts fans since Season 12, and "X / Y" is fans earned in the
 current badge / fans that badge needs, not a season total. Badge n needs
-2,000·(n+1), so Y identifies the badge and the season total is
-1,000·(n-1)·(n+2) + X (see fans_total). That total is what gets pushed (Reading.total); a World Tour
-read without a valid "/ Y" is rejected.
+2,000·(n+1) up to 24,000 at Gold 2, so below that Y identifies the badge and the
+season total is 1,000·n·(n+1) + X (see fans_total): Reading.total. "/ 24,000" is
+any badge from Gold 2 up, so those only get Reading.needs_badge; the website names
+the badge from its picture, which isn't ported. A World Tour read without a valid
+"/ Y" is rejected.
 
 Ranked shows "X / 2,499": rank score earned in the current tier, out of the
 2,500 a tier spans. Leagues (Bronze 0 … Diamond 40,000+) span 10,000 RS in
 four tiers, Tier 4 lowest. The 2,499 doesn't say which tier, so the reader
 also reads the small tier number on the badges either side of the panel
 (left = current, right = next) and places the total next to the last saved
-ranked score, which the tracker passes in (see ranked_total).
+ranked score, which the tracker passes in (see ranked_total). Some screens show the
+season total instead ("27,710 / 29,999"), which is taken as it is.
 
 The post-match panel uses an upright font with the whole "5,736/8,000" in
 white, so it has its own header and glyph templates (post_*.pgm), and is
@@ -70,27 +73,32 @@ POST_HEADER_MODES = {
     "world_tour": "world-tour",
     "ranked": "ranked",
 }
-# World Tour fans (Season 12+): badge n (Bronze 4 = 1 … Emerald 1 = 24) needs
-# FANS_STEP·(n+1) fans (Bronze 2 = 8,000, Silver 1 = 18,000 in game). Mirrors
-# packages/web/src/utils/fans.js.
+# World Tour fans (Season 12+): badge n (unranked = 0, Bronze 4 = 1 … Emerald 1 = 24)
+# needs FANS_STEP·(n+1) fans (Bronze 2 = 8,000, Silver 1 = 18,000 in game), and
+# FANS_CAP from Gold 2 up. Emerald 1 is the end and shows the season total,
+# FANS_TOP / FANS_TOP. Mirrors packages/web/src/utils/fans.js.
 FANS_STEP = 2000
-FANS_BADGES = 24
+FANS_CAP = 24000
+FANS_TOP = 444000
 
 
 def fans_total(in_rank: int, required: int) -> Optional[int]:
-    """Season-total fans from the in-game "X / Y", or None if Y isn't a badge's
-    requirement (4,000, 6,000 … 50,000) or X > Y."""
-    if in_rank < 0 or required <= 0 or required % FANS_STEP:
+    """Season-total fans from the in-game "X / Y", or None if Y doesn't say which
+    badge it is (only 2,000, 4,000 … 22,000 and the top do) or X > Y."""
+    if in_rank < 0 or in_rank > required:
+        return None
+    if required == FANS_TOP:
+        return in_rank if in_rank == FANS_TOP else None
+    if required <= 0 or required % FANS_STEP or required >= FANS_CAP:
         return None
     n = required // FANS_STEP - 1
-    if n < 1 or n > FANS_BADGES or in_rank > required:
-        return None
-    return FANS_STEP // 2 * (n - 1) * (n + 2) + in_rank
+    return FANS_STEP // 2 * n * (n + 1) + in_rank
 
 
 # Ranked (Season 12+): leagues Bronze, Silver, Gold, Platinum, Diamond span
 # RANKED_LEAGUE RS each, in four tiers of RANKED_TIER RS (Tier 4 lowest). The
-# MODES panel shows "X / 2,499": RS earned in the current tier.
+# MODES panel shows "X / 2,499": RS earned in the current tier, or the season total
+# out of where the tier ends ("27,710 / 29,999").
 RANKED_TIER = 2500
 RANKED_LEAGUE = 4 * RANKED_TIER
 RANKED_LEAGUES = 5
@@ -111,7 +119,14 @@ def ranked_total(value: int, max_value: Optional[int], tier: Optional[int],
     Returns (total or None, reason)."""
     if max_value != RANKED_TIER - 1:
         shown = f"{value} / {max_value}" if max_value is not None else f"{value} (no max)"
-        return None, f"{shown} isn't a ranked tier (expected / {RANKED_TIER - 1})"
+        end = (max_value or 0) + 1
+        if (max_value is None or end % RANKED_TIER or end > RANKED_LEAGUES * RANKED_LEAGUE
+                or not end - RANKED_TIER <= value <= max_value):
+            return None, f"{shown} isn't a ranked tier"
+        shown_tier = 4 - (end // RANKED_TIER - 1) % 4
+        if tier is not None and tier != shown_tier:
+            return None, f"{shown} is tier {shown_tier}, but the badge reads tier {tier}"
+        return value, f"{value} RS"
     if anchor is None or anchor < 0:
         return None, "no saved ranked score to place it from (enter it once in the app)"
     if tier is not None:
@@ -555,6 +570,7 @@ class Reading:
     value: Optional[int] = None       # as shown: World Tour = fans in this badge
     max_value: Optional[int] = None
     total: Optional[int] = None       # what to push: the season total
+    needs_badge: bool = False         # World Tour "/ 24,000": the total depends on the badge
     tier: Optional[int] = None        # ranked: badge tier (1-4) if both badges agree
     verdict: str = ""
 
@@ -580,6 +596,10 @@ def _finish(r: Reading, ranked_anchor: Optional[int] = None) -> Reading:
         return r
     if r.mode != "world-tour":
         r.total = r.value
+        return r
+    if r.max_value == FANS_CAP and r.value <= FANS_CAP:
+        r.needs_badge = True
+        r.verdict = f"{r.verdict} — badge from Gold 2 up, identifying it"
         return r
     total = fans_total(r.value, r.max_value) if r.max_value is not None else None
     if total is None:
