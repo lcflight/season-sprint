@@ -8,7 +8,7 @@ vi.stubGlobal('fetch', mockFetch)
 vi.stubGlobal('window', { location: { hostname: 'localhost' } })
 
 // Mock clerk service
-vi.mock('@/services/clerk.js', () => ({
+vi.mock('@/services/clerk', () => ({
   getAuthToken: vi.fn().mockResolvedValue(null),
 }))
 

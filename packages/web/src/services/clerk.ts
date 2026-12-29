@@ -1,4 +1,4 @@
-import { useUser, useAuth } from '@clerk/vue'
+import { useUser } from '@clerk/vue'
 
 const w = typeof window !== 'undefined' ? window : undefined
 
@@ -8,7 +8,7 @@ const w = typeof window !== 'undefined' ? window : undefined
  * key, or on localhost with a live key (a test key should be used locally).
  * When disabled the app runs in dev-auth mode and isn't gated behind sign-in.
  */
-export function isClerkEnabled() {
+export function isClerkEnabled(): boolean {
   const key = process.env.VUE_APP_CLERK_PUBLISHABLE_KEY
   const host = w?.location?.hostname
   const isLocalDevHost = host === 'localhost' || host === '127.0.0.1'
@@ -16,10 +16,22 @@ export function isClerkEnabled() {
   return Boolean(key) && !(isLocalDevHost && isLiveClerkKey)
 }
 
+type RawUser = NonNullable<ReturnType<typeof useUser>['user']['value']>
+
+export interface AppUser {
+  id: string
+  email: string | null
+  username: string | null
+  firstName: string | null
+  lastName: string | null
+  imageUrl: string | null
+  _raw: RawUser
+}
+
 /**
  * Normalizes a Clerk user into a lightweight POJO for app-wide use.
  */
-function normalizeUser(u) {
+function normalizeUser(u: RawUser | null | undefined): AppUser | null {
   if (!u) return null
   const primaryEmail = u.primaryEmailAddress?.emailAddress ?? u.emailAddresses?.[0]?.emailAddress ?? null
 
@@ -35,7 +47,7 @@ function normalizeUser(u) {
   }
 }
 
-async function waitForClerk(timeoutMs = 8000) {
+async function waitForClerk(timeoutMs = 8000): Promise<Window['Clerk'] | undefined> {
   const start = Date.now()
   return new Promise((resolve) => {
     const check = () => {
@@ -58,13 +70,13 @@ async function waitForClerk(timeoutMs = 8000) {
  * Returns the current Clerk user immediately if available; otherwise null.
  * Useful when you don't want to wait for Clerk to finish loading.
  */
-export function getClerkUserSync() {
+export function getClerkUserSync(): AppUser | null {
   try {
     const { isLoaded, isSignedIn, user } = useUser()
     if (isLoaded?.value && isSignedIn?.value && user?.value) {
       return normalizeUser(user.value)
     }
-  } catch (_) {
+  } catch {
     // Using Clerk composable outside of component setup; fall back to window.Clerk
   }
   const clerkUser = w?.Clerk?.user
@@ -74,12 +86,15 @@ export function getClerkUserSync() {
 /**
  * Resolves with the current Clerk user once Clerk has loaded.
  * If the user is signed out, resolves to null.
- *
- * @param {{ waitForLoad?: boolean, timeoutMs?: number }} [options]
- *  - waitForLoad: if false and Clerk isn't loaded yet, return null immediately.
- *  - timeoutMs: maximum time to wait before resolving null (default 8000ms). Set to 0/undefined to wait indefinitely.
  */
-export async function getClerkUser(options = {}) {
+export async function getClerkUser(
+  options: {
+    /** If false and Clerk isn't loaded yet, return null immediately. */
+    waitForLoad?: boolean
+    /** Maximum time to wait before resolving null. Set to 0 to wait indefinitely. */
+    timeoutMs?: number
+  } = {},
+): Promise<AppUser | null> {
   const { waitForLoad = true, timeoutMs = 8000 } = options
 
   // Try via composable first (works within component setup)
@@ -106,7 +121,7 @@ export async function getClerkUser(options = {}) {
       }
       check()
     })
-  } catch (_) {
+  } catch {
     // Probably outside component setup; fall back to window.Clerk
   }
 
@@ -122,18 +137,7 @@ export async function getClerkUser(options = {}) {
  * Convenience helper to fetch a Clerk session token (JWT) for API calls.
  * Works both inside and outside of component setup.
  */
-export async function getAuthToken(getTokenOptions) {
-  // Try composable first (inside component setup)
-  try {
-    const { getToken } = useAuth()
-    if (typeof getToken === 'function') {
-      return await getToken(getTokenOptions)
-    }
-  } catch (_) {
-    // Using Clerk composable outside of setup; fall back to window.Clerk
-  }
-
-  // Fallback to ClerkJS global
+export async function getAuthToken(getTokenOptions?: { skipCache?: boolean }): Promise<string | null> {
   // window.Clerk is there before it knows who is signed in, so wait for that too.
   const clerk = await waitForClerk(8000)
   const session = clerk?.session

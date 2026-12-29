@@ -1,5 +1,6 @@
 import { within } from '@/utils/within'
-import { getAuthorizationHeader } from './api.js'
+import { getAuthorizationHeader } from './api'
+import type { LiveUpdate, LiveUpdates, StreamTokenAnswer } from '@season-sprint/shared'
 
 const isLocalDevHost =
   typeof window !== 'undefined' &&
@@ -11,7 +12,7 @@ const BASE = process.env.VUE_APP_API_BASE_URL || (isLocalDevHost ? 'http://local
  * Fetch a short-lived stream token (5 min TTL) from the server.
  * Uses the normal Clerk auth header.
  */
-async function getStreamToken() {
+async function getStreamToken(): Promise<string | null> {
   const authHeader = await getAuthorizationHeader()
   if (!authHeader) return null
   const res = await fetch(`${BASE}/me/stream/token`, {
@@ -19,47 +20,49 @@ async function getStreamToken() {
     headers: { Authorization: authHeader },
   })
   if (!res.ok) return null
-  const data = await res.json()
+  const data: StreamTokenAnswer = await res.json()
   return data.token
+}
+
+interface Handlers {
+  onStatus?: (status: 'disconnected' | 'connecting' | 'connected') => void
+  onUpsert?: (record: LiveUpdates['record:upsert']) => void
+  onDelete?: (payload: LiveUpdates['record:delete']) => void
+  onDeleteAll?: (payload: LiveUpdates['record:delete-all']) => void
+  onBulkUpsert?: (payload: LiveUpdates['record:bulk-upsert']) => void
+  onGoal?: (goal: LiveUpdates['goal:update']) => void
 }
 
 /**
  * Opens a WebSocket connection to /me/stream for real-time record updates. While
  * it is down it keeps trying, less and less often, and at once when the browser
- * comes back online or the tab is looked at again. Messages are JSON `{ event, data }`.
+ * comes back online or the tab is looked at again. Messages are a LiveUpdate as JSON.
  *
- * @param {Object} handlers
- * @param {(status: 'disconnected'|'connecting'|'connected') => void} handlers.onStatus
- * @param {(record: object) => void} handlers.onUpsert
- * @param {(payload: {id: string}) => void} handlers.onDelete
- * @param {() => void} handlers.onDeleteAll
- * @param {(payload: {records: object[]}) => void} handlers.onBulkUpsert
- * @param {(goal: {mode: string, badge: string}) => void} handlers.onGoal
- * @returns {Promise<{close: () => void}>}  before it is connected, so it can always be closed
+ * Resolves before it is connected, so it can always be closed.
  */
-export async function connectLiveUpdates(handlers) {
+export async function connectLiveUpdates(handlers: Handlers): Promise<{ close: () => void }> {
   if (!BASE) return { close() {} }
 
   // http -> ws, https -> wss
   const wsBase = BASE.replace(/^http/, 'ws')
 
-  let ws = null
+  let ws: WebSocket | null = null
   let connected = false
   let closed = false
   let opening = false
   let failures = 0
-  let pingTimer = null
-  let answerTimer = null
-  let reconnectTimer = null
+  let pingTimer: ReturnType<typeof setInterval> | undefined
+  let answerTimer: ReturnType<typeof setTimeout> | undefined
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 
-  function dispatch(message) {
-    let parsed
+  function dispatch(message: string) {
+    let parsed: LiveUpdate | null
     try {
       parsed = JSON.parse(message)
     } catch {
       return // e.g. "pong" keepalive
     }
-    const { event, data } = parsed || {}
+    const { event, data } = parsed || ({} as LiveUpdate)
     switch (event) {
       case 'record:upsert':
         handlers.onUpsert?.(data)
@@ -84,7 +87,7 @@ export async function connectLiveUpdates(handlers) {
     clearInterval(pingTimer)
     clearTimeout(answerTimer)
     clearTimeout(reconnectTimer)
-    answerTimer = null
+    answerTimer = undefined
     connected = false
     if (!ws) return
     ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null
@@ -104,14 +107,14 @@ export async function connectLiveUpdates(handlers) {
     reconnectTimer = setTimeout(open, wait * (0.5 + Math.random()))
   }
 
-  function expectAnswer(ms) {
+  function expectAnswer(ms: number) {
     answerTimer ??= setTimeout(reconnect, ms)
   }
 
   // Keeps the socket warm, and finds out if it died: the server answers "pong".
   function ping() {
     try {
-      ws.send('ping')
+      ws!.send('ping')
     } catch {
       // no answer will come
     }
@@ -139,7 +142,7 @@ export async function connectLiveUpdates(handlers) {
     ws.onmessage = (e) => {
       failures = 0
       clearTimeout(answerTimer)
-      answerTimer = null
+      answerTimer = undefined
       dispatch(e.data)
     }
     ws.onclose = reconnect

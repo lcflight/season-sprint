@@ -16,8 +16,3 @@ export interface Threshold {
   badge: string
   points: number
 }
-
-/** GET /seasons. The dates are the server's: see serverDay. */
-export interface SeasonList {
-  seasons: { name: string; start: string | null; end: string | null }[]
-}

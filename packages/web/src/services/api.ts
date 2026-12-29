@@ -10,7 +10,45 @@ import {
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
   UpdateRecordInputSchema,
+  type ApiKeyInfo,
+  type BarChoice,
+  type BulkUpsertAnswer,
+  type ClearUserOverrideAnswer,
+  type CountBadgeSamplesAnswer,
+  type CreateApiKeyAnswer,
+  type CreateBadgeSampleAnswer,
+  type CreateDeletionRequestAnswer,
+  type CreateRecordAnswer,
+  type DeleteAllRecordsAnswer,
+  type DeleteBadgeSamplesAnswer,
+  type DeleteRecordAnswer,
+  type DeletionRequestInfo,
+  type DismissDeletionRequestAnswer,
+  type Flag,
+  type FoundUser,
+  type GameMode,
+  type GoalsAnswer,
+  type MyFlagsAnswer,
+  type RevokeApiKeyAnswer,
+  type SavedRecord,
+  type SetGoalAnswer,
+  type SetUserAdminAnswer,
+  type SetUserOverrideAnswer,
 } from '@season-sprint/shared'
+
+/** From getAuthorizationHeader. Without one, a request isn't made and throws. */
+type Authorization = string | null
+
+interface RequestOptions {
+  method?: string
+  body?: string
+  headers?: Record<string, string>
+}
+
+/** The part of a zod schema that is used here. */
+interface Schema<T> {
+  safeParse(data: unknown): { success: true; data: T } | { success: false; error: { issues: { message: string }[] } }
+}
 
 const isLocalDevHost =
   typeof window !== 'undefined' &&
@@ -28,7 +66,7 @@ function requireApiBaseUrl() {
 // Validates a request payload against the shared API contract before it's sent,
 // so a shape drift between web and server surfaces at the call site instead of
 // as an opaque 400 from the worker.
-function validateBody(schema, data) {
+function validateBody<T>(schema: Schema<T>, data: unknown): T {
   const result = schema.safeParse(data)
   if (!result.success) {
     // The status the server would have answered with.
@@ -37,12 +75,15 @@ function validateBody(schema, data) {
   return result.data
 }
 
-const withStatus = (status, message) => Object.assign(new Error(message), { status })
+const withStatus = (status: number, message: string) => Object.assign(new Error(message), { status })
 
 // A request nobody answers must not hold up the saves behind it.
 const giveUp = () => AbortSignal.timeout?.(20_000)
 
-export async function getRecords(authorizationHeader, mode = 'world-tour') {
+export async function getRecords(
+  authorizationHeader: Authorization,
+  mode: GameMode = 'world-tour',
+): Promise<SavedRecord[]> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -59,7 +100,12 @@ export async function getRecords(authorizationHeader, mode = 'world-tour') {
   return response.json()
 }
 
-export async function upsertRecord(date, winPoints, authorizationHeader, mode = 'world-tour') {
+export async function upsertRecord(
+  date: string,
+  winPoints: number,
+  authorizationHeader: Authorization,
+  mode: GameMode = 'world-tour',
+): Promise<CreateRecordAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -81,15 +127,15 @@ export async function upsertRecord(date, winPoints, authorizationHeader, mode = 
   return response.json()
 }
 
-/** bar: 'shown' | 'hidden' in the points-per-day graph, or null to let the app decide. */
-export function setRecordBar(id, bar, authorizationHeader) {
+/** Whether this score's bar is in the points-per-day graph. */
+export function setRecordBar(id: string, bar: BarChoice, authorizationHeader: Authorization): Promise<SavedRecord> {
   return meFetch(`/me/records/${id}`, authorizationHeader, {
     method: 'PUT',
     body: JSON.stringify(validateBody(UpdateRecordInputSchema, { bar })),
   })
 }
 
-export async function deleteRecord(id, authorizationHeader) {
+export async function deleteRecord(id: string, authorizationHeader: Authorization): Promise<DeleteRecordAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -107,7 +153,10 @@ export async function deleteRecord(id, authorizationHeader) {
   return response.json()
 }
 
-export async function deleteAllRecords(authorizationHeader, mode = 'world-tour') {
+export async function deleteAllRecords(
+  authorizationHeader: Authorization,
+  mode: GameMode = 'world-tour',
+): Promise<DeleteAllRecordsAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -125,7 +174,11 @@ export async function deleteAllRecords(authorizationHeader, mode = 'world-tour')
   return response.json()
 }
 
-export async function bulkUpsertRecords(records, authorizationHeader, mode = 'world-tour') {
+export async function bulkUpsertRecords(
+  records: { date: string; winPoints: number }[],
+  authorizationHeader: Authorization,
+  mode: GameMode = 'world-tour',
+): Promise<BulkUpsertAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -147,7 +200,7 @@ export async function bulkUpsertRecords(records, authorizationHeader, mode = 'wo
   return response.json()
 }
 
-export async function getApiKeys(authorizationHeader) {
+export async function getApiKeys(authorizationHeader: Authorization): Promise<ApiKeyInfo[]> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -163,7 +216,7 @@ export async function getApiKeys(authorizationHeader) {
   return response.json()
 }
 
-export async function createApiKey(name, authorizationHeader) {
+export async function createApiKey(name: string, authorizationHeader: Authorization): Promise<CreateApiKeyAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -184,7 +237,7 @@ export async function createApiKey(name, authorizationHeader) {
   return response.json()
 }
 
-export async function revokeApiKey(keyId, authorizationHeader) {
+export async function revokeApiKey(keyId: string, authorizationHeader: Authorization): Promise<RevokeApiKeyAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -206,7 +259,10 @@ export async function revokeApiKey(keyId, authorizationHeader) {
 // Authenticated — the account email is derived server-side from the
 // caller's session, never sent from the client. Otherwise anyone could
 // request deletion of someone else's account just by typing their email.
-export async function requestAccountDeletion(reason, authorizationHeader) {
+export async function requestAccountDeletion(
+  reason: string | undefined,
+  authorizationHeader: Authorization,
+): Promise<CreateDeletionRequestAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -227,11 +283,14 @@ export async function requestAccountDeletion(reason, authorizationHeader) {
   return response.json()
 }
 
-export function adminListDeletionRequests(authorizationHeader) {
+export function adminListDeletionRequests(authorizationHeader: Authorization): Promise<DeletionRequestInfo[]> {
   return adminFetch('/admin/deletion-requests', authorizationHeader)
 }
 
-export function adminDismissDeletionRequest(id, authorizationHeader) {
+export function adminDismissDeletionRequest(
+  id: string,
+  authorizationHeader: Authorization,
+): Promise<DismissDeletionRequestAnswer> {
   return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}`, authorizationHeader, {
     method: 'DELETE',
   })
@@ -239,7 +298,7 @@ export function adminDismissDeletionRequest(id, authorizationHeader) {
 
 // ── Badge samples (opt-in, from the screen tracker) ────────────────────────
 
-async function meFetch(path, authorizationHeader, options = {}) {
+async function meFetch<T>(path: string, authorizationHeader: Authorization, options: RequestOptions = {}): Promise<T> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -257,29 +316,32 @@ async function meFetch(path, authorizationHeader, options = {}) {
   return response.json()
 }
 
-export function shareBadgeSample(sample, authorizationHeader) {
+export function shareBadgeSample(
+  sample: unknown,
+  authorizationHeader: Authorization,
+): Promise<CreateBadgeSampleAnswer> {
   return meFetch('/me/badge-samples', authorizationHeader, {
     method: 'POST',
     body: JSON.stringify(validateBody(CreateBadgeSampleInputSchema, sample)),
   })
 }
 
-export function countSharedBadgeSamples(authorizationHeader) {
+export function countSharedBadgeSamples(authorizationHeader: Authorization): Promise<CountBadgeSamplesAnswer> {
   return meFetch('/me/badge-samples/count', authorizationHeader)
 }
 
-export function deleteSharedBadgeSamples(authorizationHeader) {
+export function deleteSharedBadgeSamples(authorizationHeader: Authorization): Promise<DeleteBadgeSamplesAnswer> {
   return meFetch('/me/badge-samples', authorizationHeader, { method: 'DELETE' })
 }
 
 // ── Goal ranks ─────────────────────────────────────────────────────────────
 
 /** The account's goal rank per mode, e.g. { "world-tour": "Gold 2" }. */
-export async function getGoals(authorizationHeader) {
-  return (await meFetch('/me/goals', authorizationHeader)).goals
+export async function getGoals(authorizationHeader: Authorization): Promise<GoalsAnswer['goals']> {
+  return (await meFetch<GoalsAnswer>('/me/goals', authorizationHeader)).goals
 }
 
-export function setGoal(mode, badge, authorizationHeader) {
+export function setGoal(mode: GameMode, badge: string, authorizationHeader: Authorization): Promise<SetGoalAnswer> {
   return meFetch(`/me/goals/${mode}`, authorizationHeader, {
     method: 'PUT',
     body: JSON.stringify(validateBody(SetGoalInputSchema, { badge })),
@@ -288,7 +350,7 @@ export function setGoal(mode, badge, authorizationHeader) {
 
 // ── Feature flags ───────────────────────────────────────────────────────────
 
-export async function getFlags(authorizationHeader) {
+export async function getFlags(authorizationHeader: Authorization): Promise<MyFlagsAnswer> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -305,7 +367,11 @@ export async function getFlags(authorizationHeader) {
   return response.json()
 }
 
-async function adminFetch(path, authorizationHeader, options = {}) {
+async function adminFetch<T>(
+  path: string,
+  authorizationHeader: Authorization,
+  options: RequestOptions = {},
+): Promise<T> {
   if (!authorizationHeader) {
     throw new Error('Missing authorization header')
   }
@@ -326,29 +392,42 @@ async function adminFetch(path, authorizationHeader, options = {}) {
   return response.json()
 }
 
-export function adminListFlags(authorizationHeader) {
+export function adminListFlags(authorizationHeader: Authorization): Promise<Flag[]> {
   return adminFetch('/admin/flags', authorizationHeader)
 }
 
-export function adminCreateFlag(key, description, authorizationHeader) {
+export function adminCreateFlag(
+  key: string,
+  description: string | undefined,
+  authorizationHeader: Authorization,
+): Promise<Flag> {
   return adminFetch('/admin/flags', authorizationHeader, {
     method: 'POST',
     body: JSON.stringify(validateBody(CreateFlagInputSchema, { key, description })),
   })
 }
 
-export function adminToggleFlag(key, enabledGlobally, authorizationHeader) {
+export function adminToggleFlag(
+  key: string,
+  enabledGlobally: boolean,
+  authorizationHeader: Authorization,
+): Promise<Flag> {
   return adminFetch(`/admin/flags/${encodeURIComponent(key)}`, authorizationHeader, {
     method: 'PATCH',
     body: JSON.stringify(validateBody(ToggleFlagInputSchema, { enabledGlobally })),
   })
 }
 
-export function adminSearchUsers(email, authorizationHeader) {
+export function adminSearchUsers(email: string, authorizationHeader: Authorization): Promise<FoundUser[]> {
   return adminFetch(`/admin/users?email=${encodeURIComponent(email)}`, authorizationHeader)
 }
 
-export function adminSetUserOverride(userId, flagKey, enabled, authorizationHeader) {
+export function adminSetUserOverride(
+  userId: string,
+  flagKey: string,
+  enabled: boolean,
+  authorizationHeader: Authorization,
+): Promise<SetUserOverrideAnswer> {
   return adminFetch(
     `/admin/users/${encodeURIComponent(userId)}/flags/${encodeURIComponent(flagKey)}`,
     authorizationHeader,
@@ -356,7 +435,11 @@ export function adminSetUserOverride(userId, flagKey, enabled, authorizationHead
   )
 }
 
-export function adminClearUserOverride(userId, flagKey, authorizationHeader) {
+export function adminClearUserOverride(
+  userId: string,
+  flagKey: string,
+  authorizationHeader: Authorization,
+): Promise<ClearUserOverrideAnswer> {
   return adminFetch(
     `/admin/users/${encodeURIComponent(userId)}/flags/${encodeURIComponent(flagKey)}`,
     authorizationHeader,
@@ -364,7 +447,11 @@ export function adminClearUserOverride(userId, flagKey, authorizationHeader) {
   )
 }
 
-export function adminSetUserAdmin(userId, isAdmin, authorizationHeader) {
+export function adminSetUserAdmin(
+  userId: string,
+  isAdmin: boolean,
+  authorizationHeader: Authorization,
+): Promise<SetUserAdminAnswer> {
   return adminFetch(`/admin/users/${encodeURIComponent(userId)}`, authorizationHeader, {
     method: 'PATCH',
     body: JSON.stringify(validateBody(SetUserAdminInputSchema, { isAdmin })),
@@ -372,9 +459,9 @@ export function adminSetUserAdmin(userId, isAdmin, authorizationHeader) {
 }
 
 /** `fresh`: not the token Clerk has at hand, which the server just turned down. */
-export async function getAuthorizationHeader({ fresh = false } = {}) {
+export async function getAuthorizationHeader({ fresh = false }: { fresh?: boolean } = {}): Promise<Authorization> {
   try {
-    const { getAuthToken } = await import('./clerk.js')
+    const { getAuthToken } = await import('./clerk')
     const clerkToken = await getAuthToken(fresh ? { skipCache: true } : undefined)
     if (clerkToken) {
       return `Bearer ${clerkToken}`
