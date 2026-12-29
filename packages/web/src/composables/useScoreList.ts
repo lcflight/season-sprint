@@ -1,7 +1,11 @@
-import { computed, ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { buildEarnedDays, seasonsWithDataKeys } from '@/utils/chart'
 import { dateToMs } from '@/utils/date'
-import { resolveSeasonGoals } from '@/utils/seasonGoals'
+import { resolveSeasonGoals, type RanksBySeason } from '@/utils/seasonGoals'
+import type { SeasonWindow } from '@/composables/useSeasons'
+import type { RankTable } from '@/utils/badgeScore'
+import type { ScorePoint, Threshold } from '@/utils/types'
+import type { GameMode } from '@season-sprint/shared'
 
 /** The choice for scores that aren't in any season. */
 export const OTHER_DATES = '__other__'
@@ -9,16 +13,24 @@ export const OTHER_DATES = '__other__'
 /**
  * The list of saved scores, one season at a time. Which one is chosen here, not on the
  * graph. Past seasons can only be looked at.
- *
- * @param {object} opts
- * @param {object} opts.props  LineGraph's: goalOptions, seasonGoalOptions, unit, mode
- * @param {import('vue').Ref<Array<{date: string, y: number}>>} opts.sortedPoints  every score, oldest first
- * @param {import('vue').Ref<Array>} opts.seasons  from useSeasons, oldest first
- * @param {import('vue').Ref<string>} opts.currentSeasonKey  '' until loaded: then all scores are listed
  */
-export function useScoreList({ props, sortedPoints, seasons, currentSeasonKey }) {
+export function useScoreList({
+  props,
+  sortedPoints,
+  seasons,
+  currentSeasonKey,
+}: {
+  /** LineGraph's. */
+  props: { goalOptions: Threshold[]; seasonGoalOptions: RanksBySeason; unit: string; mode: GameMode }
+  /** Every score, oldest first. */
+  sortedPoints: Ref<ScorePoint[]>
+  /** Oldest first. */
+  seasons: Ref<SeasonWindow[]>
+  /** '' until loaded: then all scores are listed. */
+  currentSeasonKey: Ref<string>
+}) {
   const picked = ref('')
-  const within = (p, s) => dateToMs(p.date) >= s.startMs && dateToMs(p.date) <= s.endMs
+  const within = (p: { date: string }, s: SeasonWindow) => dateToMs(p.date) >= s.startMs && dateToMs(p.date) <= s.endMs
   const others = computed(() =>
     currentSeasonKey.value ? sortedPoints.value.filter((p) => !seasons.value.some((s) => within(p, s))) : [],
   )
@@ -38,14 +50,14 @@ export function useScoreList({ props, sortedPoints, seasons, currentSeasonKey })
   })
 
   const season = computed(() => seasons.value.find((s) => s.key === listSeason.value))
-  const scoresIn = (s) => (s ? sortedPoints.value.filter((p) => within(p, s)) : sortedPoints.value)
+  const scoresIn = (s?: SeasonWindow) => (s ? sortedPoints.value.filter((p) => within(p, s)) : sortedPoints.value)
   const listed = computed(() => (listSeason.value === OTHER_DATES ? others.value : scoresIn(season.value)))
   const listScores = computed(() => [...listed.value].reverse())
   const currentCount = computed(() => scoresIn(seasons.value.find((s) => s.key === currentSeasonKey.value)).length)
   const listReadOnly = computed(() => ![currentSeasonKey.value, OTHER_DATES].includes(listSeason.value))
 
   /** The ranks of the season that's listed: see utils/badgeScore. */
-  const listTable = computed(() => {
+  const listTable = computed<RankTable & { unit: string }>(() => {
     if (listSeason.value === OTHER_DATES) return { thresholds: [], unit: '' }
     const { thresholds, fans, unit } = resolveSeasonGoals({
       bySeason: props.seasonGoalOptions,
@@ -68,7 +80,7 @@ export function useScoreList({ props, sortedPoints, seasons, currentSeasonKey })
   })
 
   /** Whether a day is in a season that has ended: those scores stay as they are. */
-  const isPastSeasonDay = (date) =>
+  const isPastSeasonDay = (date: string) =>
     seasons.value.some((s) => s.key !== currentSeasonKey.value && !s.upcoming && within({ date }, s))
 
   return {

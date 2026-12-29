@@ -1,7 +1,8 @@
-import { ref, watch } from 'vue'
+import { ref, watch, type Ref } from 'vue'
 import { getAuthorizationHeader, getGoals, setGoal } from '@/services/api'
 import { currentUser } from '@/services/scoreSync'
 import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
+import type { GameMode } from '@season-sprint/shared'
 
 /**
  * Keeps one mode's goal rank the same on every device the user signs in on. The
@@ -13,21 +14,28 @@ import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
  *
  * Browsers are shared, so an unsent pick is kept per user, and the goal this
  * browser has saved is dropped when somebody else signs in.
- *
- * @param {object} opts
- * @param {string} opts.mode
- * @param {import('vue').Ref<boolean>} opts.ready  the live season's ranks are on
- *        screen; the goal is (re)shown whenever this turns true
- * @param {() => string} opts.localBadge  the goal this browser has saved, or ''
- * @param {(badge: string, info: {live: boolean}) => void} opts.show  live: it was
- *        just changed on another device, rather than loaded with the page
- * @param {() => void} opts.forget  drop the goal this browser has saved: it's somebody else's
  */
-export function useGoalSync({ mode, ready, localBadge, show, forget }) {
+export function useGoalSync({
+  mode,
+  ready,
+  localBadge,
+  show,
+  forget,
+}: {
+  mode: GameMode
+  /** The live season's ranks are on screen; the goal is (re)shown whenever this turns true. */
+  ready: Ref<boolean>
+  /** The goal this browser has saved, or ''. */
+  localBadge: () => string
+  /** `live`: it was just changed on another device, rather than loaded with the page. */
+  show: (badge: string, info: { live: boolean }) => void
+  /** Drop the goal this browser has saved: it's somebody else's. */
+  forget: () => void
+}) {
   const ownerKey = `season-sprint:${mode}:goal-owner:v1`
   const unsentKey = () => `season-sprint:${mode}:goal-unsent:v1:${user}`
   let user = currentUser() // null if we can't tell
-  let unsent = (user && loadStateWithKey(unsentKey())) || ''
+  let unsent = ((user && loadStateWithKey(unsentKey())) || '') as string
   let badge = unsent
   let sending = false
   let isNews = false // `badge` was changed on another device, and hasn't been shown yet
@@ -35,7 +43,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
   // True once the account's goal is known, or couldn't be fetched.
   const settled = ref(false)
 
-  function setUnsent(v) {
+  function setUnsent(v: string) {
     unsent = v
     if (user) saveStateWithKey(unsentKey(), v)
   }
@@ -45,7 +53,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
     const now = currentUser()
     if (now !== user) {
       user = now
-      unsent = (user && loadStateWithKey(unsentKey())) || ''
+      unsent = ((user && loadStateWithKey(unsentKey())) || '') as string
       badge = unsent
       isNews = false
       changes++
@@ -80,7 +88,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
     }
   }
 
-  function pick(next) {
+  function pick(next: string) {
     checkUser({ picked: true })
     changes++
     badge = next
@@ -89,7 +97,7 @@ export function useGoalSync({ mode, ready, localBadge, show, forget }) {
   }
 
   /** The account's goal, from the server or changed on another device. */
-  function receive(next) {
+  function receive(next: string) {
     if (unsent || !next) return // this browser's newer pick is on its way
     changes++
     if (next === badge) return

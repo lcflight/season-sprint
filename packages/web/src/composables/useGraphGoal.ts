@@ -1,7 +1,10 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { useGoalSync } from '@/composables/useGoalSync'
-import { NO_GOAL } from '@/composables/useGraphSettings'
+import { NO_GOAL, type GoalScale } from '@/composables/useGraphSettings'
 import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/utils/fans'
+import type { SeasonGoals } from '@/utils/seasonGoals'
+import type { Threshold } from '@/utils/types'
+import type { GameMode } from '@season-sprint/shared'
 
 /**
  * The goal rank of one graph: picking it, showing the account's, and moving goals
@@ -10,18 +13,6 @@ import { legacyFansToEnter, uncappedFansToEnter, zeroBasedFansToEnter } from '@/
  * goalWinPoints, goalScale and selectedGoalIndex are the live season's goal: the saved
  * settings (refs, from useGraphSettings), and this changes them. A rank picked in a
  * past season is only for looking, so it's kept apart and never saved.
- *
- * @param {object} opts
- * @param {string} opts.mode
- * @param {import('vue').Ref<{thresholds: Array, fans: boolean}>} opts.seasonGoals
- *        ranks of the season on screen, from resolveSeasonGoals
- * @param {() => Array<{badge: string, points: number}>} opts.firstGoalOptions
- *        the ranks from before seasons had their own (World Tour points)
- * @param {import('vue').Ref<string>} opts.currentSeasonKey  '' until loaded
- * @param {import('vue').Ref<string>} opts.selectedSeasonKey  the season on screen
- * @param {import('vue').Ref<boolean>} opts.isViewingPastSeason
- * @param {() => void} opts.onPicked  a goal was chosen just now, here or on another
- *        device, not loaded with the page
  */
 export function useGraphGoal({
   mode,
@@ -34,6 +25,22 @@ export function useGraphGoal({
   goalScale,
   selectedGoalIndex,
   onPicked,
+}: {
+  mode: GameMode
+  /** Ranks of the season on screen. */
+  seasonGoals: Ref<SeasonGoals>
+  /** The ranks from before seasons had their own (World Tour points). */
+  firstGoalOptions: () => Threshold[]
+  /** '' until loaded. */
+  currentSeasonKey: Ref<string>
+  /** The season on screen. */
+  selectedSeasonKey: Ref<string>
+  isViewingPastSeason: Ref<boolean>
+  goalWinPoints: Ref<number>
+  goalScale: Ref<GoalScale>
+  selectedGoalIndex: Ref<number>
+  /** A goal was chosen just now, here or on another device, not loaded with the page. */
+  onPicked: () => void
 }) {
   const activeGoalOptions = computed(() => seasonGoals.value.thresholds)
   const pastGoalIndex = ref(-1)
@@ -67,7 +74,7 @@ export function useGraphGoal({
     },
   })
 
-  function setGoalWinPoints(val) {
+  function setGoalWinPoints(val: number | string) {
     const num = Number(val)
     if (Number.isFinite(num)) {
       goalWinPoints.value = num
@@ -91,13 +98,13 @@ export function useGraphGoal({
   }
 
   /** `picked`: chosen just now, here or on another device, not loaded with the page. */
-  function showGoal(idx, picked) {
+  function showGoal(idx: number, picked: boolean) {
     selectedGoalIndex.value = Number(idx)
     applySelectedGoal()
     if (picked) onPicked()
   }
 
-  function onSelectGoal(idx) {
+  function onSelectGoal(idx: number) {
     // A past season's ranks aren't what the account is aiming for.
     if (isViewingPastSeason.value) {
       pastGoalIndex.value = Number(idx)
@@ -124,8 +131,13 @@ export function useGraphGoal({
         const from = goalScale.value
         goalScale.value = 'fans4'
         const goal = Number(goalWinPoints.value)
-        let old = null
-        const enter = { fans: legacyFansToEnter, fans2: uncappedFansToEnter, fans3: zeroBasedFansToEnter }[from]
+        let old: Threshold | null | undefined = null
+        const tables: Partial<Record<GoalScale, (n: number) => number>> = {
+          fans: legacyFansToEnter,
+          fans2: uncappedFansToEnter,
+          fans3: zeroBasedFansToEnter,
+        }
+        const enter = tables[from]
         if (enter) {
           const n = activeGoalOptions.value.findIndex((_, i) => enter(i + 1) === goal)
           old = n >= 0 ? activeGoalOptions.value[n] : null

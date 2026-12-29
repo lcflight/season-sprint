@@ -1,16 +1,27 @@
-import { computed, ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
+import type { Threshold } from '@/utils/types'
+
+export interface RankInfo {
+  badge: string
+  currentFloor: number
+  /** Null at the top, or without ranks. */
+  nextTarget: number | null
+  nextBadge: string | null
+  unplaced?: boolean
+}
 
 /**
  * Computes rank badge, floor, next target, and progress from a thresholds
  * array and the player's current points.
  *
- * @param {import('vue').Ref<number>|import('vue').ComputedRef<number>} currentPoints - reactive current points value
- * @param {import('vue').Ref<Array>|import('vue').ComputedRef<Array>} thresholds - reactive array of { badge, points }
- * @param {import('vue').Ref<boolean>} [unplaced] - Ranked without a placement score: there is no rank yet
- * @returns {{ rankInfo: import('vue').ComputedRef, toNext: import('vue').ComputedRef<number>, progressPct: import('vue').ComputedRef<number> }}
+ * `unplaced`: Ranked without a placement score, so there is no rank yet.
  */
-export function useRankInfo(currentPoints, thresholds, unplaced = ref(false)) {
-  const rankInfo = computed(() => {
+export function useRankInfo(
+  currentPoints: Ref<number>,
+  thresholds: Ref<Threshold[]>,
+  unplaced: Ref<boolean> = ref(false),
+) {
+  const rankInfo = computed<RankInfo>(() => {
     const opts = Array.isArray(thresholds.value) ? thresholds.value : []
     if (!opts.length) {
       return { badge: '—', currentFloor: 0, nextTarget: null, nextBadge: null }

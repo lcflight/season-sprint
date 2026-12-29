@@ -6,7 +6,7 @@ const MINUTE = 60 * 1000
 // One for the whole app, so everything on screen changes day at the same moment.
 const today = ref('')
 let users = 0
-let timer = null
+let timer: ReturnType<typeof setTimeout> | undefined
 
 function check() {
   const now = new Date()
@@ -15,7 +15,7 @@ function check() {
   // At midnight, but looking every minute: a computer that slept, or whose clock
   // or time zone was changed, would be late for a timer set for midnight.
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  timer = setTimeout(check, Math.min(MINUTE, Math.max(1, midnight - now)))
+  timer = setTimeout(check, Math.min(MINUTE, Math.max(1, midnight.getTime() - now.getTime())))
 }
 
 /** Today's date here (YYYY-MM-DD, a ref), also when the page stays open past midnight. */

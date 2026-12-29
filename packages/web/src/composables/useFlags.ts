@@ -3,17 +3,17 @@ import { getFlags, getAuthorizationHeader } from '@/services/api'
 import { isClerkEnabled } from '@/services/clerk'
 
 // Module-level singleton so every component shares one resolved flag set.
-const flags = reactive({})
+const flags = reactive<Record<string, boolean>>({})
 const isAdmin = ref(false)
 // True once these are the flags of whoever is signed in. While it's false nobody is, or
 // they couldn't be fetched, and an empty set of flags means nothing.
 const loaded = ref(false)
-let inflight = null
+let inflight: Promise<void> | null = null
 
 // After a failure: a few more tries, and then whenever the user comes back.
 const RETRY_MS = [2000, 5000, 15_000, 30_000]
 let failures = 0
-let retryTimer = null
+let retryTimer: ReturnType<typeof setTimeout> | undefined
 
 // Local-only convenience: in dev-auth mode (no Clerk) on a development build,
 // treat the dev user as an admin with every feature flag on, so the Ranked and
@@ -40,7 +40,7 @@ if (DEV_FLAG_OVERRIDE) loaded.value = true
  * Clears them when unauthenticated. Safe to call repeatedly;
  * concurrent calls share a single in-flight request.
  */
-async function loadFlags() {
+async function loadFlags(): Promise<void> {
   // In dev-auth mode everything is granted locally — skip the server entirely
   // so the tabs appear instantly instead of after a slow/timing-out request.
   if (DEV_FLAG_OVERRIDE) {
