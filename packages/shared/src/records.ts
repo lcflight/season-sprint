@@ -2,7 +2,7 @@ import { z } from "zod";
 import { GameModeSchema } from "./gameMode";
 
 /** Date-only wire format used everywhere records are sent, e.g. "2026-03-01". */
-const DateStringSchema = z.string().date();
+const DateStringSchema = z.iso.date();
 
 /** The most the database column (a 32-bit integer) holds. */
 export const MAX_WIN_POINTS = 2_147_483_647;

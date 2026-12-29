@@ -7,7 +7,7 @@ import { z } from "zod";
  * account just by typing their email address.
  */
 export const CreateDeletionRequestInputSchema = z.object({
-  reason: z.string().max(1000).optional(),
+  reason: z.string().max(1000, "Please keep the reason to 1,000 characters or fewer.").optional(),
 });
 export type CreateDeletionRequestInput = z.infer<
   typeof CreateDeletionRequestInputSchema
