@@ -41,11 +41,17 @@ beforeAll(() => {
   for (const f of fs.readdirSync(TEMPLATES))
     if (f.endsWith('.pgm')) files[f] = new Uint8Array(fs.readFileSync(path.join(TEMPLATES, f)))
   t = buildTemplates(files)
-  for (const name of ['wt_platinum4_6450', 'wt_platinum4_6450_1080']) {
+  for (const name of ['wt_diamond4_6450', 'wt_diamond4_6450_1080']) {
     reads[name] = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(FIXTURES, `${name}.png`)))), t, {
       chromaSafe: true,
     })
   }
+  // Diamond 3, "240 / 24,000".
+  reads.diamond3 = readFrame(
+    sourceOf(decodePng(fs.readFileSync(path.join(TRACKER_FIXTURES, 'cb_tabyellow_240.png')))),
+    t,
+    { chromaSafe: true },
+  )
   // Ranked Gold 2, "189 / 2,499", read without a saved score.
   reads.ranked = readFrame(sourceOf(decodePng(fs.readFileSync(path.join(TRACKER_FIXTURES, 'ranked_189.png')))), t, {
     chromaSafe: true,
@@ -65,9 +71,9 @@ describe('badge labels', () => {
   })
 })
 
-describe('reading the badge from a real screen (Platinum 4, 6,450 / 24,000)', () => {
+describe('reading the badge from a real screen (Diamond 4, 6,450 / 24,000)', () => {
   it('reads the value, leaves the total to the badge, reads tier 4', () => {
-    const r = reads.wt_platinum4_6450
+    const r = reads.wt_diamond4_6450
     expect(r.mode).toBe('world-tour')
     expect(r.value).toBe(6450)
     expect(r.maxValue).toBe(24000)
@@ -81,7 +87,7 @@ describe('reading the badge from a real screen (Platinum 4, 6,450 / 24,000)', ()
   })
 
   it('shows the tier number in the picture (bright digit in the circle at the bottom centre)', () => {
-    const { w, h, data } = reads.wt_platinum4_6450.badge.thumb
+    const { w, h, data } = reads.wt_diamond4_6450.badge.thumb
     expect(h).toBe(137)
     let bright = 0
     for (let y = Math.round(h * 0.84); y < Math.round(h * 0.96); y++) {
@@ -96,87 +102,98 @@ describe('reading the badge from a real screen (Platinum 4, 6,450 / 24,000)', ()
   // Resized from the 1440p shot. The white "24,000" doesn't read at this size
   // (a digit-reader limit, not the badge's), but the badge does.
   it('reads the badge at 1080p too', () => {
-    const r = reads.wt_platinum4_6450_1080
+    const r = reads.wt_diamond4_6450_1080
     expect(r.badge.tier).toBe(4)
     expect(r.badge.desc).toHaveLength(DESCRIPTOR_LEN)
   })
 
   it('describes the badge the same way at 1080p and 1440p', () => {
-    expect(
-      badgeSimilarity(reads.wt_platinum4_6450.badge.desc, reads.wt_platinum4_6450_1080.badge.desc),
-    ).toBeGreaterThan(0.95)
+    expect(badgeSimilarity(reads.wt_diamond4_6450.badge.desc, reads.wt_diamond4_6450_1080.badge.desc)).toBeGreaterThan(
+      0.95,
+    )
   })
 })
 
 describe('learning and naming badges', () => {
-  const plat = () => reads.wt_platinum4_6450.badge
+  const diamond = () => reads.wt_diamond4_6450.badge
   // A clearly different badge: the same picture, shifted towards gold.
-  const goldish = () => plat().desc.map((v, i) => (i % 3 === 2 ? Math.max(0, v - 90) : Math.min(255, v + 20)))
+  const goldish = () => diamond().desc.map((v, i) => (i % 3 === 2 ? Math.max(0, v - 90) : Math.min(255, v + 20)))
 
   it('asks when nothing is learned', () => {
-    const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450 })
+    const res = resolveCapRead({ mem: emptyMemory(), badge: diamond(), value: 6450 })
     expect(res.total).toBe(null)
     expect(res.why).toMatch(/not learned/)
   })
 
   it('promotes an answer given on three different runs, not three times in one', () => {
     const mem = emptyMemory()
-    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run1').event).toBe('pending')
-    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run1').event).toBe('pending')
-    expect(pendingConfirmations(mem, plat().desc)).toBe(1)
-    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'run2')).toEqual({ event: 'confirmed', confirmations: 2 })
-    expect(identify(mem, plat().desc).metal).toBe(null)
-    expect(recordAnswer(mem, plat().desc, 'Platinum 3', 'run3')).toEqual({
+    expect(recordAnswer(mem, diamond().desc, 'Diamond 4', 'run1').event).toBe('pending')
+    expect(recordAnswer(mem, diamond().desc, 'Diamond 4', 'run1').event).toBe('pending')
+    expect(pendingConfirmations(mem, diamond().desc)).toBe(1)
+    expect(recordAnswer(mem, diamond().desc, 'Diamond 4', 'run2')).toEqual({ event: 'confirmed', confirmations: 2 })
+    expect(identify(mem, diamond().desc).metal).toBe(null)
+    expect(recordAnswer(mem, diamond().desc, 'Diamond 3', 'run3')).toEqual({
       event: 'promoted',
       confirmations: CONFIRM_RUNS,
     })
     expect(mem.pending).toHaveLength(0)
-    expect(mem.metals.Platinum.source).toBe('learned')
+    expect(mem.metals.Diamond.source).toBe('learned')
     // Now named without asking, with the tier from the digit.
-    const res = resolveCapRead({ mem, badge: plat(), value: 6450 })
-    expect(res).toMatchObject({ total: 186450, label: 'Platinum 4', source: 'template' })
+    const res = resolveCapRead({ mem, badge: diamond(), value: 6450 })
+    expect(res).toMatchObject({ total: 282450, label: 'Diamond 4', source: 'template' })
   })
 
   it('throws a candidate away when answers disagree', () => {
     const mem = emptyMemory()
-    recordAnswer(mem, plat().desc, 'Platinum 4', 'run1')
-    recordAnswer(mem, plat().desc, 'Platinum 4', 'run2')
-    expect(recordAnswer(mem, plat().desc, 'Diamond 4', 'run3')).toEqual({ event: 'conflict', confirmations: 1 })
+    recordAnswer(mem, diamond().desc, 'Diamond 4', 'run1')
+    recordAnswer(mem, diamond().desc, 'Diamond 4', 'run2')
+    expect(recordAnswer(mem, diamond().desc, 'Platinum 4', 'run3')).toEqual({ event: 'conflict', confirmations: 1 })
     expect(mem.pending).toHaveLength(1)
-    expect(mem.pending[0].metal).toBe('Diamond')
+    expect(mem.pending[0].metal).toBe('Platinum')
   })
 
   it('drops a learned template the user contradicts', () => {
     const mem = emptyMemory()
-    for (const run of ['a', 'b', 'c']) recordAnswer(mem, plat().desc, 'Diamond 4', run)
-    expect(mem.metals.Diamond.source).toBe('learned')
-    expect(recordAnswer(mem, plat().desc, 'Platinum 4', 'd').event).toBe('conflict')
-    expect(mem.metals.Diamond).toBeUndefined()
+    for (const run of ['a', 'b', 'c']) recordAnswer(mem, diamond().desc, 'Platinum 4', run)
+    expect(mem.metals.Platinum.source).toBe('learned')
+    expect(recordAnswer(mem, diamond().desc, 'Diamond 4', 'd').event).toBe('conflict')
+    expect(mem.metals.Platinum).toBeUndefined()
   })
 
   it('learns metals from reads below 24,000 and tells them apart', () => {
     const mem = emptyMemory()
     learnKnown(mem, goldish(), 'Gold')
-    expect(identify(mem, plat().desc).confident).toBe(false) // only Gold known, and it isn't
-    learnKnown(mem, plat().desc, 'Platinum') // (stand-in for a learned one)
-    const m = identify(mem, plat().desc)
-    expect(m.metal).toBe('Platinum')
+    expect(identify(mem, diamond().desc).confident).toBe(false) // only Gold known, and it isn't
+    learnKnown(mem, diamond().desc, 'Diamond') // (stand-in for a learned one)
+    const m = identify(mem, diamond().desc)
+    expect(m.metal).toBe('Diamond')
     expect(m.confident).toBe(true)
     expect(identify(mem, goldish()).metal).toBe('Gold')
   })
 
+  it('knows the same metal in a screenshot of another tier (#293)', () => {
+    const mem = emptyMemory()
+    for (const run of ['a', 'b', 'c']) recordAnswer(mem, diamond().desc, 'Diamond 4', run)
+    const { badge, value } = reads.diamond3
+    expect(resolveCapRead({ mem, badge, value })).toMatchObject({
+      total: 300240,
+      label: 'Diamond 3',
+      source: 'template',
+    })
+  })
+
   it('reuses an answer for the rest of the run', () => {
-    const answers = [{ desc: plat().desc, label: 'Platinum 4', inRank: 6000 }]
-    const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450, answers })
-    expect(res).toMatchObject({ total: 186450, label: 'Platinum 4', source: 'answer' })
+    const answers = [{ desc: diamond().desc, label: 'Diamond 4', inRank: 6000 }]
+    const res = resolveCapRead({ mem: emptyMemory(), badge: diamond(), value: 6450, answers })
+    expect(res).toMatchObject({ total: 282450, label: 'Diamond 4', source: 'answer' })
     // Tier unreadable and the fans wrapped round: it's a promotion, so ask.
-    const wrapped = resolveCapRead({ mem: emptyMemory(), badge: { ...plat(), tier: null }, value: 100, answers })
+    const wrapped = resolveCapRead({ mem: emptyMemory(), badge: { ...diamond(), tier: null }, value: 100, answers })
     expect(wrapped.total).toBe(null)
   })
 
   it('asks instead of saving a total below the saved one', () => {
-    const answers = [{ desc: plat().desc, label: 'Platinum 4', inRank: 0 }]
-    const res = resolveCapRead({ mem: emptyMemory(), badge: plat(), value: 6450, anchor: 200000, answers })
+    const answers = [{ desc: diamond().desc, label: 'Diamond 4', inRank: 0 }]
+    const res = resolveCapRead({ mem: emptyMemory(), badge: diamond(), value: 6450, anchor: 300000, answers })
     expect(res.total).toBe(null)
     expect(res.why).toMatch(/below your saved/)
   })
