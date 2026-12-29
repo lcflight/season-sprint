@@ -81,7 +81,7 @@ export default {
     try {
       const { isSignedIn } = useAuth()
       watch(isSignedIn, () => loadFlags())
-    } catch (e) {
+    } catch {
       // Clerk not available (e.g. dev mode) — initial load above is enough.
     }
 

@@ -14,12 +14,8 @@ const props = defineProps({
   dev: { type: Boolean, default: false },
 })
 
-let user = ref(null)
-let clerk = ref(null)
-if (!props.dev) {
-  ;({ user } = useUser())
-  clerk = useClerk()
-}
+const user = props.dev ? ref(null) : useUser().user
+const clerk = props.dev ? ref(null) : useClerk()
 
 const router = useRouter()
 

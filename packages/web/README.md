@@ -1,7 +1,7 @@
 # Season Sprint: web
 
-The main app at **https://app.seasonsprint.com**: Vue 3 with Vite, plain
-JavaScript. On a phone it can be added to the Home Screen, where it switches to an
+The main app at **https://app.seasonsprint.com**: Vue 3 with Vite.
+On a phone it can be added to the Home Screen, where it switches to an
 app-style layout.
 
 ## Run it locally
@@ -39,8 +39,21 @@ pnpm -F web exec vitest run tests/fans.spec.js        # one file
 pnpm -F web exec vitest run -t "part of a test name"
 pnpm -F web run lint                                  # also fixes; CI adds --no-fix
 pnpm -F web run format                                # tidy the code style; CI checks it
+pnpm -F web run typecheck                             # finds type mistakes; the build and tests don't
 pnpm -F web run build                                 # production build in dist/
 ```
+
+## TypeScript
+
+New files in `src` are TypeScript: `.ts`, and `<script setup lang="ts">` for
+components. The rest is still JavaScript and moves over bit by bit (#298). A
+JavaScript file that needs a big change is converted first, in a commit of its own.
+
+Avoid `any`: use `unknown` and check what it is. Types for what the app sends to the
+server are in `@season-sprint/shared`. Settings such as `VUE_APP_API_BASE_URL` have
+theirs in `src/env.d.ts`.
+
+Tests can be either.
 
 ## Where things are
 
