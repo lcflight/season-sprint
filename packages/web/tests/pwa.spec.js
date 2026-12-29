@@ -71,7 +71,7 @@ async function runInstall(handlers) {
   return Promise.all(p)
 }
 
-// As Vue CLI wrote it: unquoted attributes, defer scripts, prefetch for lazy routes.
+// As the build before Vite wrote it: unquoted attributes, defer scripts, prefetch for lazy routes.
 const BUILD_HTML =
   '<!doctype html><html><head><link href=/js/about.aaaaaaaa.js rel=prefetch>' +
   '<script defer=defer src=/js/chunk-vendors.bbbbbbbb.js></script><script defer src="/js/app.cccccccc.js"></script>' +

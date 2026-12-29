@@ -33,7 +33,7 @@ var SHELL_URL = "/";
 // together with the bundles it references.
 var STATIC_PRECACHE = ["/manifest.webmanifest", "/apple-touch-icon.png", "/icons/icon-192.png"];
 
-// Vue CLI output with a content hash in the name: safe to cache forever.
+// Build output with a content hash in the name: safe to cache forever.
 var HASHED_RE = /^\/(js|css|img|fonts|media|tracker)\/[^/]+\.[0-9a-f]{8}\.[a-z0-9]+$/i;
 // Static, unversioned public files: network-first with a cached fallback.
 var STATIC_RE = /^\/(manifest\.webmanifest|apple-touch-icon\.png|favicon\.ico|logo(-transparent)?\.svg|icons\/[^/]+\.png|data\/[^/]+\.json)$/;
@@ -80,7 +80,7 @@ function trim(cache, max, keep) {
 
 /**
  * Every hashed file of the deployed build, from /asset-manifest.json (written
- * by vue.config.js). Lets lazy route chunks be cached before they're visited.
+ * by vite.config.mjs). Lets lazy route chunks be cached before they're visited.
  * A missing manifest (404) means "no extra files"; a network error rejects.
  */
 function buildAssets() {
