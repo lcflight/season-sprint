@@ -42,7 +42,6 @@ import RankIndicator from '@/components/RankIndicator.vue'
 import type { RankInfo } from '@/composables/useRankInfo'
 import type { Threshold } from '@/utils/types'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   goalOptions: { type: Array as PropType<Threshold[]>, default: () => [] },
   selectedGoalIndex: { type: Number, default: -1 },
@@ -59,7 +58,6 @@ const props = defineProps({
   fans: { type: Boolean, default: false },
 })
 
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ 'select-goal': [index: number]; 'set-goal-win-points': [points: number] }>()
 
 const onSelectChange = (e: Event) => {

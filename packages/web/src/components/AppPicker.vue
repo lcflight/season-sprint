@@ -30,14 +30,12 @@
 import { type PropType } from 'vue'
 import type { PickerOption } from '@/utils/types'
 
-// eslint-disable-next-line no-undef
 defineProps({
   modelValue: { type: String, default: '' },
   options: { type: Array as PropType<PickerOption[]>, required: true },
   label: { type: String, required: true },
   placeholder: { type: String, default: '' },
 })
-// eslint-disable-next-line no-undef
 defineEmits<{ 'update:modelValue': [value: string] }>()
 </script>
 

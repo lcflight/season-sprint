@@ -259,7 +259,6 @@ import type { ChartSize } from '@/composables/useChartSize'
 import type { GraphSettings } from '@/composables/useGraphSettings'
 import type { ScoreTable } from '@/utils/badgeScore'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   // These three are objects of refs, the same ones for as long as the graph is open.
   size: { type: Object as PropType<ChartSize>, required: true },

@@ -75,7 +75,6 @@ import type { EarnedDay } from '@/utils/chart'
 import type { PickerOption, Point } from '@/utils/types'
 import type { BarChoice } from '@season-sprint/shared'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   points: { type: Array as PropType<Point[]>, required: true }, // all of them: events give a score's place in here
   sortedPointsReverse: { type: Array as PropType<Point[]>, required: true }, // the ones to list, newest first
@@ -93,7 +92,6 @@ const props = defineProps({
   barError: { type: String, default: '' },
 })
 
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{
   close: []
   'update:season': [key: string]

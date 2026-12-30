@@ -28,7 +28,6 @@
 import { type PropType } from 'vue'
 import type { DailyPlan } from '@/utils/dailyPlan'
 
-// eslint-disable-next-line no-undef
 defineProps({
   requiredPerDayZero: { type: Number, required: true },
   plan: { type: Object as PropType<DailyPlan>, required: true },

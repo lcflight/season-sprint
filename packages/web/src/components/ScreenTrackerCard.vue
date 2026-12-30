@@ -301,7 +301,6 @@ import type { GameMode } from '@season-sprint/shared'
 
 // Which tab the card is on. The tracker itself reads both modes either way;
 // this only picks the wording.
-// eslint-disable-next-line no-undef
 const props = defineProps({
   mode: {
     type: String as PropType<GameMode>,

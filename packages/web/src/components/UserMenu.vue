@@ -9,7 +9,6 @@ import { useFlags } from '@/composables/useFlags'
 //
 // In dev-auth mode (Clerk plugin not mounted) the Clerk composables throw, so
 // `dev` lets the menu render with a placeholder user for local styling work.
-// eslint-disable-next-line no-undef
 const props = defineProps({
   dev: { type: Boolean, default: false },
 })

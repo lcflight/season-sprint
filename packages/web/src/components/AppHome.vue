@@ -52,7 +52,6 @@ import type { RankInfo } from '@/composables/useRankInfo'
 import type { DailyPlan } from '@/utils/dailyPlan'
 import type { Threshold } from '@/utils/types'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   plan: { type: Object as PropType<DailyPlan>, required: true },
   thresholds: { type: Array as PropType<Threshold[]>, default: () => [] },
@@ -65,7 +64,6 @@ const props = defineProps({
   // Fans seasons show "fans in this badge / fans it needs", as the game does.
   fans: { type: Boolean, default: false },
 })
-// eslint-disable-next-line no-undef
 defineEmits<{ 'select-goal': [index: number] }>()
 
 const fmt = (n: number) => (Number(n) || 0).toLocaleString()

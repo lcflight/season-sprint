@@ -10,14 +10,12 @@
 // v-if, and take it away on `close`.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   // Whether a click next to it closes it.
   closeOnBackdrop: { type: Boolean, default: true },
   // Focus the window itself instead of the first thing in it.
   focusSelf: { type: Boolean, default: false },
 })
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ close: [] }>()
 
 const dialog = ref<HTMLDialogElement | null>(null)

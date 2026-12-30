@@ -37,7 +37,6 @@
 // about number formatting and units.
 import { type PropType } from 'vue'
 
-// eslint-disable-next-line no-undef
 defineProps({
   badge: { type: String, default: '—' },
   currentPointsLabel: { type: String, default: '' },
