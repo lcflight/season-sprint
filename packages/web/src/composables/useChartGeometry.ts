@@ -1,4 +1,4 @@
-import { computed, unref } from 'vue'
+import { computed, unref, type MaybeRef, type Ref } from 'vue'
 import { addDays, dateToMs } from '@/utils/date'
 import {
   MS_PER_DAY,
@@ -18,25 +18,13 @@ import {
 } from '@/utils/chart'
 import { sameRankScore } from '@/utils/badgeScore'
 import { buildRankBands } from '@/utils/rankColors'
+import type { ScorePoint, Threshold } from '@/utils/types'
+import type { GameMode } from '@season-sprint/shared'
 
 /**
  * All pure, reactive chart geometry derived for LineGraph: domains, scales,
  * the main line + projection paths, and the pace sub-graph data. Kept out of
  * the component so LineGraph.vue is just orchestration + template.
- *
- * Inputs are the reactive sources the geometry depends on:
- * - dimensions: pixel sizes for the main plot + pace area, as numbers or refs
- * - today: the single Date the x-domain is clamped against
- * - todayKey: getter for the current day (YYYY-MM-DD), which moves on while the page is open
- * - mode: "world-tour" | "ranked" (fixed per mount)
- * - goalOptions: getter for the rank-threshold list (rank overlay bands)
- * - seasonStart/seasonEnd/goalWinPoints: persisted graph settings (refs)
- * - isSeasonValid: ref, true when start < end
- * - points: reactive raw point array; sortedPoints: date-sorted computed
- * - overlayStart/overlayEnd: optional refs for a previous season to overlay,
- *   aligned by day-of-season onto the viewed (seasonStart/seasonEnd) window.
- *   Null/undefined when no overlay is active.
- * - overlayOptions: getter for the overlaid season's own rank-threshold list
  */
 export function useChartGeometry({
   width,
@@ -58,6 +46,38 @@ export function useChartGeometry({
   overlayStart,
   overlayEnd,
   overlayOptions = () => [],
+}: {
+  // Pixel sizes of the main plot and the pace area
+  width: MaybeRef<number>
+  height: MaybeRef<number>
+  padding: MaybeRef<number>
+  paceTop: MaybeRef<number>
+  paceHeight: number
+  pacePadY: number
+  /** What the x-domain falls back on without season dates. */
+  today: Date
+  /** The current day (YYYY-MM-DD), which moves on while the page is open. */
+  todayKey?: () => string
+  /** Fixed per mount. */
+  mode: GameMode
+  /** For the rank overlay bands. */
+  goalOptions: () => Threshold[]
+  seasonStart: Ref<string>
+  seasonEnd: Ref<string>
+  /** Null: no goal on this season's scale. */
+  goalWinPoints: Ref<number | null>
+  /** True when start < end. */
+  isSeasonValid: Ref<boolean>
+  /** Reactive, in any order. */
+  points: ScorePoint[]
+  /** By date. */
+  sortedPoints: Ref<ScorePoint[]>
+  // A previous season to overlay, aligned by day-of-season onto the viewed
+  // (seasonStart/seasonEnd) window. Null/undefined when no overlay is active.
+  overlayStart?: Ref<string | null>
+  overlayEnd?: Ref<string | null>
+  /** The overlaid season's own ranks. */
+  overlayOptions?: () => Threshold[]
 }) {
   const xDomain = computed(() => calcXDomain(seasonStart.value, seasonEnd.value, today))
 
@@ -101,8 +121,8 @@ export function useChartGeometry({
   const yDomain = computed(() => calcYDomain([...pointsInSeason.value, ...overlayMapped.value], goalWinPoints.value))
 
   // Scales
-  const scaleX = (dateStr) => scaleXFactory(xDomain.value, unref(width), unref(padding))(dateStr)
-  const scaleY = (y) => scaleYFactory(yDomain.value, unref(height), unref(padding))(y)
+  const scaleX = (dateStr: string) => scaleXFactory(xDomain.value, unref(width), unref(padding))(dateStr)
+  const scaleY = (y: number) => scaleYFactory(yDomain.value, unref(height), unref(padding))(y)
 
   // Rank overlay bands
   const rankBands = computed(() => buildRankBands(goalOptions(), yDomain.value[1]))
@@ -197,7 +217,7 @@ export function useChartGeometry({
     const x1 = scaleX(paceBaseline.value.dateStr)
     const y1 = scaleY(paceBaseline.value.y)
     const x2 = scaleX(seasonEnd.value)
-    const y2 = scaleY(goalWinPoints.value)
+    const y2 = scaleY(goalWinPoints.value ?? 0)
     return `M${x1},${y1} L${x2},${y2}`
   })
 
@@ -209,7 +229,7 @@ export function useChartGeometry({
     const x1 = scaleX(last.date)
     const y1 = scaleY(last.y)
     const x2 = scaleX(seasonEnd.value)
-    const y2 = scaleY(goalWinPoints.value)
+    const y2 = scaleY(goalWinPoints.value ?? 0)
     return `M${x1},${y1} L${x2},${y2}`
   })
 
@@ -271,7 +291,7 @@ export function useChartGeometry({
     calcPaceYDomain([...paceRequiredData.value.map((p) => p.y), ...paceEarnedData.value.map((p) => p.y)]),
   )
 
-  const paceScaleY = (y) => {
+  const paceScaleY = (y: number) => {
     const [min, max] = paceYDomain.value
     return unref(paceTop) + pacePadY + (1 - (y - min) / (max - min)) * (paceHeight - pacePadY * 2)
   }
@@ -316,7 +336,7 @@ export function useChartGeometry({
     const { ms, y } = paceBaseline.value
     // World Tour is at 0 before its first day, so that day counts too.
     const from = mode === 'ranked' ? ms : dateToMs(addDays(new Date(ms), -1))
-    return Math.max(0, requiredPerDayFromBaseline(goalWinPoints.value, y, from, xDomain.value[1]))
+    return Math.max(0, requiredPerDayFromBaseline(goalWinPoints.value ?? 0, y, from, xDomain.value[1]))
   })
 
   const isFromLastDefined = computed(

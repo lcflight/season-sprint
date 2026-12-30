@@ -1,24 +1,16 @@
-import { computed, reactive, ref, shallowRef, onScopeDispose } from 'vue'
+import { computed, reactive, ref, shallowRef, onScopeDispose, type Ref } from 'vue'
 import { dateToMs, formatDate, isValidDateStr, msToDateInput } from '@/utils/date'
 import { connectLiveUpdates } from '@/services/liveUpdates'
 import { clearRecordsCache } from '@/services/recordsCache'
-import { createScoreSync, currentUser } from '@/services/scoreSync'
+import { createScoreSync, currentUser, type ScoreSync } from '@/services/scoreSync'
 import { useToday } from '@/composables/useToday'
 import { dayError } from '@/utils/score'
+import type { Point, ScorePoint } from '@/utils/types'
+import type { BarChoice, GameMode } from '@season-sprint/shared'
 
 /**
  * Manages the points array and everything that changes it. Changes show at once;
  * scoreSync gets them to the server.
- *
- * @param {Object} opts
- * @param {import('vue').Ref<boolean>} opts.isSeasonValid
- * @param {import('vue').Ref<string>} opts.seasonStart
- * @param {import('vue').Ref<string>} opts.seasonEnd
- * @param {import('vue').Ref<boolean>} opts.autoSetSeasonFromImport
- * @param {import('vue').Ref<string>} [opts.firstDay]  of the live season: no scores before it. '' if unknown
- * @param {(date: string) => boolean} [opts.isPastSeasonDay]  in a season that has ended: can't be changed
- * @param {(badge: string) => void} [opts.onGoal]  another device changed this mode's goal
- * @param {() => void} [opts.onConnected]  live updates (re)connected: changes may have been missed
  */
 export function usePointsData({
   isSeasonValid,
@@ -31,6 +23,22 @@ export function usePointsData({
   isPastSeasonDay = () => false,
   onGoal,
   onConnected,
+}: {
+  isSeasonValid: Ref<boolean>
+  seasonStart: Ref<string>
+  seasonEnd: Ref<string>
+  autoSetSeasonFromImport: Ref<boolean>
+  mode?: GameMode
+  /** A past season is on screen. */
+  isReadOnly?: Ref<boolean>
+  /** Of the live season: no scores before it. '' if unknown. */
+  firstDay?: Ref<string>
+  /** In a season that has ended: can't be changed. */
+  isPastSeasonDay?: (date: string) => boolean
+  /** Another device changed this mode's goal. */
+  onGoal?: (badge: string) => void
+  /** Live updates (re)connected: changes may have been missed. */
+  onConnected?: () => void
 }) {
   // When viewing a previous (read-only) season, all mutations are inert — the
   // graph still shows that season's data, but nothing can be edited or saved.
@@ -43,19 +51,18 @@ export function usePointsData({
   }
   // Live events carry a `mode`; ignore any that belong to a different graph.
   // Treat a missing mode as 'world-tour' for backward-compat with old payloads.
-  const matchesMode = (payload) => (payload?.mode ?? 'world-tour') === mode
-  const points = reactive([])
+  const matchesMode = (payload?: { mode?: string }) => (payload?.mode ?? 'world-tour') === mode
+  const points = reactive<ScorePoint[]>([])
   // From the start: the page waits for the seasons before it asks for the scores.
   const isLoading = ref(true)
   // True once the saved points are in: before that an empty list means nothing.
   const isLoaded = ref(false)
   const loadError = ref('')
   // Changes the server doesn't have, for UnsavedScores.vue.
-  const unsaved = shallowRef({ unsent: [], rejected: [], conflicts: [], kept: true })
+  const unsaved = shallowRef<ReturnType<ScoreSync['unsaved']>>({ unsent: [], rejected: [], conflicts: [], kept: true })
   const isRetrying = ref(false)
   const isAuthenticated = ref(false)
-  // 'disconnected' | 'connecting' | 'connected'
-  const liveStatus = ref('disconnected')
+  const liveStatus = ref<'disconnected' | 'connecting' | 'connected'>('disconnected')
 
   const sortedPoints = computed(() => [...points].sort((a, b) => dateToMs(a.date) - dateToMs(b.date)))
 
@@ -84,7 +91,7 @@ export function usePointsData({
   })
 
   // The signed-in person's scores; replaced when somebody else signs in.
-  let sync = null
+  let sync: ScoreSync
   function openSync() {
     const user = currentUser()
     if (sync?.user === user) return
@@ -94,7 +101,7 @@ export function usePointsData({
       clearRecordsCache()
       isLoaded.value = false
     }
-    const mine = createScoreSync({ user, mode, onChange: () => mine === sync && render() })
+    const mine: ScoreSync = createScoreSync({ user, mode, onChange: () => mine === sync && render() })
     sync = mine
     render()
   }
@@ -102,7 +109,11 @@ export function usePointsData({
   function render() {
     const scores = sync.scores()
     const bars = sync.bars()
-    const point = (date) => ({ date, y: scores.get(date), ...(bars.has(date) && { bar: bars.get(date) }) })
+    const point = (date: string): ScorePoint => ({
+      date,
+      y: scores.get(date)!,
+      ...(bars.has(date) && { bar: bars.get(date) }),
+    })
     // In place, so a score being edited in a list keeps its position.
     for (let i = points.length - 1; i >= 0; i--) {
       const { date, y, bar } = points[i]
@@ -126,7 +137,7 @@ export function usePointsData({
     }
   }
 
-  let liveConnection = null
+  let liveConnection: Awaited<ReturnType<typeof connectLiveUpdates>> | null = null
   let liveRun = 0 // tells a connection that was closed before it was handed over
   let disposed = false
 
@@ -198,8 +209,9 @@ export function usePointsData({
       await fetched
     } catch (e) {
       if (mine !== sync) return
-      isAuthenticated.value = !e.signedOut
-      if (e.signedOut) return
+      const { signedOut } = e as { signedOut?: boolean }
+      isAuthenticated.value = !signedOut
+      if (signedOut) return
       loadError.value = 'Failed to load data.'
       console.error('Failed to load points from API', e)
     } finally {
@@ -213,7 +225,7 @@ export function usePointsData({
     isRetrying.value = false
   }
 
-  async function addPointAtDate(dateStr, yVal) {
+  async function addPointAtDate(dateStr: string, yVal: number | string) {
     if (!canChange()) return
     if (!isSeasonValid.value) return
     if (!isValidDateStr(dateStr) || dayError(dayOf(dateStr), firstDay?.value, today.value)) return
@@ -223,19 +235,19 @@ export function usePointsData({
   }
 
   /** Scores are kept per day, written as YYYY-MM-DD. */
-  const dayOf = (date) => msToDateInput(dateToMs(date))
+  const dayOf = (date: string) => msToDateInput(dateToMs(date))
 
-  function save(date, y) {
+  function save(date: string, y: number) {
     return sync.set([{ date: dayOf(date), y }])
   }
 
-  async function removePoint(index) {
+  async function removePoint(index: number) {
     // The list shows its own season, so what the graph shows doesn't matter.
     if (!points[index] || isPastSeasonDay(points[index].date) || !isMine()) return
     await sync.remove(points[index].date)
   }
 
-  async function onSaveEdit({ index, date, y }) {
+  async function onSaveEdit({ index, date, y }: { index: number; date: string; y: number | string }) {
     const old = points[index]
     if (isPastSeasonDay(old?.date ?? date) || !isMine()) return
     const yNum = Number(y)
@@ -248,8 +260,8 @@ export function usePointsData({
   }
 
   const barError = ref('')
-  /** Shows or hides a day in the points-per-day graph. bar: 'shown' | 'hidden' */
-  async function onSetBar({ date, bar }) {
+  /** Shows or hides a day in the points-per-day graph. */
+  async function onSetBar({ date, bar }: { date: string; bar: BarChoice }) {
     if (!isMine()) return
     barError.value = ''
     try {
@@ -266,7 +278,7 @@ export function usePointsData({
   }
 
   /** Adds the rows to the saved scores; on a day that has both, the row wins. */
-  async function onImportedRows(rows) {
+  async function onImportedRows(rows: Point[]) {
     if (!canChange()) return
     if (!Array.isArray(rows) || !rows.length) return
     const saving = sync.set(rows)
@@ -282,7 +294,7 @@ export function usePointsData({
     await saving
   }
 
-  async function addWinPoints(value) {
+  async function addWinPoints(value: number | string) {
     if (!canChange()) return
     const val = Number(value)
     if (!isFinite(val)) return
@@ -314,7 +326,7 @@ export function usePointsData({
     unsaved,
     isRetrying,
     retryUnsaved,
-    dismissUnsaved: (problem) => sync.dismiss(problem),
+    dismissUnsaved: (problem: Parameters<ScoreSync['dismiss']>[0]) => sync.dismiss(problem),
     overwriteSaved: () => sync.overwrite(),
   }
 }
