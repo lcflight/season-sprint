@@ -129,6 +129,73 @@ it("writes it to the audit log, without the address", async () => {
   expect(logs.join("\n")).not.toContain("@");
 });
 
+describe("a sign-in that still works for a moment", () => {
+  const as = async (method: string, path: string, body: object) =>
+    app.fetch(
+      new Request(`https://api.example.test${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", Origin: "http://localhost:8080" },
+        body: JSON.stringify(body),
+      }),
+      { D1: d1, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" }
+    );
+  const saveEverything = async () => [
+    await as("POST", "/me/records", { date: "2026-12-02", winPoints: 9 }),
+    await as("POST", "/me/records/bulk", { records: [{ date: "2026-12-03", winPoints: 9 }] }),
+    await as("PUT", "/me/goals/ranked", { badge: "Gold 1" }),
+    await as("POST", "/me/api-keys", { name: "k" }),
+    await as("POST", "/me/deletion-requests", {}),
+  ];
+  const accounts = async () => (await d1.prepare('SELECT "clerkUserId" AS id FROM "User" ORDER BY 1').all()).results.map((u) => u.id);
+
+  it.each(["ann", "carl"])("doesn't bring the account back (%s)", async (name) => {
+    await remove(await ask(name), `${name}@example.com`);
+    signedIn.userId = name;
+    const answers = await saveEverything();
+    expect(answers.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
+    expect(answers[0].headers.get("Access-Control-Allow-Origin")).toBeTruthy(); // the web app can read it
+    expect(await accounts()).toEqual(name === "ann" ? ["bob"] : ["ann", "bob"]);
+    expect(await requests()).toEqual([]);
+  });
+
+  it("doesn't bring it back with saves during the deletion either", async () => {
+    const id = await ask("ann");
+    const deleting = remove(id);
+    const saves = Array.from({ length: 12 }, async (_, i) =>
+      db.upsertRecord("ann", "ann@example.com", new Date(Date.UTC(2026, 10, i + 1)), 1).catch(() => undefined)
+    );
+    await Promise.all([deleting, ...saves]);
+    expect(await accounts()).toEqual(["bob"]);
+    expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+  });
+
+  it("still lets others save, also for the first time", async () => {
+    await remove(await ask("ann"));
+    signedIn.userId = "dora";
+    expect((await saveEverything()).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(await accounts()).toEqual(["bob", "dora"]);
+  });
+
+  it("is forgotten with the next deletion a day later", async () => {
+    await remove(await ask("ann"));
+    await d1.exec(`UPDATE "DeletedAccount" SET "deletedAt" = '2026-01-01T00:00:00.000+00:00'`);
+    await remove(await ask("bob"), "bob@example.com");
+    expect((await d1.prepare('SELECT "clerkUserId" AS id FROM "DeletedAccount"').all()).results).toEqual([{ id: "bob" }]);
+  });
+});
+
+it("says that it's done when asked again because the answer got lost", async () => {
+  const id = await ask("ann");
+  await remove(id);
+  expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted" });
+  expect(clerk.deleteUser).toHaveBeenCalledTimes(1);
+  // Marked as handled is not the same as deleted
+  const other = await ask("bob");
+  await db.dismissDeletionRequest(other);
+  expect((await remove(other, "bob@example.com")).status).toBe(404);
+  expect(await rowsOf(ids.bob)).toEqual(ONE_OF_EACH);
+});
+
 describe("when only part of it works", () => {
   it("keeps the data and the request if Clerk fails, and can be tried again", async () => {
     const id = await ask("ann");
@@ -181,7 +248,7 @@ describe("refuses", () => {
     expect((await remove(id)).status).toBe(409);
     expect((await remove(await ask("boss"), "boss@example.com")).status).toBe(409);
     await expectUntouched();
-    await expect(db.deleteAccount("ann")).rejects.toThrow();
+    await expect(db.deleteAccount("ann", id)).rejects.toThrow();
     await expectUntouched();
   });
 

@@ -42,7 +42,7 @@
       </dl>
 
       <p v-if="loadFailed" class="problem" role="alert">
-        Couldn't load what this account holds.
+        {{ loadFailed }}
         <button type="button" class="btn-ghost" @click="load">Try again</button>
       </p>
       <p v-else-if="!account">Loading…</p>
@@ -100,7 +100,7 @@ const emit = defineEmits<{
 }>()
 
 const account = ref<AccountToDelete | null>(null)
-const loadFailed = ref(false)
+const loadFailed = ref('')
 const typed = ref('')
 const deleting = ref(false)
 const problem = ref('')
@@ -123,12 +123,22 @@ const holds = computed(() => {
   ].join(', ')
 })
 
+/** Why the server refused, or undefined if it didn't answer or broke down. */
+function refusal(e: unknown): string | undefined {
+  const status = (e as { status?: number } | null)?.status ?? 0
+  if (status === 404)
+    return 'This request is gone: it was handled in the meantime. Reload the page to see what is left.'
+  if (status === 409) return "This account can't be deleted: it's an admin's, or the request doesn't say whose it is."
+  if (status === 401 || status === 403) return "You're not signed in as an admin any more. Sign in and try again."
+  if (status >= 400 && status < 500) return `The server refused this (${status}).`
+}
+
 async function load() {
-  loadFailed.value = false
+  loadFailed.value = ''
   try {
     account.value = await adminGetAccountToDelete(props.request.id, await getAuthorizationHeader())
-  } catch {
-    loadFailed.value = true
+  } catch (e) {
+    loadFailed.value = refusal(e) ?? "Couldn't load what this account holds."
   }
 }
 onMounted(load)
@@ -146,8 +156,9 @@ async function submit() {
       problem.value =
         "The sign-in is deleted, but the data isn't: they can't sign in, and it's all still here. Try again."
     }
-  } catch {
-    problem.value = "No answer, so part of it may have been deleted. Try again: that's safe, and finishes the rest."
+  } catch (e) {
+    problem.value =
+      refusal(e) ?? "No clear answer, so part of it may be deleted. Try again: that's safe, and finishes the rest."
   } finally {
     deleting.value = false
   }

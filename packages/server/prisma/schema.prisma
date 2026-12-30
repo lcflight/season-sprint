@@ -135,3 +135,12 @@ model BadgeSample {
   @@index([createdAt])
   @@index([userId, createdAt])
 }
+
+// Accounts an admin deleted (see DbService.deleteAccount). A sign-in keeps working for
+// about a minute after Clerk deleted it: this stops a save in that time from making the
+// account again. Rows older than a day are removed with the next deletion.
+model DeletedAccount {
+  clerkUserId String   @id
+  requestId   String
+  deletedAt   DateTime @default(now())
+}

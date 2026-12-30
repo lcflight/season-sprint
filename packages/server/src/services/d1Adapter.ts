@@ -2,7 +2,7 @@ import { PrismaD1 } from "@prisma/adapter-d1";
 
 /** Every DateTime column in schema.prisma. tests/d1Adapter.test.ts keeps this in step. */
 export const DATE_COLUMNS: ReadonlySet<string> = new Set([
-  "createdAt",
+  "createdAt", "deletedAt",
   "updatedAt",
   "revokedAt",
   "reviewedAt",

@@ -71,8 +71,23 @@ it("doesn't claim to know what happened without an answer", async () => {
   vm.typed = request.email
   api.adminDeleteAccount.mockRejectedValueOnce(new Error('offline'))
   await vm.submit()
-  expect(vm.problem).toMatch(/may have been deleted/)
+  expect(vm.problem).toMatch(/may be deleted/)
   expect([vm.done, vm.deleting]).toEqual([false, false])
+})
+
+it.each([
+  [404, /request is gone/],
+  [409, /admin's/],
+  [403, /not signed in as an admin/],
+  [400, /refused this \(400\)/],
+  [500, /may be deleted/],
+])('gives the reason for a %i', async (status, text) => {
+  const vm = await open()
+  vm.typed = request.email
+  api.adminDeleteAccount.mockRejectedValueOnce(Object.assign(new Error('no'), { status }))
+  await vm.submit()
+  expect(vm.problem).toMatch(text)
+  expect([vm.done, page.emitted]).toEqual([false, []])
 })
 
 it('stays open until it knows how it went', async () => {
@@ -93,8 +108,8 @@ it('offers another try when the account could not be loaded', async () => {
   api.adminGetAccountToDelete.mockRejectedValueOnce(new Error('down'))
   page = start(DeleteAccountModal, { request })
   await settle()
-  expect(page.vm.loadFailed).toBe(true)
+  expect(page.vm.loadFailed).toMatch(/Couldn't load/)
   api.adminGetAccountToDelete.mockResolvedValue({ isAdmin: false, saved })
   await page.vm.load()
-  expect([page.vm.loadFailed, page.vm.account.saved.scores]).toEqual([false, 1200])
+  expect([page.vm.loadFailed, page.vm.account.saved.scores]).toEqual(['', 1200])
 })

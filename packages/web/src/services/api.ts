@@ -393,7 +393,7 @@ async function adminFetch<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   if (!authorizationHeader) {
-    throw new Error('Missing authorization header')
+    throw withStatus(401, 'Missing authorization header')
   }
   const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}${path}`, {
@@ -406,7 +406,7 @@ async function adminFetch<T>(
   })
 
   if (!response.ok) {
-    throw new Error(`Admin request failed: ${response.status}`)
+    throw withStatus(response.status, `Admin request failed: ${response.status}`)
   }
 
   return response.json()

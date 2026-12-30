@@ -157,7 +157,13 @@ admin.get("/deletion-requests/:id/account", async (c) => {
 admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAccountInputSchema), async (c) => {
   const id = c.req.param("id");
   const found = await requestedAccount(c, id);
-  if (!found) return c.text("Not found", 404);
+  if (!found) {
+    // Asked again because the answer got lost: say how it went.
+    if (await c.get("db").wasDeletedThrough(id)) {
+      return c.json({ signIn: "deleted", data: "deleted" }) satisfies Answer<DeleteAccountAnswer>;
+    }
+    return c.text("Not found", 404);
+  }
   if (!found.account) return c.text(UNKNOWN_ACCOUNT, 409);
   const { clerkUserId, isAdmin } = found.account;
   if (isAdmin) return c.text("Admin accounts can't be deleted", 409);
@@ -165,13 +171,12 @@ admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAcc
     return c.text("That isn't the address in the request", 400);
   }
 
-  // The sign-in goes first: somebody still signed in could save something right after
-  // their data is deleted, which makes the account again.
+  // The sign-in goes first: if that fails, nothing has changed yet for the person.
   const signIn = await deleteSignIn(clerkUserId, c.env.CLERK_SECRET_KEY);
   let data: DeleteAccountAnswer["data"] = "kept";
   if (signIn !== "failed") {
     try {
-      data = (await c.get("db").deleteAccount(clerkUserId)) ? "deleted" : "missing";
+      data = (await c.get("db").deleteAccount(clerkUserId, id)) ? "deleted" : "missing";
     } catch (err) {
       console.error(`[admin] Couldn't delete the data of userId=${clerkUserId}:`, err);
       data = "failed";
