@@ -1,7 +1,7 @@
 """
 screen_reader.py — template-matching reader for THE FINALS' Modes screen.
 
-The original of the website's reader (packages/web/src/tracker/screenReader.js).
+The original of the website's reader (packages/web/src/tracker/screenReader.ts).
 Only used to make its templates (make_templates.py) and its test data
 (packages/web/scripts/make-tracker-fixtures.py); nothing here ships. Keep the
 two in step (same masks, thresholds and geometry).

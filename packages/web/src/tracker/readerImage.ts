@@ -1,18 +1,33 @@
 // The screen reader's pictures: cutting them out, and finding the colours the
-// game writes in. Pictures are { w, h, data: RGBA bytes }, masks are
-// { w, h, data: Uint8Array (0/1) } and ink is { w, h, data: Float32Array }.
+// game writes in.
+
+import type { Picture } from './types'
+
+/** Which pixels have a colour: 0 or 1 each. */
+export interface Mask {
+  w: number
+  h: number
+  data: Uint8Array
+}
+
+/** How much of a colour each pixel has, 0 to 1. */
+export interface Ink {
+  w: number
+  h: number
+  data: Float32Array
+}
 
 export const int = Math.trunc // Python int() on a float
-export const round3 = (v) => Math.round(v * 1000) / 1000
+export const round3 = (v: number) => Math.round(v * 1000) / 1000
 
-export function maskSum(m) {
+export function maskSum(m: Pick<Mask, 'data'>): number {
   let s = 0
   for (let i = 0; i < m.data.length; i++) s += m.data[i]
   return s
 }
 
 /** Sub-rectangle of an RGBA image, clamped like a numpy slice. */
-export function crop(img, x0, y0, x1, y1) {
+export function crop(img: Picture, x0: number, y0: number, x1: number, y1: number): Picture {
   x0 = Math.max(0, x0)
   y0 = Math.max(0, y0)
   x1 = Math.min(img.w, x1)
@@ -27,7 +42,7 @@ export function crop(img, x0, y0, x1, y1) {
   return { w, h, data }
 }
 
-function yellowMask(img) {
+function yellowMask(img: Picture): Mask {
   const n = img.w * img.h
   const out = new Uint8Array(n)
   const d = img.data
@@ -44,7 +59,7 @@ function yellowMask(img) {
 // value turns pale cyan (~198,244,255) and, under some settings, so does the
 // MODES tab. The panel behind the value is blue-grey (b - r ~ 50), so cyan is
 // told apart from it by brightness and from white text by b - r.
-function cyanMask(img) {
+function cyanMask(img: Picture): Mask {
   const n = img.w * img.h
   const out = new Uint8Array(n)
   const d = img.data
@@ -57,7 +72,7 @@ function cyanMask(img) {
   return { w: img.w, h: img.h, data: out }
 }
 
-export function whiteMask(img, threshold = 200) {
+export function whiteMask(img: Picture, threshold = 200): Mask {
   const n = img.w * img.h
   const out = new Uint8Array(n)
   const d = img.data
@@ -67,16 +82,16 @@ export function whiteMask(img, threshold = 200) {
   return { w: img.w, h: img.h, data: out }
 }
 
-export const clip01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
+export const clip01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 
-function yellowInk(img) {
+function yellowInk(img: Picture): Ink {
   const n = img.w * img.h
   const out = new Float32Array(n)
   for (let i = 0; i < n; i++) out[i] = clip01((img.data[i * 4] - img.data[i * 4 + 2] - 60) / 120)
   return { w: img.w, h: img.h, data: out }
 }
 
-function cyanInk(img) {
+function cyanInk(img: Picture): Ink {
   const n = img.w * img.h
   const out = new Float32Array(n)
   const d = img.data
@@ -89,7 +104,7 @@ function cyanInk(img) {
   return { w: img.w, h: img.h, data: out }
 }
 
-export function whiteInk(img, lo = 130, span = 90) {
+export function whiteInk(img: Picture, lo = 130, span = 90): Ink {
   const n = img.w * img.h
   const out = new Float32Array(n)
   const d = img.data
@@ -97,15 +112,24 @@ export function whiteInk(img, lo = 130, span = 90) {
   return { w: img.w, h: img.h, data: out }
 }
 
-export const luma = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
+export const luma = (d: Uint8ClampedArray, i: number) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
 
 // How strongly a pixel leans towards each accent, for chroma-safe reading.
-const YELLOW_CHROMA = (d, i) => d[i] - d[i + 2] // r - b
-const CYAN_CHROMA = (d, i) => d[i + 2] - d[i] // b - r
+const YELLOW_CHROMA = (d: Uint8ClampedArray, i: number) => d[i] - d[i + 2] // r - b
+const CYAN_CHROMA = (d: Uint8ClampedArray, i: number) => d[i + 2] - d[i] // b - r
+
+export interface Accent {
+  name: string
+  mask: (img: Picture) => Mask
+  ink: (img: Picture) => Ink
+  /** How strongly the pixel at `i` leans towards it, `fullChroma` at most. */
+  chroma: (d: Uint8ClampedArray, i: number) => number
+  fullChroma: number
+}
 
 // The colours the MODES tab and the score value can be drawn in, tried in
 // order: the game's default, then the colourblind settings' cyan.
-export const ACCENTS = [
+export const ACCENTS: Accent[] = [
   {
     name: 'yellow',
     mask: yellowMask,

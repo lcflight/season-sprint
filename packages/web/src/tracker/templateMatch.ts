@@ -1,10 +1,19 @@
 // Finding a template in a picture, by normalised cross-correlation (NCC): 1 is
 // a perfect match, 0 none.
 
-import { int, maskSum } from './readerImage'
+import { int, maskSum, type Mask } from './readerImage'
+import type { MaskTemplate } from './readerTemplates'
+
+interface Grid {
+  w: number
+  h: number
+  data: Float64Array
+}
+
+type Match = [x: number, y: number, score: number]
 
 /** Nearest-neighbour resize of a 0/1 mask by factor s. */
-export function scaleMask(mask, s) {
+export function scaleMask(mask: Mask, s: number): MaskTemplate {
   const { w, h } = mask
   const nh = Math.max(1, int(h * s + 0.5))
   const nw = Math.max(1, int(w * s + 0.5))
@@ -23,7 +32,7 @@ export function scaleMask(mask, s) {
   return { w: nw, h: nh, data, sum }
 }
 
-function blockMean(m, d) {
+function blockMean(m: Mask, d: number): Grid {
   const h = Math.floor(m.h / d)
   const w = Math.floor(m.w / d)
   const data = new Float64Array(w * h)
@@ -42,7 +51,7 @@ function blockMean(m, d) {
 }
 
 /** Offset (x, y) of the highest NCC of tmpl over img (both float). */
-function nccArgmax(img, tmpl) {
+function nccArgmax(img: Grid, tmpl: Grid): [x: number, y: number] {
   const { w: W, h: H } = img
   const { w, h } = tmpl
   const ow = W - w + 1
@@ -103,7 +112,7 @@ function nccArgmax(img, tmpl) {
 }
 
 /** NCC of a 0/1 template at (x, y) in a 0/1 mask. */
-function nccAt(mask, tmpl, tStats, x, y) {
+function nccAt(mask: Mask, tmpl: Mask, tStats: { sum: number; var: number }, x: number, y: number): number {
   const { w, h } = tmpl
   const n = w * h
   let sa = 0
@@ -125,10 +134,10 @@ function nccAt(mask, tmpl, tStats, x, y) {
 }
 
 /**
- * Best [x, y, score] of a 0/1 template in a 0/1 mask: coarse search on
+ * Best match of a 0/1 template in a 0/1 mask: coarse search on
  * d-times downsampled copies, then an exact refine within ±reach pixels.
  */
-export function matchTemplate(mask, tmpl, d, reach = d) {
+export function matchTemplate(mask: Mask, tmpl: Mask & { sum?: number }, d: number, reach = d): Match {
   const { w: W, h: H } = mask
   const { w, h } = tmpl
   if (h > H || w > W) return [0, 0, 0]
@@ -139,7 +148,7 @@ export function matchTemplate(mask, tmpl, d, reach = d) {
   if (!(ct.h < 1 || ct.w < 1 || ct.h > cm.h || ct.w > cm.w)) [cx, cy] = nccArgmax(cm, ct)
   const sum = tmpl.sum ?? maskSum(tmpl)
   const tStats = { sum, var: sum - (sum * sum) / (w * h) }
-  let best = [0, 0, -1]
+  let best: Match = [0, 0, -1]
   const y1 = Math.min(H - h, cy * d + reach)
   const x1 = Math.min(W - w, cx * d + reach)
   for (let y = Math.max(0, cy * d - reach); y <= y1; y++) {
@@ -151,7 +160,7 @@ export function matchTemplate(mask, tmpl, d, reach = d) {
   return best
 }
 
-export function ncc(a, b) {
+export function ncc(a: Float32Array, b: Float32Array): number {
   const n = a.length
   let ma = 0
   let mb = 0

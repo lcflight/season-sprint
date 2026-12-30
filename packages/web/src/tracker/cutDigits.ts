@@ -1,10 +1,23 @@
 // Reads numbers from exact colours, as the Python reader does it: the digits are
 // cut out one by one and compared with the templates. For what a browser
-// captures, see digitLine.js.
+// captures, see digitLine.ts.
 
-import { ACCENTS, crop, int, maskSum, whiteInk, whiteMask } from './readerImage'
-import { DIGIT_H, DIGIT_W } from './readerTemplates'
+import { ACCENTS, crop, int, maskSum, whiteInk, whiteMask, type Accent, type Ink, type Mask } from './readerImage'
+import { DIGIT_H, DIGIT_W, type Glyphs, type Templates } from './readerTemplates'
 import { ncc } from './templateMatch'
+import type { HeaderPlace, Picture, ScoreRead } from './types'
+
+/** Pixels that touch each other, and where they are. */
+interface Component {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  w: number
+  h: number
+  /** Which pixels of this rectangle are part of it. */
+  mask: Uint8Array
+}
 
 const DIGIT_MIN = 0.7
 const DIGIT_MARGIN = 0.04
@@ -15,21 +28,21 @@ const POST_INK_LO = 100
 const POST_INK_SPAN = 110
 
 /** 8-connected components of a 0/1 mask, sorted left to right. */
-export function components(mask) {
+export function components(mask: Mask): Component[] {
   const { w: W, h: H, data } = mask
   const seen = new Uint8Array(W * H)
-  const out = []
+  const out: Component[] = []
   for (let i = 0; i < W * H; i++) {
     if (!data[i] || seen[i]) continue
     seen[i] = 1
     const stack = [i]
-    const pts = []
+    const pts: number[] = []
     let x0 = Infinity,
       y0 = Infinity,
       x1 = -1,
       y1 = -1
     while (stack.length) {
-      const p = stack.pop()
+      const p = stack.pop()!
       pts.push(p)
       const y = (p / W) | 0
       const x = p - y * W
@@ -64,7 +77,7 @@ export function components(mask) {
 }
 
 /** Soft ink in a component's bbox, limited to the component grown by 1px. */
-export function glyphImage(ink, c) {
+export function glyphImage(ink: Ink, c: Component): Ink {
   const { w, h } = c
   const out = new Float32Array(w * h)
   for (let y = 0; y < h; y++) {
@@ -88,7 +101,7 @@ export function glyphImage(ink, c) {
 }
 
 /** Scale a glyph to DIGIT_H tall and centre it on a DIGIT_H x DIGIT_W canvas. */
-function normalizeGlyph(m) {
+function normalizeGlyph(m: Ink): Float32Array {
   const { w, h } = m
   const nw = Math.min(DIGIT_W, Math.max(1, int((w * DIGIT_H) / h + 0.5)))
   const off = Math.floor((DIGIT_W - nw) / 2)
@@ -108,9 +121,14 @@ function normalizeGlyph(m) {
   return out
 }
 
-export function classifyDigit(gImg, glyphs, minScore = DIGIT_MIN, margin = DIGIT_MARGIN) {
+export function classifyDigit(
+  gImg: Ink,
+  glyphs: Glyphs,
+  minScore = DIGIT_MIN,
+  margin = DIGIT_MARGIN,
+): [digit: string | null, best: number, second: number] {
   const g = normalizeGlyph(gImg)
-  const perChar = {}
+  const perChar: Record<string, number> = {}
   for (const [key, t] of Object.entries(glyphs)) {
     const sc = ncc(g, t)
     if (sc > (perChar[key[0]] ?? -2)) perChar[key[0]] = sc
@@ -122,11 +140,12 @@ export function classifyDigit(gImg, glyphs, minScore = DIGIT_MIN, margin = DIGIT
   return [d, best, second]
 }
 
-const digitLike = (c, s) => 14 * s <= c.h && c.h <= 32 * s && c.w <= c.h
+const digitLike = (c: Component, s: number) => 14 * s <= c.h && c.h <= 32 * s && c.w <= c.h
 
-function readGlyphs(comps, ink, glyphs, requireAll = false) {
+/** The text, and the same again or why it can't be read. */
+function readGlyphs(comps: Component[], ink: Ink, glyphs: Glyphs, requireAll = false): [string | null, string] {
   let out = ''
-  let prevX1 = null
+  let prevX1: number | null = null
   const firstH = comps.length ? comps[0].h : 0
   let used = 0
   for (const c of comps) {
@@ -145,9 +164,9 @@ function readGlyphs(comps, ink, glyphs, requireAll = false) {
   return [out, out]
 }
 
-const isDigits = (t) => /^[0-9]+$/.test(t)
+const isDigits = (t: string) => /^[0-9]+$/.test(t)
 
-function groupingOk(text, digitComps, allComps) {
+function groupingOk(text: string, digitComps: Component[], allComps: Component[]): boolean {
   if (!isDigits(text) || text.length !== digitComps.length) return false
   if (text.length > 1 && text[0] === '0') return false
   const h = Math.max(...digitComps.map((c) => c.h))
@@ -164,13 +183,18 @@ function groupingOk(text, digitComps, allComps) {
   return right.every((v, i) => v === 3 * (i + 1)) && right.length === Math.floor((text.length - 1) / 3)
 }
 
-function readNumber(comps, ink, digits, requireAll = false) {
+function readNumber(comps: Component[], ink: Ink, digits: Glyphs, requireAll = false): [number | null, string] {
   const [text, info] = readGlyphs(comps, ink, digits, requireAll)
   return text !== null ? [Number(text), info] : [null, info]
 }
 
 /** readModesLine from exact colours, as the Python reader does it. maxValue is null if unread. */
-export function readModesExact(region, { x: hx, y: hy, w: tw, h: th }, s, t) {
+export function readModesExact(
+  region: Picture,
+  { x: hx, y: hy, w: tw, h: th }: HeaderPlace,
+  s: number,
+  t: Templates,
+): ScoreRead {
   const row = crop(
     region,
     Math.max(0, int(hx - 40 * s)),
@@ -179,9 +203,9 @@ export function readModesExact(region, { x: hx, y: hy, w: tw, h: th }, s, t) {
     Math.min(region.h, int(hy + th + 42 * s)),
   )
   // The value is drawn in the accent colour, the "/ max" after it in white.
-  let accent = null
-  let yAll = []
-  let ycomps = []
+  let accent: Accent | null = null
+  let yAll: Component[] = []
+  let ycomps: Component[] = []
   for (const a of ACCENTS) {
     yAll = components(a.mask(row))
     ycomps = yAll.filter((c) => digitLike(c, s))
@@ -208,7 +232,7 @@ export function readModesExact(region, { x: hx, y: hy, w: tw, h: th }, s, t) {
   if (wcomps.length && wcomps[0].x0 - lastX1 > SLASH_GAP_MAX * ycomps[0].h) {
     return { accent: accent.name, why: `read ${info}, but the '/' is too far after it — a digit may be missing` }
   }
-  let maxValue = null
+  let maxValue: number | null = null
   if (wcomps.length >= 2) {
     const [mv, mtext] = readNumber(wcomps.slice(1), whiteInk(row), t.digits)
     maxValue = mv
@@ -218,7 +242,12 @@ export function readModesExact(region, { x: hx, y: hy, w: tw, h: th }, s, t) {
 }
 
 /** readPostLine by cutting the digits out one by one, as the Python reader does it. */
-export function readPostExact(zone, { x: hx, y: hy, w: tw, h: th }, s, glyphs) {
+export function readPostExact(
+  zone: Picture,
+  { x: hx, y: hy, w: tw, h: th }: HeaderPlace,
+  s: number,
+  glyphs: Glyphs,
+): ScoreRead<number> {
   const row = crop(
     zone,
     Math.max(0, int(hx - 60 * s)),

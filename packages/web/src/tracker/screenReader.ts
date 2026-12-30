@@ -2,7 +2,7 @@
 // screen tracker. A port of packages/tracker-templates/screen_reader.py: keep
 // the two in step, with the same masks, thresholds and geometry. The comments
 // there explain the why. (Exceptions: only this one reads ranked season totals,
-// "27,710 / 29,999", and browser captures; see digitLine.js.)
+// "27,710 / 29,999", and browser captures; see digitLine.ts.)
 // tests/screenReader.spec.js checks it against readings from the Python one.
 //
 // Two screens are read: the lobby MODES tab (World Tour / Ranked panel at the
@@ -14,19 +14,30 @@
 // by screen height since the game UI scales with vertical resolution.
 //
 // The reader never needs the whole frame. It asks a "source" for just the
-// regions it looks at, so the browser only copies those pixels:
-//
-//   source = { width, height, region(x, y, w, h) -> { data, w, h } }
-//
-// where data is RGBA bytes (as from getImageData), w*h*4 long.
+// regions it looks at, so the browser only copies those pixels.
 
 import { badgeTier, readBadge } from './badgeTier'
 import { readModesExact, readPostExact } from './cutDigits'
 import { readModesLine, readPostLine } from './digitLine'
-import { ACCENTS, crop, int, maskSum, round3, whiteMask } from './readerImage'
-import { HEADER_MODES, POST_HEADER_MODES } from './readerTemplates'
+import { ACCENTS, crop, int, maskSum, round3, whiteMask, type Mask } from './readerImage'
+import {
+  HEADER_MODES,
+  POST_HEADER_MODES,
+  type HeaderName,
+  type MaskTemplate,
+  type ScoreHeader,
+  type Templates,
+} from './readerTemplates'
 import { finish } from './seasonTotal'
 import { matchTemplate, scaleMask } from './templateMatch'
+import type { HeaderPlace, Picture, Reading } from './types'
+
+/** A frame of the screen, of which only the regions asked for are copied. */
+export interface FrameSource {
+  width: number
+  height: number
+  region: (x: number, y: number, w: number, h: number) => Picture
+}
 
 export const REF_H = 1440
 export const REF_W = 2560
@@ -37,7 +48,7 @@ export const REF_W = 2560
  * taller ones (16:10, e.g. 2560x1600) scale by width, with the extra height
  * left as space between the top- and bottom-anchored panels.
  */
-export function uiScale(screenW, screenH) {
+export function uiScale(screenW: number, screenH: number): number {
   return Math.min(screenH / REF_H, screenW / REF_W)
 }
 
@@ -46,34 +57,32 @@ const GATE_MIN_ACCENT = 0.5
 const HEADER_MIN = 0.6
 const MIN_SCALE = 0.6
 const POST_MIN_WHITE = 0.5
-function newReading() {
+function newReading(): Reading {
   return {
-    screen: '', // "modes" or "post" once a screen is recognised
+    screen: '',
     onModes: false,
     gateScore: 0,
     header: null,
     headerScores: {},
-    value: null, // as shown: World Tour = fans in this badge
+    value: null,
     maxValue: null,
-    total: null, // what to record: the season total
-    shown: null, // { value, maxValue } as read, kept even if refused (see formatCheck.ts)
-    tier: null, // ranked: badge tier (1-4) if both badges agree
-    // On MODES: the current badge, { tier, tierScore, desc, thumb } (see
-    // readBadge). needsBadge: World Tour "/ 24,000", total left to the caller.
+    total: null,
+    shown: null,
+    tier: null,
     badge: null,
     needsBadge: false,
     mode: null,
-    accent: null, // colour the value was found in: "yellow", or "cyan" (colourblind settings)
+    accent: null,
     verdict: '',
   }
 }
 
-export function gateZone(screenW, screenH) {
+export function gateZone(screenW: number, screenH: number): [w: number, h: number] {
   const s = uiScale(screenW, screenH)
   return [Math.min(screenW, int(960 * s)), Math.min(screenH, int(130 * s))]
 }
 
-export function postZone(screenW, screenH) {
+export function postZone(screenW: number, screenH: number): [x: number, y: number, w: number, h: number] {
   const s = uiScale(screenW, screenH)
   const x0 = Math.max(0, int(screenW / 2 - 360 * s))
   const y0 = Math.max(0, int(screenH / 2 - 150 * s))
@@ -82,8 +91,8 @@ export function postZone(screenW, screenH) {
   return [x0, y0, x1 - x0, y1 - y0]
 }
 
-/** Is the MODES tab highlighted (yellow, or cyan in colourblind modes)? [onModes, score] */
-function checkGate(source, t) {
+/** Is the MODES tab highlighted (yellow, or cyan in colourblind modes)? */
+function checkGate(source: FrameSource, t: Templates): [onModes: boolean, score: number] {
   const H = source.height
   const s = uiScale(source.width, H)
   const [zw, zh] = gateZone(source.width, H)
@@ -100,9 +109,17 @@ function checkGate(source, t) {
   return [false, best]
 }
 
-function bestHeader(wmask, headers, s, d, scores, reach) {
-  let best = null
-  for (const [name, tmpl] of Object.entries(headers)) {
+/** The header that's on screen. The scores of all go into `scores`. */
+function bestHeader<N extends HeaderName>(
+  wmask: Mask,
+  headers: Partial<Record<N, MaskTemplate>>,
+  s: number,
+  d: number,
+  scores: Record<string, number>,
+  reach: number,
+): HeaderPlace<N> | null {
+  let best: HeaderPlace<N> | null = null
+  for (const [name, tmpl] of Object.entries(headers) as [N, MaskTemplate][]) {
     const tm = scaleMask(tmpl, s)
     const [x, y, score] = matchTemplate(wmask, tm, d, reach)
     scores[name] = round3(score)
@@ -113,11 +130,15 @@ function bestHeader(wmask, headers, s, d, scores, reach) {
 
 /**
  * Gate -> header -> value on one frame. `opts.chromaSafe` is for video frames,
- * with half-resolution colour, at any size (see digitLine.js); without it
+ * with half-resolution colour, at any size (see digitLine.ts); without it
  * the reader matches the Python one exactly. `opts.rankedAnchor` is
  * the last saved ranked score, needed only for a ranked "X / 2,499" read.
  */
-export function readFrame(source, t, opts = {}) {
+export function readFrame(
+  source: FrameSource,
+  t: Templates,
+  opts: { chromaSafe?: boolean; rankedAnchor?: number | null } = {},
+): Reading {
   const r = newReading()
   const W = source.width
   const H = source.height
@@ -167,9 +188,11 @@ export function readFrame(source, t, opts = {}) {
     return r
   }
 
-  const found = opts.chromaSafe ? readModesLine(region, best, s, t) : readModesExact(region, best, s, t)
+  const found = opts.chromaSafe
+    ? readModesLine(region, best as HeaderPlace<ScoreHeader>, s, t)
+    : readModesExact(region, best, s, t)
   r.accent = found.accent ?? null
-  if (found.why) {
+  if (found.why !== undefined) {
     r.shown = found.shown ?? null
     r.verdict = `'${name}' ${found.why}`
     return r
@@ -194,7 +217,13 @@ export function readFrame(source, t, opts = {}) {
 }
 
 /** Read the post-match panel from its postZone() crop. `chromaSafe`: see readFrame. */
-export function readPost(zone, t, s, rankedAnchor = null, chromaSafe = false) {
+export function readPost(
+  zone: Picture,
+  t: Templates,
+  s: number,
+  rankedAnchor: number | null = null,
+  chromaSafe = false,
+): Reading {
   const r = newReading()
   if (!Object.keys(t.postHeaders).length) {
     r.verdict = 'post-match templates not installed'
@@ -222,7 +251,7 @@ export function readPost(zone, t, s, rankedAnchor = null, chromaSafe = false) {
   r.mode = POST_HEADER_MODES[name]
 
   const found = chromaSafe ? readPostLine(zone, best, s, t.postGlyphs) : readPostExact(zone, best, s, t.postGlyphs)
-  if (found.why) {
+  if (found.why !== undefined) {
     r.verdict = `post-match '${name}' ${found.why}`
     return r
   }

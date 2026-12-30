@@ -1,3 +1,4 @@
+import type { HeaderName } from './readerTemplates'
 import type { BADGE_METALS, GameMode } from '@season-sprint/shared'
 
 /** The metal of a badge; Ranked calls it the league. */
@@ -25,7 +26,7 @@ export interface BadgeRead {
   thumb: Picture | null
 }
 
-/** What was read from one frame: see newReading in screenReader.js. */
+/** What was read from one frame. */
 export interface Reading {
   /** Empty until a screen is recognised. */
   screen: '' | 'modes' | 'post'
@@ -46,10 +47,30 @@ export interface Reading {
   /** World Tour "/ 24,000": the total depends on the badge. */
   needsBadge: boolean
   mode: GameMode | null
-  /** The colour the value was found in. */
+  /** The colour the value was found in: "yellow", or "cyan" (colourblind settings). */
   accent: string | null
   verdict: string
 }
+
+/** Where a header was found. */
+export interface HeaderPlace<N = HeaderName> {
+  name: N
+  x: number
+  y: number
+  w: number
+  h: number
+  score: number
+}
+
+/** The numbers under a header, or why there are none. */
+export type ScoreRead<Max = number | null> =
+  | { value: number; maxValue: Max; accent?: string; why?: undefined }
+  | {
+      why: string
+      accent?: string
+      /** What was there, if it was numbers but not as they should be (see formatCheck.ts). */
+      shown?: Reading['shown']
+    }
 
 /** A saved score, and its day (YYYY-MM-DD). */
 export interface SavedScore {

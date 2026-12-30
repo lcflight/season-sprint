@@ -4,6 +4,8 @@
 import { badgeRect, pictureRect, badgeDescriptor, badgeThumb } from './badgeReader'
 import { classifyDigit, components, glyphImage } from './cutDigits'
 import { clip01, crop, int, luma, round3 } from './readerImage'
+import type { Glyphs } from './readerTemplates'
+import type { BadgeRead, Picture } from './types'
 
 // Ranked badge tier number (see TIER_* in screen_reader.py).
 const TIER_DX = 267
@@ -16,7 +18,13 @@ const TIER_MIN = 0.75
 const TIER_MARGIN = 0.1
 
 /** Tier number (1-4) on the badge whose tier circle is near (cx, cy) in img. */
-function readBadgeTier(img, cx, cy, s, tiers) {
+function readBadgeTier(
+  img: Picture,
+  cx: number,
+  cy: number,
+  s: number,
+  tiers: Glyphs,
+): [tier: number | null, best: number, second: number] {
   const zr = int(TIER_ZONE * s)
   const x0 = Math.max(0, int(cx) - zr)
   const y0 = Math.max(0, int(cy) - zr)
@@ -37,7 +45,7 @@ function readBadgeTier(img, cx, cy, s, tiers) {
   if (!comps.length) return [null, 0, 0]
   const lx = cx - x0
   const ly = cy - y0
-  let c = null
+  let c: (typeof comps)[number] | null = null
   let bestD = Infinity
   for (const k of comps) {
     const dist = Math.abs((k.x0 + k.x1) / 2 - lx) + Math.abs((k.y0 + k.y1) / 2 - ly)
@@ -47,15 +55,22 @@ function readBadgeTier(img, cx, cy, s, tiers) {
     }
   }
   const ink = { w: zone.w, h: zone.h, data: Float32Array.from(lum, (v) => clip01((v - TIER_INK_LO) / TIER_INK_SPAN)) }
-  const [d, best, second] = classifyDigit(glyphImage(ink, c), tiers, TIER_MIN, TIER_MARGIN)
+  const [d, best, second] = classifyDigit(glyphImage(ink, c!), tiers, TIER_MIN, TIER_MARGIN)
   return [d !== null ? Number(d) : null, best, second]
 }
 
 /**
  * Current tier from the badges either side of the ranked header (at hx, hy,
- * width tw, in img). Both must be read and agree. Returns [tier|null, text].
+ * width tw, in img). Both must be read and agree. Returns the tier and a text about it.
  */
-export function badgeTier(img, hx, hy, tw, s, tiers) {
+export function badgeTier(
+  img: Picture,
+  hx: number,
+  hy: number,
+  tw: number,
+  s: number,
+  tiers: Glyphs,
+): [number | null, string] {
   if (Object.keys(tiers).length < 2) return [null, 'tier templates not installed']
   const cx = hx + tw / 2
   const cy = hy + TIER_DY * s
@@ -71,12 +86,12 @@ export function badgeTier(img, hx, hy, tw, s, tiers) {
  * plus a descriptor and small picture of the badge for matching its metal
  * (badgeReader.ts). The right badge is the next one.
  */
-export function readBadge(img, hx, hy, tw, s, tiers) {
+export function readBadge(img: Picture, hx: number, hy: number, tw: number, s: number, tiers: Glyphs): BadgeRead {
   const cx = hx + tw / 2
   const left = cx - TIER_DX * s
-  let tier = null
-  let tierScore = null
-  let nextTier = null
+  let tier: number | null = null
+  let tierScore: number | null = null
+  let nextTier: number | null = null
   if (Object.keys(tiers).length >= 2) {
     const current = readBadgeTier(img, left, hy + TIER_DY * s, s, tiers)
     tier = current[0]

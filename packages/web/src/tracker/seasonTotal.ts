@@ -1,6 +1,7 @@
 // From the numbers on the screen to the season total to record.
 
 import { fansTotalFromReadout, FANS_CAP } from '@/utils/fans'
+import type { Reading } from './types'
 
 // Ranked (Season 12+): leagues of 10,000 RS in four tiers of 2,500, Tier 4
 // lowest. See ranked_total in screen_reader.py for why the steps are capped.
@@ -18,12 +19,17 @@ const RANKED_TOP = RANKED_LEAGUES * RANKED_LEAGUE // end of Diamond 1
  *   "189 / 2,499"      RS within the tier (early Season 12; also Bronze 4 in
  *                      the other form). Placed by the tier and anchor.
  * tier: the badge tier (1-4) or null; anchor: the last saved ranked score.
- * Returns [total or null, reason].
+ * Returns the total, or null, and a text about it.
  */
-export function rankedTotal(value, maxValue, tier, anchor) {
+export function rankedTotal(
+  value: number,
+  maxValue: number | null,
+  tier: number | null,
+  anchor: number | null | undefined,
+): [number | null, string] {
   if (maxValue !== RANKED_TIER - 1) {
     const shown = maxValue !== null ? `${value} / ${maxValue}` : `${value} (no max)`
-    const end = maxValue + 1
+    const end = maxValue! + 1
     if (
       maxValue === null ||
       end % RANKED_TIER !== 0 ||
@@ -55,10 +61,11 @@ export function rankedTotal(value, maxValue, tier, anchor) {
   return [total, `${total} RS`]
 }
 
-export function finish(r, rankedAnchor) {
+/** Completes a reading that has its value. */
+export function finish(r: Reading, rankedAnchor: number | null | undefined): Reading {
   r.shown = { value: r.value, maxValue: r.maxValue }
   if (r.mode === 'ranked') {
-    const [total, why] = rankedTotal(r.value, r.maxValue, r.tier, rankedAnchor)
+    const [total, why] = rankedTotal(r.value!, r.maxValue, r.tier, rankedAnchor)
     if (total === null) {
       r.verdict = `${r.verdict} — ${why}, not saving`
       return r
@@ -71,7 +78,7 @@ export function finish(r, rankedAnchor) {
     r.total = r.value
     return r
   }
-  if (r.maxValue === FANS_CAP && r.value <= FANS_CAP) {
+  if (r.maxValue === FANS_CAP && r.value! <= FANS_CAP) {
     // Gold 2 through Emerald 1 all need 24,000: the readout alone can't say
     // which. The tracker names the badge from r.badge (MODES) or the last
     // saved total (post-match); see useScreenTracker.js.
@@ -79,7 +86,7 @@ export function finish(r, rankedAnchor) {
     r.verdict = `${r.verdict} — badge from Gold 2 up, identifying it`
     return r
   }
-  const total = r.maxValue !== null ? fansTotalFromReadout(r.value, r.maxValue) : null
+  const total = r.maxValue !== null ? fansTotalFromReadout(r.value!, r.maxValue) : null
   if (total === null) {
     const shown = r.maxValue !== null ? `${r.value} / ${r.maxValue}` : `${r.value} (no max)`
     r.verdict = `${r.verdict} — ${shown} isn't a World Tour badge's fans, rejecting`

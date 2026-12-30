@@ -1,5 +1,5 @@
 // Ranked reads are placed next to the last saved ranked score (the "anchor",
-// see rankedTotal in screenReader.js). Only this season's records count.
+// see rankedTotal in screenReader.ts). Only this season's records count.
 
 import type { SavedRecord, Season } from '@season-sprint/shared'
 

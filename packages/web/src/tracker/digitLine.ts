@@ -9,9 +9,50 @@
 // found must then sit where the game puts it: a hidden digit leaves a gap or
 // moves the text off centre.
 
-import { ACCENTS, clip01, crop, int, luma } from './readerImage'
-import { DIGIT_H, DIGIT_W } from './readerTemplates'
+import { ACCENTS, clip01, crop, int, luma, type Accent, type Ink } from './readerImage'
+import { DIGIT_H, DIGIT_W, type Glyphs, type ScoreHeader, type Templates } from './readerTemplates'
 import { ncc } from './templateMatch'
+import type { HeaderPlace, Picture, ScoreRead } from './types'
+
+/** A glyph drawn at one offset. */
+interface Stamp {
+  /** x, y and ink of each pixel that counts, one after the other. */
+  px: Float32Array
+  /** The sum of its squared ink. */
+  energy: number
+}
+
+/** The glyphs drawn `h` pixels tall. */
+interface GlyphSet {
+  h: number
+  /** Drawn at every 1/sub pixel. */
+  sub: number
+  /** `at` has the sub * sub offsets, row by row. */
+  list: { d: string; w: number; at: Stamp[] }[]
+}
+
+interface LineInk extends Ink {
+  /** The column it starts at. */
+  x0: number
+  /** Ink of whatever colour; `data` has that of the accent's. */
+  any: Float32Array
+  /** 1 for columns where text can't be told from what's behind it. */
+  blind: Uint8Array
+}
+
+interface LineDigit {
+  d: string
+  x: number
+  w: number
+}
+
+interface LineFit {
+  /** How much ink it explains. */
+  gain: number
+  /** The digits' tops, in 1/sub pixels. */
+  y: number
+  glyphs: LineDigit[]
+}
 
 // Sizes in pixels at 1440p, measured on the screenshots in the tests. top: from
 // the header's top to the digits; cap: digit height; comma: the gaps between
@@ -44,7 +85,7 @@ const LINE_MIN = 0.8
 const LINE_MARGIN = 0.04
 
 /** The digit templates drawn `h` pixels tall, at every 1/sub pixel offset. */
-function drawGlyphs(glyphs, h, sub) {
+function drawGlyphs(glyphs: Glyphs, h: number, sub: number): GlyphSet {
   const k = DIGIT_H / h
   const list = Object.entries(glyphs).map(([key, t]) => {
     let c0 = DIGIT_W
@@ -67,7 +108,7 @@ function drawGlyphs(glyphs, h, sub) {
         if (tx >= 0 && tx < DIGIT_W && ty >= 0 && ty < DIGIT_H) m[i >> 4] += t[ty * DIGIT_W + tx] / 16
       }
       // Only the glyph and the pixels touching it count, not its neighbours.
-      const px = []
+      const px: number[] = []
       let energy = 0
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
@@ -87,8 +128,8 @@ function drawGlyphs(glyphs, h, sub) {
   return { h, sub, list }
 }
 
-const drawn = new WeakMap()
-function glyphsAt(glyphs, h) {
+const drawn = new WeakMap<Glyphs, GlyphSet>()
+function glyphsAt(glyphs: Glyphs, h: number): GlyphSet {
   let set = drawn.get(glyphs)
   if (set?.h !== h) drawn.set(glyphs, (set = drawGlyphs(glyphs, h, h > 25 ? 1 : 2)))
   return set
@@ -96,17 +137,15 @@ function glyphsAt(glyphs, h) {
 
 /**
  * Ink (0-1) of the line of digits whose tops are at y0, from column x0 on: how
- * far each pixel is from the background's brightness to the text's own. "data"
- * is ink of the accent's colour, "any" of whatever colour, and "blind" marks
- * columns where text can't be told from what's behind it. Null if there is no
- * text of that colour.
+ * far each pixel is from the background's brightness to the text's own. Null if
+ * there is no text of the accent's colour.
  */
-function lineInk(img, y0, h, x0, accent) {
+function lineInk(img: Picture, y0: number, h: number, x0: number, accent: Accent | null): LineInk | null {
   const s = h / LINE.cap
   const { w } = img
   const lum = new Float32Array(w * img.h)
   const tint = new Float32Array(w * img.h)
-  const lit = []
+  const lit: number[] = []
   for (let y = 0; y < img.h; y++) {
     for (let x = x0; x < w; x++) {
       const i = y * w + x
@@ -120,7 +159,7 @@ function lineInk(img, y0, h, x0, accent) {
   if (lit.length <= enough) return null
   const full = Float32Array.from(lit).sort()[lit.length - 1 - enough]
   // Rows between the header and the digits, and between the commas and the bar.
-  const rows = []
+  const rows: number[] = []
   for (let y = 0; y < img.h; y++) {
     const d = (y - y0) / s
     if ((d >= -8 && d < -3) || (d >= 26 && d < 32)) rows.push(y)
@@ -150,21 +189,19 @@ function lineInk(img, y0, h, x0, accent) {
   return { w, h: img.h, x0, data, any, blind }
 }
 
-/** Glyph g drawn for position (x, y), in 1/sub pixels: { X, Y, px, energy }, px from pixel (X, Y). */
-function placed(set, g, x, y) {
+/** Glyph g drawn for position (x, y), in 1/sub pixels: its `px` count from pixel (X, Y). */
+function placed(set: GlyphSet, g: GlyphSet['list'][number], x: number, y: number) {
   const X = Math.floor(x / set.sub)
   const Y = Math.floor(y / set.sub)
   const { px, energy } = g.at[(y - Y * set.sub) * set.sub + x - X * set.sub]
   return { X, Y, px, energy }
 }
 
-const inkAt = (ink, data, x, y) => (x < 0 || x >= ink.w || y < 0 || y >= ink.h ? 0 : data[y * ink.w + x])
+const inkAt = (ink: LineInk, data: Float32Array, x: number, y: number) =>
+  x < 0 || x >= ink.w || y < 0 || y >= ink.h ? 0 : data[y * ink.w + x]
 
-/**
- * The row of digits that explains the most ink, with their tops at y (in 1/sub
- * pixels): { gain, y, glyphs: [{ d, x, w }] }.
- */
-function fitLine(ink, set, y, overlap = DIGIT_OVERLAP) {
+/** The row of digits that explains the most ink, with their tops at y (in 1/sub pixels). */
+function fitLine(ink: LineInk, set: GlyphSet, y: number, overlap = DIGIT_OVERLAP): LineFit {
   const { sub, list } = set
   const { x0 } = ink
   const n = sub * (ink.w - x0)
@@ -174,7 +211,7 @@ function fitLine(ink, set, y, overlap = DIGIT_OVERLAP) {
     for (let i = x; i < ink.data.length; i += ink.w) upTo[x + 1] += ink.data[i]
   }
   const best = new Float64Array(n + 1) // most explained by digits ending before i
-  const last = new Array(n + 1).fill(null)
+  const last = new Array<(LineDigit & { from: number }) | null>(n + 1).fill(null)
   for (let i = 1; i <= n; i++) {
     best[i] = best[i - 1]
     for (const g of list) {
@@ -194,23 +231,23 @@ function fitLine(ink, set, y, overlap = DIGIT_OVERLAP) {
       last[i] = { d: g.d, x: x0 + from / sub, w: g.w, from }
     }
   }
-  const glyphs = []
+  const glyphs: LineDigit[] = []
   for (let i = n; i > 0;) {
     if (best[i] === best[i - 1]) i--
     else {
-      glyphs.unshift(last[i])
-      i = last[i].from
+      glyphs.unshift(last[i]!)
+      i = last[i]!.from
     }
   }
   return { gain: best[n], y, glyphs }
 }
 
 /**
- * How well each digit fits where g was found, best first: [[digit, correlation], ...].
+ * How well each digit fits where g was found, best first: its digit and correlation.
  * Ink of any colour counts, so a white pointer over part of a yellow digit shows.
  */
-function rivals(ink, set, g, y) {
-  const best = {}
+function rivals(ink: LineInk, set: GlyphSet, g: LineDigit, y: number): [string, number][] {
+  const best: Record<string, number> = {}
   for (const t of set.list) {
     if (t.d === '/') continue // part of a 7; where it stands tells it apart
     const x = Math.round((g.x + (g.w - t.w) / 2) * set.sub)
@@ -229,7 +266,7 @@ function rivals(ink, set, g, y) {
 }
 
 /** Why the glyph isn't clearly the digit it was taken for, or null. */
-function doubt(ink, set, g, y) {
+function doubt(ink: LineInk, set: GlyphSet, g: LineDigit, y: number): string | null {
   if (ink.blind.subarray(Math.max(0, Math.floor(g.x) - 1), Math.ceil(g.x + g.w) + 1).includes(1)) {
     return `something bright beside digit '${g.d}'`
   }
@@ -239,32 +276,30 @@ function doubt(ink, set, g, y) {
 }
 
 /** Pixels at 1440p between a digit and the one before it. */
-const gapBefore = (glyphs, i, s) => (glyphs[i].x - glyphs[i - 1].x - glyphs[i - 1].w) / s
+const gapBefore = (glyphs: LineDigit[], i: number, s: number) => (glyphs[i].x - glyphs[i - 1].x - glyphs[i - 1].w) / s
 
 /** Are the gaps between these digits right for "12,345"? */
-function spacedRight(glyphs, s, [lo, hi] = LINE.comma) {
+function spacedRight(glyphs: LineDigit[], s: number, [lo, hi] = LINE.comma): boolean {
   if (!glyphs.length || (glyphs.length > 1 && glyphs[0].d === '0')) return false
-  return glyphs.every((g, i) => {
+  return glyphs.every((_g, i) => {
     if (i === 0) return true
     const gap = gapBefore(glyphs, i, s)
     return (glyphs.length - i) % 3 ? gap < lo : gap >= lo && gap < hi
   })
 }
 
-const textOf = (glyphs) => glyphs.map((g) => g.d).join('')
+const textOf = (glyphs: LineDigit[]) => glyphs.map((g) => g.d).join('')
 
 /** The digits at the start of `glyphs`, up to the heart or a gap. */
-function firstNumber(ink, set, y, glyphs, s) {
+function firstNumber(ink: LineInk, set: GlyphSet, y: number, glyphs: LineDigit[], s: number): LineDigit[] {
   const end = glyphs.findIndex((g, i) => (i && gapBefore(glyphs, i, s) >= LINE.comma[1]) || doubt(ink, set, g, y))
   return end < 0 ? glyphs : glyphs.slice(0, end)
 }
 
 /**
- * "2,726 / 8,000" under a MODES header (hx, hy, tw: its place in img), the value
- * in the accent colour. Returns { value, maxValue, accent } or { why }, with
- * "shown" if there were numbers but not as they should be (see formatCheck.ts).
+ * "2,726 / 8,000" under a MODES header, the value in the accent colour.
  */
-export function readModesLine(img, header, s, t) {
+export function readModesLine(img: Picture, header: HeaderPlace<ScoreHeader>, s: number, t: Templates): ScoreRead {
   const { name, x: hx, y: hy, w: tw } = header
   const middle = hx + tw / 2 + LINE.centre[name] * s
   // The widest line, "444,000 / 444,000", is 90 pixels either side of the middle.
@@ -273,7 +308,7 @@ export function readModesLine(img, header, s, t) {
   const row = crop(img, left, top, int(middle + 100 * s), int(hy + 70 * s))
   const set = glyphsAt(t.digits, LINE.cap * s)
   const y0 = hy + LINE.top[name] * s - top
-  let found = null
+  let found: (LineFit & { ink: LineInk; accent: string }) | null = null
   for (const accent of ACCENTS) {
     const ink = lineInk(row, y0, set.h, 0, accent)
     if (!ink) continue
@@ -318,10 +353,14 @@ export function readModesLine(img, header, s, t) {
 }
 
 /**
- * "5,736/8,000" under the post-match header (hx, hy, tw: its place in zone), for
- * captures: { value, maxValue } or { why }. Refuses what isn't where the game puts it.
+ * "5,736/8,000" under the post-match header, for captures. Refuses what isn't where the game puts it.
  */
-export function readPostLine(zone, { x: hx, y: hy, w: tw }, s, glyphs) {
+export function readPostLine(
+  zone: Picture,
+  { x: hx, y: hy, w: tw }: HeaderPlace,
+  s: number,
+  glyphs: Glyphs,
+): ScoreRead<number> {
   const middle = hx + tw / 2 + POST_LINE.centre * s
   // Up to the heart, which starts 5 pixels after the last digit.
   const left = Math.max(0, int(middle - 110 * s))
@@ -338,9 +377,9 @@ export function readPostLine(zone, { x: hx, y: hy, w: tw }, s, glyphs) {
   const value = all.slice(0, at)
   const rest = all.slice(at + 1)
   // The max ends at the heart, which can look like a digit.
-  const end = rest.findIndex((g, i) => i > 0 && gapBefore(rest, i, s) >= POST_LINE.comma[1])
+  const end = rest.findIndex((_g, i) => i > 0 && gapBefore(rest, i, s) >= POST_LINE.comma[1])
   let max = end < 0 ? rest : rest.slice(0, end)
-  while (max.length && (max.at(-1).x + max.at(-1).w + left - middle) / s > 75) max = max.slice(0, -1)
+  while (max.length && (max.at(-1)!.x + max.at(-1)!.w + left - middle) / s > 75) max = max.slice(0, -1)
   if (!max.length) return { why: 'max not visible yet' }
   const read = `${textOf(value)}/${textOf(max)}`
   for (const g of [...value, ...max]) {
@@ -349,7 +388,7 @@ export function readPostLine(zone, { x: hx, y: hy, w: tw }, s, glyphs) {
   }
   const spaced = [value, max].every((n) => spacedRight(n, s, POST_LINE.comma))
   const beside = [gapBefore(all, at, s), gapBefore(all, at + 1, s)].every((gap) => gap < POST_LINE.slash)
-  const centre = (value[0].x + max.at(-1).x + max.at(-1).w) / 2 + left
+  const centre = (value[0].x + max.at(-1)!.x + max.at(-1)!.w) / 2 + left
   if (!spaced || !beside || Math.abs(centre - middle) > POST_LINE.offCentre * s) {
     return {
       why: `read ${read}, but it isn't where it should be — a digit may be missing`,
