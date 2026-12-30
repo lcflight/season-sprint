@@ -46,3 +46,5 @@ export function useChartSize({ showPaceGraph }: { showPaceGraph: Ref<boolean> })
     pacePadY,
   }
 }
+
+export type ChartSize = ReturnType<typeof useChartSize>

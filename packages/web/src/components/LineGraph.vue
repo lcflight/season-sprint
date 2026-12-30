@@ -314,8 +314,8 @@
   </div>
 </template>
 
-<script setup>
-import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
+<script setup lang="ts">
+import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick, type PropType } from 'vue'
 import { useAuth } from '@clerk/vue'
 import { seasonOrdinal } from '@/utils/seasonGoals'
 import { useRankInfo } from '@/composables/useRankInfo'
@@ -346,9 +346,17 @@ import SeasonControls from '@/components/SeasonControls.vue'
 import DeleteAllModal from '@/components/modals/DeleteAllModal.vue'
 import ImportModal from '@/components/modals/ImportModal.vue'
 import PointsModal from '@/components/modals/PointsModal.vue'
+import type { RanksBySeason, SeasonGoals } from '@/utils/seasonGoals'
+import type { Threshold } from '@/utils/types'
+import type { GameMode } from '@season-sprint/shared'
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['read-only', 'season-goals', 'season-total', 'first-day'])
+const emit = defineEmits<{
+  'read-only': [on: boolean]
+  'season-goals': [goals: SeasonGoals & { resolved: boolean }]
+  'season-total': [total: number]
+  'first-day': [day: string]
+}>()
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -357,17 +365,16 @@ const props = defineProps({
   gamemode: { type: String, default: '' },
   showGoalControl: { type: Boolean, default: true },
   // Optional list of rank thresholds to show a dropdown instead of raw numeric input
-  // Expected shape: [{ badge: string, points: number }, ...]
-  goalOptions: { type: Array, default: () => [] },
+  goalOptions: { type: Array as PropType<Threshold[]>, default: () => [] },
   // Per-season overrides of goalOptions, keyed by season name ("Season 12"):
   // { thresholds: [{ badge, points }], note?: string }. Seasons not listed
   // use goalOptions; `note` replaces headerDisclaimer for that season.
-  seasonGoalOptions: { type: Object, default: () => ({}) },
+  seasonGoalOptions: { type: Object as PropType<RanksBySeason>, default: () => ({}) },
   headerDisclaimer: { type: String, default: '' },
   headerTitle: { type: String, default: '' },
   // Which game mode's data this graph reads/writes. Keeps World Tour and
   // Ranked records in separate buckets on the server.
-  mode: { type: String, default: 'world-tour' },
+  mode: { type: String as PropType<GameMode>, default: 'world-tour' },
   // Y-axis label and progress unit (e.g. "Rank Score" / "RS" for Ranked).
   yAxisLabel: { type: String, default: 'Total Win Points' },
   unit: { type: String, default: 'WP' },
@@ -588,7 +595,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
 
 /** The user is typing a score, or has a sheet or list of scores open. */
 function isEntering() {
-  const field = document.activeElement
+  const field = document.activeElement as HTMLInputElement | null
   const isTyping = !!field?.matches?.('input[type=number], input[type=date]') && field.value !== ''
   return isTyping || adding.value || showPointsModal.value || showImportModal.value || showDeleteModal.value
 }
@@ -658,7 +665,7 @@ onBeforeUnmount(() => {
   addLabel.value = ''
   adding.value = false
 })
-function onAddFromSheet({ date, y }) {
+function onAddFromSheet({ date, y }: { date: string; y: number }) {
   adding.value = false
   addPointAtDate(date, y)
 }

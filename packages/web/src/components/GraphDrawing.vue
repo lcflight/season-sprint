@@ -243,24 +243,28 @@
   </svg>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // The graph itself: ranks, goal and projection lines, scores, the compared season and
 // the pace graph below them, with zooming and moving. It only draws: what to show is
 // worked out in LineGraph, and it sits in LineGraph's chart-wrapper.
-import { computed, ref } from 'vue'
+import { computed, ref, type PropType } from 'vue'
 import ScoreText from '@/components/ScoreText.vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { usePanZoom } from '@/composables/usePanZoom'
-import { buildPathD } from '@/utils/chart'
+import { buildPathD, type EarnedDay, type XY } from '@/utils/chart'
 import { dateToMs, dayLabel, msToDateInput } from '@/utils/date'
 import { getRankSolidColor } from '@/utils/rankColors'
+import type { ChartGeometry } from '@/composables/useChartGeometry'
+import type { ChartSize } from '@/composables/useChartSize'
+import type { GraphSettings } from '@/composables/useGraphSettings'
+import type { ScoreTable } from '@/utils/badgeScore'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   // These three are objects of refs, the same ones for as long as the graph is open.
-  size: { type: Object, required: true }, // from useChartSize
-  geometry: { type: Object, required: true }, // from useChartGeometry
-  settings: { type: Object, required: true }, // from useGraphSettings, only read here
+  size: { type: Object as PropType<ChartSize>, required: true },
+  geometry: { type: Object as PropType<ChartGeometry>, required: true },
+  settings: { type: Object as PropType<GraphSettings>, required: true }, // only read here
   // YYYY-MM-DD: the season on screen, and today
   start: { type: String, default: '' },
   end: { type: String, default: '' },
@@ -270,10 +274,9 @@ const props = defineProps({
   showGoalLines: { type: Boolean, default: false },
   yAxisLabel: { type: String, default: '' },
   fans: { type: Boolean, default: false },
-  // The ranks of the season on screen and of the compared one, for the readout: see
-  // utils/badgeScore, and `unit`.
-  table: { type: Object, default: () => ({}) },
-  overlayTable: { type: Object, default: () => ({}) },
+  // The ranks of the season on screen and of the compared one, for the readout.
+  table: { type: Object as PropType<ScoreTable>, default: () => ({}) },
+  overlayTable: { type: Object as PropType<ScoreTable>, default: () => ({}) },
   overlayName: { type: String, default: '' },
   // While loading, or when the scores couldn't be loaded.
   blurred: { type: Boolean, default: false },
@@ -317,7 +320,7 @@ const {
 } = props.geometry
 /* eslint-enable vue/no-setup-props-destructure */
 
-const shortDate = (dateStr) =>
+const shortDate = (dateStr: string) =>
   new Date(dateToMs(dateStr)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const {
   svgRef,
@@ -341,7 +344,7 @@ const appDates = computed(() => {
   const span = dateToMs(props.end) - dateToMs(props.start)
   const x = zoomX(left + ((dateToMs(props.today) - dateToMs(props.start)) / span) * (right - left))
   // The day at the edge: not the season's first or last one when zoomed in.
-  const dateAt = (edge) =>
+  const dateAt = (edge: number) =>
     shortDate(msToDateInput(Math.round(dateToMs(props.start) + ((unzoomX(edge) - left) / (right - left)) * span)))
   const out = [
     { key: 'start', x: left, anchor: 'start', label: dateAt(left) },
@@ -352,7 +355,7 @@ const appDates = computed(() => {
   return out
 })
 
-const zoomedLine = (scaled) => buildPathD(scaled.map((p) => ({ x: zoomX(p.x), y: p.y })))
+const zoomedLine = (scaled: XY[]) => buildPathD(scaled.map((p) => ({ x: zoomX(p.x), y: p.y })))
 const earnedLine = computed(() => zoomedLine(scaledPaceEarned.value))
 const requiredLine = computed(() => {
   const last = scaledPaceRequired.value.at(-1)
@@ -371,16 +374,23 @@ const rankLabels = computed(() => {
 
 // ── The dot or bar that's pointed at ──
 const REACH = 30 // how far beside it still counts, in the drawing's units
-const pointed = ref(null) // { date, compared }
+/** `compared`: in the compared season. */
+const pointed = ref<{ date: string; compared: boolean } | null>(null)
 
-const dots = computed(() => [
+interface Dot extends XY {
+  date: string
+  /** Its place among its season's scores. */
+  i: number
+  compared: boolean
+}
+const dots = computed<Dot[]>(() => [
   ...scaledPoints.value.map((p, i) => ({ ...p, date: sortedPointsInSeason.value[i].date, i, compared: false })),
   ...overlayScaledPoints.value.map((p, i) => ({ ...p, date: overlayMapped.value[i].score.date, i, compared: true })),
 ])
-function pointAt(evt) {
+function pointAt(evt: PointerEvent) {
   const { x, y } = svgPointFromEvent(evt)
   const inBars = y > height.value - padding.value
-  let nearest = null
+  let nearest: Dot | null = null
   let least = Infinity
   for (const dot of dots.value) {
     if (inBars && dot.compared) continue // those have no bars
@@ -392,10 +402,22 @@ function pointAt(evt) {
   pointed.value = nearest && { date: nearest.date, compared: nearest.compared }
 }
 // A finger always leaves: what was tapped stays until the next tap.
-const leave = (evt) => evt.pointerType !== 'touch' && (pointed.value = null)
+const leave = (evt: PointerEvent) => evt.pointerType !== 'touch' && (pointed.value = null)
 
 const ownDay = computed(() => (pointed.value && !pointed.value.compared ? pointed.value.date : ''))
-const readout = computed(() => {
+interface Readout {
+  // Where the dot is
+  x: number
+  dotY: number
+  date: string
+  /** The score. */
+  y: number
+  table: ScoreTable
+  /** The compared season's name. */
+  season?: string
+  earned?: string
+}
+const readout = computed<Readout | null>(() => {
   const at = pointed.value
   const dot = at && dots.value.find((d) => d.date === at.date && d.compared === at.compared)
   if (!dot) return null
@@ -408,7 +430,7 @@ const readout = computed(() => {
   const earned = isPlacement ? 'Placement' : earnedText(earnedDays.value[dot.i])
   return { ...place, y: sortedPointsInSeason.value[dot.i].y, earned, table: props.table }
 })
-function earnedText({ y, since, hidden }) {
+function earnedText({ y, since, hidden }: EarnedDay) {
   const amount = `${y >= 0 ? '+' : ''}${y.toLocaleString()}`
   const when = since ? `since ${shortDate(since)}` : 'that day'
   return `${amount} ${when}${hidden && showPaceGraph.value && !isApp.value ? ', bar left out' : ''}`

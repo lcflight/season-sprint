@@ -121,3 +121,5 @@ export function useGraphSettings(storageKey?: string) {
     loadSettings,
   }
 }
+
+export type GraphSettings = ReturnType<typeof useGraphSettings>

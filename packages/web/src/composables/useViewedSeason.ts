@@ -108,7 +108,7 @@ export function useViewedSeason({
     }),
   )
   const isSeasonValid = computed(
-    () => viewedStart.value && viewedEnd.value && dateToMs(viewedStart.value) < dateToMs(viewedEnd.value),
+    () => !!viewedStart.value && !!viewedEnd.value && dateToMs(viewedStart.value) < dateToMs(viewedEnd.value),
   )
 
   const displayTitle = computed(() => {

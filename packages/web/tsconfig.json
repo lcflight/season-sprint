@@ -15,7 +15,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "strict": true,
-    "noUnusedLocals": true,
+    // ESLint reports unused variables; vue-tsc also reports the ones only used as a ref="…".
+    "noUnusedLocals": false,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
