@@ -5,10 +5,10 @@
 // (src/tracker/screenReader.js), and confirmed changes are saved like a manual
 // entry. Frames stay in the browser: only the score
 // read from them is sent to the server, plus, if the user opts in, small
-// pictures of their World Tour badge (see tracker/badgeSharing.js).
+// pictures of their World Tour badge (see tracker/badgeSharing.ts).
 //
 // World Tour "X / 24,000" (Gold 2 to Emerald 1) needs the badge named: see
-// tracker/badgeMemory.js. Unknown badges raise state.badgePrompt for the card.
+// tracker/badgeMemory.ts. Unknown badges raise state.badgePrompt for the card.
 //
 // Module-level state, so tracking keeps running when the user switches pages.
 
@@ -145,7 +145,7 @@ let saving = Promise.resolve() // the save under way, if any
 // When a read last agreed with the saved World Tour total; null if none has
 // this run, so it isn't known how much was played since.
 let confirmedAt = null
-let seen = nothingSeen() // what earlier readings said: see tracker/decision.js
+let seen = nothingSeen() // what earlier readings said: see tracker/decision.ts
 let savedKnown = false // the fetch has finished (or failed, or taken too long)
 let savedTimer = null
 

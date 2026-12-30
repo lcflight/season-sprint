@@ -4,14 +4,16 @@
 // which badge you're on. The badge left of the panel does: its tier number
 // (1-4, the circle at the bottom, read with the ranked tier digits) and its
 // metal (the colour of the frame). The metal is matched against templates the
-// tracker learns on the user's own machine (see badgeMemory.js): Bronze, Silver
+// tracker learns on the user's own machine (see badgeMemory.ts): Bronze, Silver
 // and Gold from reads below 24,000, where the readout names the badge, and the
 // rest from the user's answers to a "which badge is this?" prompt.
 //
 // The badges sit where the ranked ones do: TIER_DX either side of the score
 // header's centre. Geometry is at 2560x1440 and scales like everything else.
 
-export const METALS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald']
+import type { Descriptor, Metal, Picture } from './types'
+
+export const METALS: readonly Metal[] = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald']
 
 // Badge crop, relative to the header's top and the badge's centre line.
 export const BADGE_HALF_W = 72
@@ -46,27 +48,27 @@ const CELL_MASK = (() => {
 export const DESCRIPTOR_LEN = CELL_MASK.filter(Boolean).length * 3
 
 /** 1-based badge number (Bronze 4 = 1 … Emerald 1 = 24) from metal + tier. */
-export function badgeNumber(metal, tier) {
+export function badgeNumber(metal: Metal, tier: number): number | null {
   const i = METALS.indexOf(metal)
   if (i < 0 || !(tier >= 1 && tier <= 4)) return null
   return i * 4 + (5 - tier)
 }
 
 /** "Platinum 4" for badge n. */
-export function badgeLabel(n) {
+export function badgeLabel(n: number): string | null {
   if (!(n >= 1 && n <= 24)) return null
   return `${METALS[Math.floor((n - 1) / 4)]} ${4 - ((n - 1) % 4)}`
 }
 
 /** { metal, tier } from "Platinum 4". */
-export function parseBadgeLabel(label) {
+export function parseBadgeLabel(label: string | null | undefined): { metal: Metal; tier: number } | null {
   const m = /^(\w+) ([1-4])$/.exec(label || '')
-  if (!m || !METALS.includes(m[1])) return null
-  return { metal: m[1], tier: Number(m[2]) }
+  if (!m || !METALS.includes(m[1] as Metal)) return null
+  return { metal: m[1] as Metal, tier: Number(m[2]) }
 }
 
 /** Box-average an RGBA image down to w x h RGB floats (row-major, 3 per cell). */
-function boxDown(img, w, h) {
+function boxDown(img: Picture, w: number, h: number) {
   const out = new Float32Array(w * h * 3)
   for (let gy = 0; gy < h; gy++) {
     const y0 = Math.floor((gy * img.h) / h)
@@ -96,8 +98,10 @@ function boxDown(img, w, h) {
   return out
 }
 
-/** Badge crop rectangle [x0, y0, x1, y1] in the region's coordinates. */
-export function badgeRect(badgeCx, headerTop, s) {
+type Rect = [x0: number, y0: number, x1: number, y1: number]
+
+/** Badge crop rectangle in the region's coordinates. */
+export function badgeRect(badgeCx: number, headerTop: number, s: number): Rect {
   return [
     Math.round(badgeCx - BADGE_HALF_W * s),
     Math.round(headerTop + BADGE_TOP * s),
@@ -107,15 +111,15 @@ export function badgeRect(badgeCx, headerTop, s) {
 }
 
 /** Picture rectangle: the badge crop plus the tier number below it. */
-export function pictureRect(badgeCx, headerTop, s) {
+export function pictureRect(badgeCx: number, headerTop: number, s: number): Rect {
   const [x0, y0, x1] = badgeRect(badgeCx, headerTop, s)
   return [x0, y0, x1, Math.round(headerTop + (BADGE_TOP + PICTURE_H) * s)]
 }
 
 /** Descriptor (plain array of RGB values, 0-255) of a badge crop. */
-export function badgeDescriptor(img) {
+export function badgeDescriptor(img: Picture): Descriptor {
   const cells = boxDown(img, GRID, GRID)
-  const out = []
+  const out: Descriptor = []
   for (let i = 0; i < CELL_MASK.length; i++) {
     if (!CELL_MASK[i]) continue
     out.push(Math.round(cells[i * 3]), Math.round(cells[i * 3 + 1]), Math.round(cells[i * 3 + 2]))
@@ -124,7 +128,7 @@ export function badgeDescriptor(img) {
 }
 
 /** A small RGBA copy of the crop, for the prompt and sharing. */
-export function badgeThumb(img) {
+export function badgeThumb(img: Picture): Picture {
   const rgb = boxDown(img, THUMB_W, THUMB_H)
   const data = new Uint8ClampedArray(THUMB_W * THUMB_H * 4)
   for (let i = 0; i < THUMB_W * THUMB_H; i++) {
@@ -137,20 +141,25 @@ export function badgeThumb(img) {
 }
 
 /** 1 = identical, ~0.6 = a different metal (mean absolute RGB difference). */
-export function badgeSimilarity(a, b) {
+export function badgeSimilarity(a: Descriptor | null | undefined, b: Descriptor | null | undefined): number {
   if (!a || !b || a.length !== b.length || !a.length) return 0
   let d = 0
   for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i])
   return 1 - d / a.length / 128
 }
 
-/**
- * Best metal for a descriptor against { metal: { desc } } templates:
- * { metal, score, secondMetal, secondScore } (metal null with no templates).
- */
-export function matchMetal(desc, metals) {
-  let best = { metal: null, score: 0, secondMetal: null, secondScore: 0 }
-  for (const [metal, t] of Object.entries(metals || {})) {
+/** The metal a badge looks most like, and the next. Null without templates. */
+export interface MetalMatch {
+  metal: Metal | null
+  score: number
+  secondMetal: Metal | null
+  secondScore: number
+}
+
+/** Best metal for a descriptor against templates. */
+export function matchMetal(desc: Descriptor, metals: Partial<Record<Metal, { desc: Descriptor }>>): MetalMatch {
+  let best: MetalMatch = { metal: null, score: 0, secondMetal: null, secondScore: 0 }
+  for (const [metal, t] of Object.entries(metals || {}) as [Metal, { desc: Descriptor }][]) {
     const score = badgeSimilarity(desc, t.desc)
     if (score > best.score) {
       best = { metal, score, secondMetal: best.metal, secondScore: best.score }

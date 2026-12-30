@@ -922,7 +922,7 @@ function firstNumber(ink, set, y, glyphs, s) {
 /**
  * "2,726 / 8,000" under a MODES header (hx, hy, tw: its place in img), the value
  * in the accent colour. Returns { value, maxValue, accent } or { why }, with
- * "shown" if there were numbers but not as they should be (see formatCheck.js).
+ * "shown" if there were numbers but not as they should be (see formatCheck.ts).
  */
 function readModesLine(img, header, s, t) {
   const { name, x: hx, y: hy, w: tw } = header
@@ -1078,7 +1078,7 @@ function newReading() {
     value: null, // as shown: World Tour = fans in this badge
     maxValue: null,
     total: null, // what to record: the season total
-    shown: null, // { value, maxValue } as read, kept even if refused (see formatCheck.js)
+    shown: null, // { value, maxValue } as read, kept even if refused (see formatCheck.ts)
     tier: null, // ranked: badge tier (1-4) if both badges agree
     // On MODES: the current badge, { tier, tierScore, desc, thumb } (see
     // readBadge). needsBadge: World Tour "/ 24,000", total left to the caller.
@@ -1182,7 +1182,7 @@ function badgeTier(img, hx, hy, tw, s, tiers) {
 /**
  * The current badge (left of the World Tour or ranked panel): its tier number,
  * plus a descriptor and small picture of the badge for matching its metal
- * (badgeReader.js). The right badge is the next one.
+ * (badgeReader.ts). The right badge is the next one.
  */
 function readBadge(img, hx, hy, tw, s, tiers) {
   const cx = hx + tw / 2
@@ -1337,7 +1337,7 @@ export function readFrame(source, t, opts = {}) {
     r.verdict = `${r.verdict}, ${tierInfo}`
   }
   // Both panels have the current badge on the left: its picture names the
-  // league/metal where the numbers alone can't (see badgeMemory.js).
+  // league/metal where the numbers alone can't (see badgeMemory.ts).
   r.badge = readBadge(region, hx, hy, tw, s, t.tiers)
   return finish(r, opts.rankedAnchor)
 }
