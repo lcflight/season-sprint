@@ -4,7 +4,7 @@ const w = typeof window !== 'undefined' ? window : undefined
 
 /**
  * Whether the Clerk auth plugin is active in this environment. Mirrors the
- * mounting condition in main.js: Clerk is skipped when there's no publishable
+ * mounting condition in main.ts: Clerk is skipped when there's no publishable
  * key, or on localhost with a live key (a test key should be used locally).
  * When disabled the app runs in dev-auth mode and isn't gated behind sign-in.
  */
