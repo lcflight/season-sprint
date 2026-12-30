@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useClerk, useUser } from '@clerk/vue'
@@ -24,7 +24,7 @@ const router = useRouter()
 const { isAdmin } = useFlags()
 
 const open = ref(false)
-const rootEl = ref(null)
+const rootEl = ref<HTMLElement | null>(null)
 
 const DEV_USER = {
   firstName: 'Dev',
@@ -90,13 +90,13 @@ function signOut() {
   clerk.value?.signOut()
 }
 
-function onDocPointer(e) {
-  if (open.value && rootEl.value && !rootEl.value.contains(e.target)) {
+function onDocPointer(e: PointerEvent) {
+  if (open.value && rootEl.value && !rootEl.value.contains(e.target as Node)) {
     close()
   }
 }
 
-function onKeydown(e) {
+function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') close()
 }
 

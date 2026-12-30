@@ -6,7 +6,7 @@
     </label>
 
     <div v-if="fans" class="as-badge">
-      <button type="button" aria-label="Lower badge" :disabled="!badge" @click="badge--">‹</button>
+      <button type="button" aria-label="Lower badge" :disabled="!badge" @click="badge!--">‹</button>
       <strong v-if="totalKnown" :style="{ color: getRankSolidColor(badgeName) }">{{ badgeName }}</strong>
       <!-- Without the saved total any badge is as likely: pick it from a list. -->
       <span v-else>
@@ -26,7 +26,7 @@
         type="button"
         aria-label="Higher badge"
         :disabled="badge === null || badge >= FANS_BADGES"
-        @click="badge++"
+        @click="badge!++"
         >›</button
       >
     </div>
@@ -62,7 +62,7 @@
   </ModalDialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Number pad for logging a score. On fans seasons the current badge is already
 // known, so only the first number of the game's "X / Y" has to be typed.
 import { computed, ref } from 'vue'
@@ -84,16 +84,16 @@ const props = defineProps({
   minDate: { type: String, default: '' },
 })
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['save', 'close'])
+const emit = defineEmits<{ save: [score: { date: string; y: number }]; close: [] }>()
 
-const fmt = (n) => Number(n).toLocaleString()
+const fmt = (n: number | string) => Number(n).toLocaleString()
 const date = ref(props.today)
 // Follows the saved badge until the user picks another; null if there's none to go by.
 const saved = computed(() => (props.totalKnown ? fansReadoutFromTotal(props.total) : { badge: null, inRank: 0 }))
-const picked = ref(null)
+const picked = ref<number | null>(null)
 const badge = computed({
   get: () => picked.value ?? saved.value.badge,
-  set: (n) => (picked.value = n),
+  set: (n: number | null) => (picked.value = n),
 })
 const badgeChoices = Array.from({ length: FANS_BADGES + 1 }, (_, n) => ({
   value: String(n),
@@ -101,8 +101,8 @@ const badgeChoices = Array.from({ length: FANS_BADGES + 1 }, (_, n) => ({
 })).reverse()
 const entry = ref('')
 
-const badgeName = computed(() => fansBadgeName(badge.value))
-const needed = computed(() => fansRequired(badge.value))
+const badgeName = computed(() => fansBadgeName(badge.value!))
+const needed = computed(() => fansRequired(badge.value!))
 const hint = computed(() =>
   props.fans ? fmt(badge.value === saved.value.badge ? saved.value.inRank : 0) : fmt(props.total),
 )
@@ -130,17 +130,17 @@ const note = computed(() => {
   return `= ${fmt(total.value)} this season, ${gain < 0 ? '' : '+'}${fmt(gain)} today`
 })
 
-function press(d) {
+function press(d: string) {
   if (entry.value.length < 6) entry.value = (entry.value + d).replace(/^0+(?=\d)/, '')
 }
 function erase() {
   entry.value = entry.value.slice(0, -1)
 }
 function save() {
-  if (canSave.value) emit('save', { date: date.value, y: total.value })
+  if (canSave.value) emit('save', { date: date.value, y: total.value! })
 }
-function onKey(e) {
-  if (e.target?.tagName === 'INPUT') return
+function onKey(e: KeyboardEvent) {
+  if ((e.target as Element | null)?.tagName === 'INPUT') return
   if (/^\d$/.test(e.key)) press(e.key)
   else if (e.key === 'Backspace') erase()
 }

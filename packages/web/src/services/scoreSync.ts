@@ -40,7 +40,7 @@ interface SavedScores {
   scores: Map<string, number>
 }
 
-type Problem = 'rejected' | 'conflict'
+export type Problem = 'rejected' | 'conflict'
 
 /** The score a day should get; null: none. */
 interface Change {
@@ -63,7 +63,8 @@ interface Change {
 /** With its day. */
 type DayChange = [string, Change]
 
-interface UnsavedScore {
+/** A change that isn't saved: the wanted and the saved score, null for none. */
+export interface UnsavedScore {
   date: string
   y: number | null
   saved: number | null

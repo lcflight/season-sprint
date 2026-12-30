@@ -34,7 +34,7 @@
   </header>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Top bar of the installed-app layout (see useAppMode). HeaderBar is the
 // browser counterpart.
 import { computed } from 'vue'

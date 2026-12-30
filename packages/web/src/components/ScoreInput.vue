@@ -6,7 +6,7 @@
           :value="index"
           aria-label="Badge"
           :style="{ color: getRankSolidColor(step.badge) }"
-          @change="index = Number($event.target.value)"
+          @change="index = Number(($event.target as HTMLSelectElement).value)"
         >
           <option v-for="(s, i) in steps" :key="s.badge" :value="i">{{ s.badge }}</option>
         </select>
@@ -41,31 +41,31 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Takes a score as the game shows it: the badge, then the first number of "X / Y".
 // Gives the season total, or something isScore() refuses while it can't be used.
 // Ranked shows the season total, and seasons without a rank table have no badges: those take the total.
-import { computed, ref, watch } from 'vue'
-import { badgeFromScore, badgeSteps, progressText, scoreFromBadge } from '@/utils/badgeScore'
+import { computed, ref, watch, type PropType } from 'vue'
+import { badgeFromScore, badgeSteps, progressText, scoreFromBadge, type ScoreTable } from '@/utils/badgeScore'
 import { getRankSolidColor } from '@/utils/rankColors'
 import { isScore, scoreError } from '@/utils/score'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  modelValue: { type: [Number, String], default: '' },
-  table: { type: Object, default: () => ({}) }, // see utils/badgeScore, and `unit`
+  modelValue: { type: [Number, String] as PropType<number | ''>, default: '' },
+  table: { type: Object as PropType<ScoreTable>, default: () => ({}) },
 })
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [score: number | ''] }>()
 
 const steps = computed(() => (props.table.ranked ? [] : badgeSteps(props.table)))
 const index = ref(0)
-const value = ref('')
+const value = ref<number | ''>('')
 const step = computed(() => steps.value[index.value] ?? steps.value[0])
-const total = computed(() => scoreFromBadge(index.value, value.value, props.table))
+const total = computed(() => scoreFromBadge(index.value, value.value as number, props.table))
 
-function read(score) {
-  const at = steps.value.length && isScore(score) ? badgeFromScore(score, props.table) : null
+function read(score: number | '') {
+  const at = steps.value.length && isScore(score) ? badgeFromScore(score as number, props.table) : null
   if (at) [index.value, value.value] = [at.index, at.value]
 }
 read(props.modelValue)
@@ -79,7 +79,7 @@ watch([index, value], () => emit('update:modelValue', total.value ?? ''))
 const plain = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) })
 
 const ranked = computed(() =>
-  props.table.ranked && isScore(props.modelValue) ? badgeFromScore(props.modelValue, props.table) : null,
+  props.table.ranked && isScore(props.modelValue) ? badgeFromScore(props.modelValue as number, props.table) : null,
 )
 
 const error = computed(() => {

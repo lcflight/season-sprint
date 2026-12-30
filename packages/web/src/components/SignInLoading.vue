@@ -11,7 +11,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Shown while Clerk loads. If that takes too long it says so; when Clerk turns up
 // after all, App.vue replaces this with the app.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
@@ -20,7 +20,7 @@ const PATIENCE_MS = 10_000
 
 const isStuck = ref(false)
 const isOffline = ref(false)
-let timer = null
+let timer: ReturnType<typeof setTimeout> | undefined
 
 function giveUp() {
   isOffline.value = navigator.onLine === false

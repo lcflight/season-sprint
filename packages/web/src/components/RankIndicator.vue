@@ -31,17 +31,19 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Generic rank indicator for reuse
 // Props are formatted strings where appropriate to keep this component dumb
 // about number formatting and units.
+import { type PropType } from 'vue'
+
 // eslint-disable-next-line no-undef
 defineProps({
   badge: { type: String, default: '—' },
   currentPointsLabel: { type: String, default: '' },
   currentFloorLabel: { type: String, default: '' },
   nextTarget: { type: [Number, null], default: null },
-  nextBadge: { type: String, default: '' },
+  nextBadge: { type: String as PropType<string | null>, default: '' },
   nextTargetLabel: { type: String, default: '' },
   toNextLabel: { type: String, default: '' },
   unit: { type: String, default: 'WP' },

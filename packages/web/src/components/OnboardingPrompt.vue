@@ -63,30 +63,31 @@
   </section>
 </template>
 
-<script setup>
-import { computed, ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref, type PropType } from 'vue'
 import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from '@/utils/fans'
 import { isScore, scoreError } from '@/utils/score'
+import type { GameMode } from '@season-sprint/shared'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   // Modes to prompt for; Ranked is omitted when the user lacks the flag.
-  modes: { type: Array, required: true },
+  modes: { type: Array as PropType<GameMode[]>, required: true },
   isSaving: { type: Boolean, default: false },
   saveError: { type: String, default: '' },
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['save', 'skip'])
+const emit = defineEmits<{ save: [totals: Partial<Record<GameMode, number>>]; skip: [] }>()
 
-// Kept as strings so a blank field stays blank ("don't record this mode")
+// Typed numbers, or '' while empty, so a blank field stays blank ("don't record this mode")
 // rather than coercing to 0, which would anchor that mode's graph at zero.
-const worldTour = ref('')
-const worldTourRequired = ref('')
-const worldTourBadge = ref('')
-const ranked = ref('')
+const worldTour = ref<number | ''>('')
+const worldTourRequired = ref<number | ''>('')
+const worldTourBadge = ref<number | ''>('')
+const ranked = ref<number | ''>('')
 
-const blank = (v) => String(v).trim() === ''
+const blank = (v: number | '') => String(v).trim() === ''
 // Season-total fans from the "X / Y" pair, or null.
 // Gold 2 onward every badge needs 24,000, so the badge is picked too.
 const badgeChoices = computed(() => fansBadgesFor(Number(worldTourRequired.value)))
@@ -109,7 +110,7 @@ const rankedError = computed(() => (blank(ranked.value) ? '' : scoreError(Number
 
 const showRanked = computed(() => props.modes.includes('ranked'))
 
-function entered(mode) {
+function entered(mode: GameMode) {
   if (mode !== 'ranked') return worldTourTotal.value !== null
   return !blank(ranked.value) && isScore(Number(ranked.value))
 }
@@ -120,10 +121,10 @@ const canSave = computed(() => props.modes.some(entered) && !worldTourInvalid.va
 
 function onSave() {
   if (!canSave.value || props.isSaving) return
-  const values = {}
+  const values: Partial<Record<GameMode, number>> = {}
   for (const mode of props.modes) {
     if (entered(mode)) {
-      values[mode] = mode === 'ranked' ? Number(ranked.value) : worldTourTotal.value
+      values[mode] = mode === 'ranked' ? Number(ranked.value) : worldTourTotal.value!
     }
   }
   emit('save', values)

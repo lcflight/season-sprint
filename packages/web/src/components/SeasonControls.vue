@@ -4,7 +4,7 @@
     <template v-else>
       <label class="season-select">
         <span>Season</span>
-        <select :value="selected" @change="$emit('update:selected', $event.target.value)">
+        <select :value="selected" @change="$emit('update:selected', ($event.target as HTMLSelectElement).value)">
           <option v-for="s in seasonOptions" :key="s.key" :value="s.key">
             {{ s.name }}{{ s.key === currentSeasonKey ? ' (current)' : '' }}
           </option>
@@ -12,7 +12,7 @@
       </label>
       <label class="season-select">
         <span>Compare</span>
-        <select :value="overlay" @change="$emit('update:overlay', $event.target.value)">
+        <select :value="overlay" @change="$emit('update:overlay', ($event.target as HTMLSelectElement).value)">
           <option value="">None</option>
           <option v-for="s in overlayOptions" :key="s.key" :value="s.key">
             {{ s.name }}
@@ -28,7 +28,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Presentational season picker + previous-season overlay selector. All state
 // lives in LineGraph; this is bound via :selected/:overlay and update events so
 // it can be teleported into the aside without owning any logic.
@@ -36,22 +36,25 @@
 // `seasonOptions` / `overlayOptions` are pre-filtered by the parent to seasons
 // the user actually has data for. When there's no prior-season data at all the
 // module is `disabled` and only the explanatory message shows.
+import { type PropType } from 'vue'
+import type { SeasonWindow } from '@/composables/useSeasons'
+
 // eslint-disable-next-line no-undef
 defineProps({
-  seasons: { type: Array, default: () => [] },
-  seasonOptions: { type: Array, default: () => [] },
-  overlayOptions: { type: Array, default: () => [] },
+  seasons: { type: Array as PropType<SeasonWindow[]>, default: () => [] },
+  seasonOptions: { type: Array as PropType<SeasonWindow[]>, default: () => [] },
+  overlayOptions: { type: Array as PropType<SeasonWindow[]>, default: () => [] },
   currentSeasonKey: { type: String, default: '' },
   selected: { type: String, default: '' },
   overlay: { type: String, default: '' },
-  overlaySeason: { type: Object, default: null },
+  overlaySeason: { type: Object as PropType<SeasonWindow | null>, default: null },
   byRank: { type: Boolean, default: false }, // the seasons have different ranks
   disabled: { type: Boolean, default: false },
   disabledMessage: { type: String, default: '' },
 })
 
 // eslint-disable-next-line no-undef
-defineEmits(['update:selected', 'update:overlay'])
+defineEmits<{ 'update:selected': [key: string]; 'update:overlay': [key: string] }>()
 </script>
 
 <style scoped>

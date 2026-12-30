@@ -27,18 +27,19 @@
   </ModalDialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Asks before every score of a game mode is deleted.
-import { computed } from 'vue'
+import { computed, type PropType } from 'vue'
 import ModalDialog from '@/components/modals/ModalDialog.vue'
+import type { GameMode } from '@season-sprint/shared'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   count: { type: Number, required: true },
-  mode: { type: String, required: true },
+  mode: { type: String as PropType<GameMode>, required: true },
 })
 // eslint-disable-next-line no-undef
-defineEmits(['close', 'confirm'])
+defineEmits<{ close: []; confirm: [] }>()
 
 const modeName = computed(() => (props.mode === 'ranked' ? 'Ranked' : 'World Tour'))
 const records = computed(() => (props.count === 1 ? 'record' : 'records'))

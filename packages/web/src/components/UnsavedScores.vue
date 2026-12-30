@@ -25,27 +25,29 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Changes to scores that didn't reach the server, from usePointsData's `unsaved`.
-// A change is { date, y, saved }: the wanted and the saved score, null for none.
+
+import { type PropType } from 'vue'
+import type { Problem, UnsavedScore } from '@/services/scoreSync'
 
 // eslint-disable-next-line no-undef
 defineProps({
-  unsent: { type: Array, default: () => [] },
-  conflicts: { type: Array, default: () => [] },
-  rejected: { type: Array, default: () => [] },
+  unsent: { type: Array as PropType<UnsavedScore[]>, default: () => [] },
+  conflicts: { type: Array as PropType<UnsavedScore[]>, default: () => [] },
+  rejected: { type: Array as PropType<UnsavedScore[]>, default: () => [] },
   // The unsent ones are stored, so they survive closing the page.
   kept: { type: Boolean, default: true },
   retrying: { type: Boolean, default: false },
 })
 // eslint-disable-next-line no-undef
-defineEmits(['retry', 'overwrite', 'dismiss'])
+defineEmits<{ retry: []; overwrite: []; dismiss: [problem: Problem] }>()
 
 const SHOWN = 3
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const score = (y) => (y === null ? 'removed' : y.toLocaleString())
+const score = (y: number | null) => (y === null ? 'removed' : y.toLocaleString())
 
-function list(changes, both) {
+function list(changes: UnsavedScore[], both?: boolean) {
   const items = changes.slice(0, SHOWN).map(({ date, y, saved }) => {
     const day = dayFormat.format(new Date(`${date}T00:00:00Z`))
     return both ? `${day} (saved: ${score(saved)}, yours: ${score(y)})` : `${day} (${score(y)})`

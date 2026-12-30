@@ -36,16 +36,21 @@
   </div>
 </template>
 
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type PropType } from 'vue'
 import RankIndicator from '@/components/RankIndicator.vue'
+import type { RankInfo } from '@/composables/useRankInfo'
+import type { Threshold } from '@/utils/types'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  goalOptions: { type: Array, default: () => [] },
+  goalOptions: { type: Array as PropType<Threshold[]>, default: () => [] },
   selectedGoalIndex: { type: Number, default: -1 },
   goalWinPoints: { type: Number, default: 0 },
-  rankInfo: { type: Object, default: () => ({ badge: '—', currentFloor: 0, nextTarget: null, nextBadge: null }) },
+  rankInfo: {
+    type: Object as PropType<RankInfo>,
+    default: () => ({ badge: '—', currentFloor: 0, nextTarget: null, nextBadge: null }),
+  },
   currentWinPoints: { type: Number, default: 0 },
   toNext: { type: Number, default: 0 },
   progressPct: { type: Number, default: 0 },
@@ -55,14 +60,14 @@ const props = defineProps({
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['select-goal', 'set-goal-win-points'])
+const emit = defineEmits<{ 'select-goal': [index: number]; 'set-goal-win-points': [points: number] }>()
 
-const onSelectChange = (e) => {
-  emit('select-goal', Number(e.target.value))
+const onSelectChange = (e: Event) => {
+  emit('select-goal', Number((e.target as HTMLSelectElement).value))
 }
 
-const onNumericInput = (e) => {
-  const val = Number(e.target.value)
+const onNumericInput = (e: Event) => {
+  const val = Number((e.target as HTMLInputElement).value)
   if (Number.isFinite(val)) emit('set-goal-win-points', val)
 }
 

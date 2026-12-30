@@ -42,19 +42,22 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Top of the app layout's main screen, above the graph: the daily target,
 // today's progress towards it, the current badge and where the pace leads.
-import { computed } from 'vue'
+import { computed, type PropType } from 'vue'
 import AppPicker from '@/components/AppPicker.vue'
 import { getRankSolidColor } from '@/utils/rankColors'
+import type { RankInfo } from '@/composables/useRankInfo'
+import type { DailyPlan } from '@/utils/dailyPlan'
+import type { Threshold } from '@/utils/types'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  plan: { type: Object, required: true }, // see utils/dailyPlan
-  thresholds: { type: Array, default: () => [] },
+  plan: { type: Object as PropType<DailyPlan>, required: true },
+  thresholds: { type: Array as PropType<Threshold[]>, default: () => [] },
   goalIndex: { type: Number, default: -1 },
-  rankInfo: { type: Object, required: true },
+  rankInfo: { type: Object as PropType<RankInfo>, required: true },
   progressPct: { type: Number, default: 0 },
   unit: { type: String, default: '' },
   seasonName: { type: String, default: '' },
@@ -63,9 +66,9 @@ const props = defineProps({
   fans: { type: Boolean, default: false },
 })
 // eslint-disable-next-line no-undef
-defineEmits(['select-goal'])
+defineEmits<{ 'select-goal': [index: number] }>()
 
-const fmt = (n) => (Number(n) || 0).toLocaleString()
+const fmt = (n: number) => (Number(n) || 0).toLocaleString()
 const goal = computed(() => props.thresholds[props.goalIndex] || null)
 const isTopGoal = computed(() => props.goalIndex === props.thresholds.length - 1)
 const goalLead = computed(() => {

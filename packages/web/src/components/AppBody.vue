@@ -20,7 +20,7 @@
   </template>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import OnboardingPrompt from './OnboardingPrompt.vue'
@@ -28,6 +28,7 @@ import TrackerLaunchPrompt from './TrackerLaunchPrompt.vue'
 import TrackerBadgePrompt from './TrackerBadgePrompt.vue'
 import { useOnboarding } from '@/composables/useOnboarding'
 import { useFlags } from '@/composables/useFlags'
+import type { GameMode } from '@season-sprint/shared'
 
 // The prompt stands in for the graphs; Settings and Admin open as usual.
 const route = useRoute()
@@ -38,7 +39,7 @@ const { needed, isResolved, isSaving, saveError, check, save, skip } = useOnboar
 // Ranked total nor held in onboarding by Ranked data they can't create.
 // Resolved once, at mount, so the prompt's fields can't change underneath the
 // user mid-entry if flags reload.
-const promptModes = ref(['world-tour'])
+const promptModes = ref<GameMode[]>(['world-tour'])
 const modes = computed(() => promptModes.value)
 
 onMounted(async () => {

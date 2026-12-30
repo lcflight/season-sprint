@@ -33,34 +33,42 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // The Log tab's record list: tap a row to edit or delete it. The browser layout
 // uses PointsModal; both emit the same events.
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type PropType } from 'vue'
 import { dayLabel, isValidDateStr } from '@/utils/date'
 import { dayError, isScore } from '@/utils/score'
 import ScoreInput from '@/components/ScoreInput.vue'
 import ScoreText from '@/components/ScoreText.vue'
+import type { ScoreTable } from '@/utils/badgeScore'
+import type { EarnedDay } from '@/utils/chart'
+import type { Point } from '@/utils/types'
+import type { BarChoice } from '@season-sprint/shared'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  points: { type: Array, required: true }, // all of them: events give a score's place in here
-  sortedPointsReverse: { type: Array, required: true }, // the ones to list, newest first
+  points: { type: Array as PropType<Point[]>, required: true }, // all of them: events give a score's place in here
+  sortedPointsReverse: { type: Array as PropType<Point[]>, required: true }, // the ones to list, newest first
   // The listed season's ranks (see utils/badgeScore), and the days a score can be saved on.
-  table: { type: Object, default: () => ({}) },
+  table: { type: Object as PropType<ScoreTable>, default: () => ({}) },
   minDate: { type: String, default: '' },
   today: { type: String, default: '' },
   title: { type: String, default: 'Records' },
   readOnly: { type: Boolean, default: false }, // a past season
   // The viewed season's days and what they earned (buildEarnedDays): these have a bar.
-  earnedDays: { type: Array, default: () => [] },
+  earnedDays: { type: Array as PropType<EarnedDay[]>, default: () => [] },
   barError: { type: String, default: '' },
 })
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['save-edit', 'remove-point', 'set-bar'])
+const emit = defineEmits<{
+  'save-edit': [edit: { index: number; date: string; y: number }]
+  'remove-point': [index: number]
+  'set-bar': [choice: { date: string; bar: BarChoice }]
+}>()
 
 const hiddenDays = computed(() => new Map(props.earnedDays.filter((d) => d.y).map((d) => [d.date, d.hidden])))
-const toggleBar = (date) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
+const toggleBar = (date: string) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
 
 const editing = ref('')
 const editDate = ref('')
@@ -86,19 +94,19 @@ watch(
   },
 )
 
-const indexOf = (pt) => props.points.findIndex((p) => p.date === pt.date && p.y === pt.y)
+const indexOf = (pt: Point) => props.points.findIndex((p) => p.date === pt.date && p.y === pt.y)
 
-function open(pt) {
+function open(pt: Point) {
   editing.value = pt.date
   editDate.value = pt.date
   editY.value = pt.y
 }
-function save(pt) {
+function save(pt: Point) {
   if (!canSave.value) return
   emit('save-edit', { index: indexOf(pt), date: editDate.value, y: editY.value })
   editing.value = ''
 }
-function remove(pt) {
+function remove(pt: Point) {
   emit('remove-point', indexOf(pt))
   editing.value = ''
 }

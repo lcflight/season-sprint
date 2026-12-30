@@ -71,7 +71,7 @@
   </form>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTotalFromReadout } from '@/utils/fans'
 import { getRankSolidColor } from '@/utils/rankColors'
@@ -88,7 +88,7 @@ const props = defineProps({
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['add-at-date', 'add-today'])
+const emit = defineEmits<{ 'add-at-date': [score: { date: string; y: number }]; 'add-today': [score: { y: number }] }>()
 
 const useCustomDate = ref(false)
 const today = useToday()
@@ -98,15 +98,15 @@ watch(today, (now, before) => {
   if (!useCustomDate.value && customDate.value === before) customDate.value = now
 })
 const dateError = computed(() => (useCustomDate.value ? dayError(customDate.value, props.minDate, today.value) : ''))
-const customY = ref('')
-const fansInRank = ref('')
+const customY = ref<number | ''>('')
+const fansInRank = ref<number | ''>('')
 
 // Starts on the saved badge and follows it until the user picks another.
 const saved = computed(() => fansReadoutFromTotal(props.total))
-const picked = ref(null)
+const picked = ref<number | null>(null)
 const badge = computed({
   get: () => picked.value ?? saved.value.badge,
-  set: (n) => (picked.value = n),
+  set: (n: number) => (picked.value = n),
 })
 const needed = computed(() => fansRequired(badge.value))
 const fansTotal = computed(() =>
@@ -131,7 +131,7 @@ const hint = computed(() => {
 // The season total to save, or null when the input isn't usable yet.
 const value = computed(() => {
   if (props.fans) return fansTotal.value
-  return isScore(customY.value) ? customY.value : null
+  return isScore(customY.value) ? (customY.value as number) : null
 })
 
 function submit() {
