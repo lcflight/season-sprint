@@ -4,7 +4,8 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { decodePng, sourceOf } from './helpers/png'
-import { buildTemplates, readFrame } from '@/tracker/screenReader'
+import { buildTemplates } from '@/tracker/readerTemplates'
+import { readFrame } from '@/tracker/screenReader'
 import {
   badgeNumber,
   badgeLabel,

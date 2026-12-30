@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { buildTemplates, readFrame } from '@/tracker/screenReader'
+import { buildTemplates } from '@/tracker/readerTemplates'
+import { readFrame } from '@/tracker/screenReader'
 import { decodePng, sourceOf } from './helpers/png'
 
 // Reads hundreds of pictures; GitHub's computers need about as long as the usual 5 seconds.

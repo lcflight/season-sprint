@@ -1,7 +1,7 @@
 // A ranked season-total read ("27,710 / 29,999") is saved as it is: no saved
 // score needed, and no "which badge is this?" question.
 import { afterEach, expect, it, vi } from 'vitest'
-import { rankedTotal } from '@/tracker/screenReader'
+import { rankedTotal } from '@/tracker/seasonTotal'
 
 const { upsertRecord } = vi.hoisted(() => ({ upsertRecord: vi.fn(async () => ({ record: { id: 'x' } })) }))
 vi.mock('@/services/api', () => ({
