@@ -37,7 +37,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Shown only when the app was opened with "?track" (e.g. from a Steam launch
 // option, see tracker/launchParam.ts). A normal visit never sees it.
 import { computed, ref, watch } from 'vue'
@@ -81,7 +81,7 @@ function begin() {
   // Straight from the click: browsers only allow screen sharing in response
   // to a user gesture.
   start()
-  if (!['WorldTour', 'Ranked'].includes(route.name)) router.push('/world-tour')
+  if (!['WorldTour', 'Ranked'].includes(route.name as string)) router.push('/world-tour')
 }
 </script>
 

@@ -77,3 +77,40 @@ export interface SavedScore {
   day: string
   value: number
 }
+
+/** A score's numbers in a form the tracker doesn't know. */
+export interface UnknownFormat {
+  value: number
+  maxValue: number | null
+}
+
+/** What the page tells the worker. */
+export type ToWorker =
+  | { type: 'init'; files: Record<string, ArrayBuffer> }
+  | { type: 'stream'; readable: ReadableStream<VideoFrame> }
+  | { type: 'frame'; bitmap: ImageBitmap }
+  /** The last saved ranked score. */
+  | { type: 'anchor'; ranked: number | null }
+  | { type: 'preview' }
+  | { type: 'snapshot' }
+  | { type: 'stop' }
+
+/** A reading, how long it took and the size of the captured picture. */
+export interface ReadingMessage {
+  type: 'reading'
+  reading: Reading
+  ms: number
+  width: number
+  height: number
+  /** Date.now() */
+  at: number
+}
+
+/** What the worker tells the page. */
+export type FromWorker =
+  | { type: 'ready' }
+  | ReadingMessage
+  | { type: 'preview'; bitmap: ImageBitmap; meanLuma: number }
+  | { type: 'snapshot'; blob: Blob }
+  | { type: 'error'; message: string }
+  | { type: 'ended' }

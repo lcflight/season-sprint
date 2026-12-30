@@ -10,7 +10,6 @@
       "@season-sprint/shared": ["../shared/src/index.ts"]
     },
     "types": ["vite/client"],
-    "allowJs": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,

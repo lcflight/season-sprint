@@ -81,7 +81,7 @@ export function finish(r: Reading, rankedAnchor: number | null | undefined): Rea
   if (r.maxValue === FANS_CAP && r.value! <= FANS_CAP) {
     // Gold 2 through Emerald 1 all need 24,000: the readout alone can't say
     // which. The tracker names the badge from r.badge (MODES) or the last
-    // saved total (post-match); see useScreenTracker.js.
+    // saved total (post-match); see useScreenTracker.ts.
     r.needsBadge = true
     r.verdict = `${r.verdict} — badge from Gold 2 up, identifying it`
     return r

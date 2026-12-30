@@ -1,6 +1,6 @@
 // What the screen tracker has learned about World Tour badges, and how it names
 // the badge behind an "X / 24,000" readout. Pure functions over a plain object
-// (kept in localStorage by useScreenTracker.js), so they can be tested.
+// (kept in localStorage by useScreenTracker.ts), so they can be tested.
 //
 // The functions below take a Bank: the memory itself for World Tour,
 // memory.ranked for Ranked (see bankFor).
