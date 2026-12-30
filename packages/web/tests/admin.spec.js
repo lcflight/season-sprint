@@ -5,6 +5,7 @@ const api = vi.hoisted(() => ({}))
 vi.mock('@/services/api', () => {
   const names = ['ListFlags', 'CreateFlag', 'ToggleFlag', 'SearchUsers', 'SetUserOverride', 'ClearUserOverride']
   names.push('SetUserAdmin', 'ListDeletionRequests', 'DismissDeletionRequest')
+  names.push('GetAccountToDelete', 'DeleteAccount')
   for (const name of names) api[`admin${name}`] = vi.fn()
   return Object.assign(api, { getAuthorizationHeader: async () => 'Bearer t' })
 })
@@ -56,6 +57,15 @@ it('says which account asked to be deleted, if known', async () => {
   api.adminListDeletionRequests.mockResolvedValue([{ ...request, clerkUserId: null }])
   await open()
   expect(await html()).not.toContain('Account:')
+  expect(await html()).not.toContain('Delete account')
+})
+
+it('drops every request of a deleted account', async () => {
+  const from = (id, clerkUserId) => ({ id, clerkUserId, email: `${id}@example.com`, createdAt: '2026-12-01T00:00:00Z' })
+  api.adminListDeletionRequests.mockResolvedValue([from('a', 'user_1'), from('b', 'user_2'), from('c', 'user_1')])
+  const vm = await open()
+  vm.forgetRequests('user_1')
+  expect(vm.deletionRequests.map((r) => r.id)).toEqual(['b'])
 })
 
 it('only says there are no deletion requests when it knows', async () => {

@@ -88,8 +88,8 @@ model UserFlagOverride {
 }
 
 // Submitted by a signed-in person on the /delete-account page. Not linked to a
-// User row: an account that never saved anything has none. An admin actions the
-// request manually (see routes/admin.ts) then dismisses it.
+// User row: an account that never saved anything has none. An admin deletes the
+// account or dismisses the request on the Admin page (see routes/admin.ts).
 model DeletionRequest {
   id          String   @id @default(uuid())
   email       String

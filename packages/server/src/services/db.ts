@@ -485,6 +485,35 @@ export class DbService {
     });
   }
 
+  async getDeletionRequest(id: string) {
+    return await this.prisma.deletionRequest.findUnique({ where: { id } });
+  }
+
+  /** An account and how much it holds, or null if it never saved anything. */
+  async describeAccount(clerkUserId: string) {
+    return await this.prisma.user.findUnique({
+      where: { clerkUserId },
+      select: {
+        email: true,
+        isAdmin: true,
+        createdAt: true,
+        _count: { select: { records: true, goals: true, apiKeys: true, badgeSamples: true } },
+      },
+    });
+  }
+
+  /**
+   * Deletes an account with everything it holds, and then its deletion requests. Never
+   * an admin's. Returns whether there was an account. Safe to repeat.
+   */
+  async deleteAccount(clerkUserId: string): Promise<boolean> {
+    // The database deletes the scores, goals, API keys, badge pictures and overrides with it.
+    const { count } = await this.prisma.user.deleteMany({ where: { clerkUserId, isAdmin: false } });
+    if (await this.isUserAdmin(clerkUserId)) throw new Error("became an admin meanwhile");
+    await this.prisma.deletionRequest.deleteMany({ where: { clerkUserId } });
+    return count > 0;
+  }
+
   async dismissDeletionRequest(id: string): Promise<boolean> {
     const result = await this.prisma.deletionRequest.deleteMany({
       where: { id },

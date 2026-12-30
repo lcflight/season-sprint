@@ -7,9 +7,11 @@ import {
   SetUserOverrideInputSchema,
   SetUserAdminInputSchema,
   CreateDeletionRequestInputSchema,
+  DeleteAccountInputSchema,
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
   UpdateRecordInputSchema,
+  type AccountToDelete,
   type ApiKeyInfo,
   type BarChoice,
   type BulkUpsertAnswer,
@@ -18,6 +20,7 @@ import {
   type CreateApiKeyAnswer,
   type CreateBadgeSampleAnswer,
   type CreateDeletionRequestAnswer,
+  type DeleteAccountAnswer,
   type CreateRecordAnswer,
   type DeleteAllRecordsAnswer,
   type DeleteBadgeSamplesAnswer,
@@ -293,6 +296,23 @@ export function adminDismissDeletionRequest(
 ): Promise<DismissDeletionRequestAnswer> {
   return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}`, authorizationHeader, {
     method: 'DELETE',
+  })
+}
+
+/** What deleting the account behind a request would delete. */
+export function adminGetAccountToDelete(id: string, authorizationHeader: Authorization): Promise<AccountToDelete> {
+  return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}/account`, authorizationHeader)
+}
+
+/** Deletes it for good. `email` is the request's address, typed by the admin. */
+export async function adminDeleteAccount(
+  id: string,
+  email: string,
+  authorizationHeader: Authorization,
+): Promise<DeleteAccountAnswer> {
+  return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}/delete-account`, authorizationHeader, {
+    method: 'POST',
+    body: JSON.stringify(validateBody(DeleteAccountInputSchema, { email })),
   })
 }
 
