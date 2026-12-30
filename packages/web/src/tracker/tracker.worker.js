@@ -9,7 +9,8 @@
 //   - "frame": an ImageBitmap posted by the page (other browsers). The page's
 //     timer drives these, and browsers slow that down in background tabs.
 
-import { buildTemplates, readFrame } from './screenReader'
+import { buildTemplates } from './readerTemplates'
+import { readFrame } from './screenReader'
 
 // Once a second, every 0.2s while the
 // post-match panel is up (it lasts ~2s and the value counts up first).

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { finish } from '@/tracker/screenReader'
+import { finish } from '@/tracker/seasonTotal'
 import { createFormatCheck, unknownFormat } from '@/tracker/formatCheck'
 
 vi.mock('@/services/api', () => ({

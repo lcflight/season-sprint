@@ -6,7 +6,9 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
-import { buildTemplates, readFrame, rankedTotal } from '@/tracker/screenReader'
+import { buildTemplates } from '@/tracker/readerTemplates'
+import { readFrame } from '@/tracker/screenReader'
+import { rankedTotal } from '@/tracker/seasonTotal'
 
 const TEMPLATES = path.resolve(__dirname, '../../tracker-templates')
 const FIXTURES = path.resolve(__dirname, 'fixtures/tracker')

@@ -2,7 +2,7 @@
 //
 // The user shares their screen (getDisplayMedia); a worker reads THE FINALS'
 // MODES tab and post-match panel from it by template matching
-// (src/tracker/screenReader.js), and confirmed changes are saved like a manual
+// (src/tracker/screenReader.ts), and confirmed changes are saved like a manual
 // entry. Frames stay in the browser: only the score
 // read from them is sent to the server, plus, if the user opts in, small
 // pictures of their World Tour badge (see tracker/badgeSharing.ts).

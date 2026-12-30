@@ -1,7 +1,7 @@
 // Ranked scores just after a season ended: last season's is no guide any more (#257).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { currentSeasonStart, rankedAnchorFrom } from '@/tracker/rankedAnchor'
-import { rankedTotal } from '@/tracker/screenReader'
+import { rankedTotal } from '@/tracker/seasonTotal'
 
 const api = vi.hoisted(() => ({ getRecords: vi.fn(), upsertRecord: vi.fn(), loadSeasonJson: vi.fn() }))
 vi.mock('@/services/api', () => ({
