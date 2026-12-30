@@ -952,7 +952,7 @@ function readModesLine(img, header, s, t) {
     if (why) return { accent, why: `value unreadable: ${why}` }
   }
   if (!spacedRight(glyphs, s)) {
-    return { accent }
+    return { accent, why: `read ${value}, but its commas don't fit — a digit may be missing` }
   }
   const last = glyphs[glyphs.length - 1]
   const end = last.x + last.w

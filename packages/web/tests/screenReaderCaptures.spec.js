@@ -204,6 +204,19 @@ describe('with part of the number covered', () => {
     }
   })
 
+  it('refuses a number with a digit hidden in the middle, and says why', () => {
+    for (const [name, x] of [
+      ['tracker/modes_2726', 1210],
+      ['tracker/ranked_27710', 1211],
+    ]) {
+      const r = read(capture(fill(load(name), x, 1222, x + 15, 1254, MAP)))
+      expect(r.verdict).toMatch(/read \d+, but its commas/)
+      expect(accepted(r)).toBe(false)
+      // Not "undefined / undefined": the card would warn about those numbers.
+      expect(r.shown).toBe(null)
+    }
+  })
+
   it('refuses a max whose first digit is hidden', () => {
     // 24,000 -> 4,000
     const r = read(capture(fill(load('tracker/cb_tabyellow_240'), 1250, 1222, 1263, 1254, MAP)))
