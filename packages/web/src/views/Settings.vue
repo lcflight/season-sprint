@@ -1,8 +1,8 @@
-<script>
+<script lang="ts">
 export default { name: 'SettingsView' }
 </script>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import GraphSettingsSection from '@/components/GraphSettingsSection.vue'
 import ApiKeysPanel from '@/components/ApiKeysPanel.vue'

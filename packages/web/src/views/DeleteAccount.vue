@@ -1,8 +1,8 @@
-<script>
+<script lang="ts">
 export default { name: 'DeleteAccountView' }
 </script>
 
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth, useClerk } from '@clerk/vue'
@@ -32,7 +32,7 @@ async function check() {
 onMounted(check)
 
 // Follow signing in and out while the page is open, also when Clerk is slow to load.
-let clerk = null
+let clerk: ReturnType<typeof useClerk> | null = null
 try {
   clerk = useClerk()
   watch(useAuth().userId, check)
@@ -59,7 +59,7 @@ async function submit() {
     await requestAccountDeletion(reason.value.trim(), auth)
     submitted.value = true
   } catch (e) {
-    error.value = e?.message || 'Something went wrong — try again.'
+    error.value = (e as Error | null)?.message || 'Something went wrong — try again.'
   } finally {
     submitting.value = false
   }

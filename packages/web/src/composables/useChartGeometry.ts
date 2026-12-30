@@ -379,3 +379,5 @@ export function useChartGeometry({
     isFromLastDefined,
   }
 }
+
+export type ChartGeometry = ReturnType<typeof useChartGeometry>
