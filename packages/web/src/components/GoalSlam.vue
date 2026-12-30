@@ -37,7 +37,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // "Badge slam": plays over the graph (it fills its positioned parent, nothing
 // more) when the goal rank is reached, and stays until the user returns to it. Under reduced motion
 // the finished card is simply shown. See useGoalCelebration for when it plays.
@@ -53,21 +53,21 @@ const props = defineProps({
   nextBadge: { type: String, default: '' }, // "" at the top rank
 })
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['return', 'next-goal'])
+const emit = defineEmits<{ return: []; 'next-goal': [] }>()
 
 const DROP_MS = 420
 
-const root = ref(null)
-const badgeEl = ref(null)
-const textEl = ref(null)
-const ringEls = ref([])
-const flashEl = ref(null)
-const canvasEl = ref(null)
+const root = ref<HTMLElement | null>(null)
+const badgeEl = ref<SVGSVGElement | null>(null)
+const textEl = ref<HTMLElement | null>(null)
+const ringEls = ref<HTMLElement[]>([])
+const flashEl = ref<HTMLElement | null>(null)
+const canvasEl = ref<HTMLCanvasElement | null>(null)
 
 const tierColor = computed(() => getRankSolidColor(props.badge))
 const tierNumber = computed(() => props.badge.match(/\d+$/)?.[0] ?? '')
 
-let impactTimer = null
+let impactTimer: ReturnType<typeof setTimeout> | undefined
 let raf = 0
 let closing = false
 
@@ -80,7 +80,9 @@ function close() {
 }
 
 const ease = 'cubic-bezier(.2,.8,.2,1)'
-const animate = (el, frames, opts) => el?.animate(frames, { fill: 'backwards', easing: ease, ...opts })
+// eslint-disable-next-line no-undef
+const animate = (el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions) =>
+  el?.animate(frames, { fill: 'backwards', easing: ease, ...opts })
 
 function impact() {
   if (!root.value) return
@@ -112,14 +114,14 @@ function impact() {
 
 /** Where the badge's middle is, as a fraction of the frame. */
 function badgeCentre() {
-  const b = badgeEl.value.getBoundingClientRect()
-  const r = root.value.getBoundingClientRect()
+  const b = badgeEl.value!.getBoundingClientRect()
+  const r = root.value!.getBoundingClientRect()
   return { x: b.left + b.width / 2 - r.left, y: b.top + b.height * 0.46 - r.top, w: r.width, h: r.height }
 }
 
 function sparks() {
-  const canvas = canvasEl.value
-  const ctx = canvas.getContext('2d')
+  const canvas = canvasEl.value!
+  const ctx = canvas.getContext('2d')!
   const { x, y, w, h } = badgeCentre()
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   canvas.width = Math.round(w * dpr)
@@ -141,7 +143,7 @@ function sparks() {
     }
   })
   let last = performance.now()
-  const step = (now) => {
+  const step = (now: number) => {
     const dt = Math.min(0.04, (now - last) / 1000)
     last = now
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -168,7 +170,7 @@ function sparks() {
 }
 
 onMounted(() => {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !root.value.animate) return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !root.value!.animate) return
   animate(root.value, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 })
   animate(
     badgeEl.value,
@@ -196,7 +198,7 @@ onMounted(() => {
       },
     )
   })
-  ;[...textEl.value.children].forEach((el, i) =>
+  ;[...textEl.value!.children].forEach((el, i) =>
     animate(
       el,
       [

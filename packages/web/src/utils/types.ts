@@ -16,3 +16,10 @@ export interface Threshold {
   badge: string
   points: number
 }
+
+/** A choice in a picker. */
+export interface PickerOption {
+  value: string
+  label: string
+  disabled?: boolean
+}

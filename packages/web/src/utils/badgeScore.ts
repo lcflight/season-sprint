@@ -12,6 +12,11 @@ export interface RankTable {
   ranked?: boolean
 }
 
+/** What a list or input of scores needs to show them as the game does. */
+export interface ScoreTable extends RankTable {
+  unit?: string
+}
+
 export interface BadgeStep {
   badge: string
   from: number

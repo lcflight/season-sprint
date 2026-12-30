@@ -19,7 +19,12 @@
         The file doesn't show whether the day or the month comes first. Nothing is imported yet.
       </p>
       <div class="order-choices">
-        <button v-for="order in ['day', 'month']" :key="order" type="button" @click="importText(question.text, order)">
+        <button
+          v-for="order in ['day', 'month'] as const"
+          :key="order"
+          type="button"
+          @click="importText(question.text, order)"
+        >
           {{ written(question.ambiguous, order) }}
         </button>
       </div>
@@ -41,7 +46,7 @@ date,y
       <div class="dropzone" @dragover.prevent @dragenter.prevent @drop.prevent="onDropCSV">
         <p>Drag and drop a CSV file here</p>
         <p>or</p>
-        <input ref="fileInput" type="file" accept=".csv,text/csv" @change="onFilePick" />
+        <input type="file" accept=".csv,text/csv" @change="onFilePick" />
       </div>
       <label v-if="canWiden" class="import-options">
         <input type="checkbox" :checked="autoSetSeasonFromImport" @change="onToggleAutoSet" />
@@ -63,11 +68,12 @@ date,y
   </ModalDialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import ModalDialog from '@/components/modals/ModalDialog.vue'
 import { listLines, readCSV } from '@/utils/csv'
-import { parseFlexibleDate } from '@/utils/date'
+import { parseFlexibleDate, type DateOrder } from '@/utils/date'
+import type { Point } from '@/utils/types'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
@@ -78,37 +84,42 @@ const props = defineProps({
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['close', 'import-data', 'update:autoSetSeasonFromImport', 'update:simplifyImport'])
+const emit = defineEmits<{
+  close: []
+  'import-data': [rows: Point[]]
+  'update:autoSetSeasonFromImport': [on: boolean]
+  'update:simplifyImport': [on: boolean]
+}>()
 
-const fileInput = ref(null)
 const importError = ref('')
-const question = ref(null) // { text, ambiguous }: a file whose dates can be read two ways
-const result = ref(null) // { added, skipped } once imported
-const count = (n, what = 'score') => `${n} ${what}${n === 1 ? '' : 's'}`
+const question = ref<{ text: string; ambiguous: string } | null>(null) // a file whose dates can be read two ways
+const result = ref<{ added: number; skipped: number[] } | null>(null) // once imported
+const count = (n: number, what = 'score') => `${n} ${what}${n === 1 ? '' : 's'}`
 
-const written = (date, order) =>
+const written = (date: string, order: DateOrder) =>
   parseFlexibleDate(date, order).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
-function onToggleAutoSet(e) {
-  emit('update:autoSetSeasonFromImport', !!e.target.checked)
+function onToggleAutoSet(e: Event) {
+  emit('update:autoSetSeasonFromImport', !!(e.target as HTMLInputElement).checked)
 }
-function onToggleSimplify(e) {
-  emit('update:simplifyImport', !!e.target.checked)
+function onToggleSimplify(e: Event) {
+  emit('update:simplifyImport', !!(e.target as HTMLInputElement).checked)
 }
 
-function onFilePick(e) {
-  const f = e.target.files && e.target.files[0]
+function onFilePick(e: Event) {
+  const input = e.target as HTMLInputElement
+  const f = input.files && input.files[0]
   if (f) readCSVFile(f)
   // Otherwise picking the same file again, once corrected, does nothing.
-  e.target.value = ''
+  input.value = ''
 }
 
-function onDropCSV(e) {
-  const f = e.dataTransfer.files && e.dataTransfer.files[0]
+function onDropCSV(e: DragEvent) {
+  const f = e.dataTransfer?.files[0]
   if (f) readCSVFile(f)
 }
 
-function readCSVFile(file) {
+function readCSVFile(file: File) {
   importError.value = ''
   const reader = new FileReader()
   reader.onload = () => importText(reader.result?.toString() || '')
@@ -119,14 +130,15 @@ function readCSVFile(file) {
 }
 
 /** `order`: the user's answer to `question`. */
-function importText(text, order) {
+function importText(text: string, order?: DateOrder) {
   importError.value = ''
   try {
-    const { rows, skipped, ambiguous } = readCSV(text, order)
-    if (ambiguous) {
-      question.value = { text, ambiguous }
+    const read = readCSV(text, order)
+    if ('ambiguous' in read) {
+      question.value = { text, ambiguous: read.ambiguous }
       return
     }
+    const { rows, skipped } = read
     if (rows.length === 0) {
       throw new Error('No valid rows found. Expected columns: date,y (YYYY-MM-DD, numeric y).')
     }
@@ -135,7 +147,7 @@ function importText(text, order) {
     emit('import-data', simplified)
     result.value = { added: new Set(simplified.map((row) => row.date)).size, skipped }
   } catch (err) {
-    importError.value = err?.message || 'Failed to parse CSV.'
+    importError.value = (err as Error | null)?.message || 'Failed to parse CSV.'
   }
 }
 </script>

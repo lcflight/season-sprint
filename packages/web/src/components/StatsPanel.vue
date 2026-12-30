@@ -24,16 +24,19 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import { type PropType } from 'vue'
+import type { DailyPlan } from '@/utils/dailyPlan'
+
 // eslint-disable-next-line no-undef
 defineProps({
   requiredPerDayZero: { type: Number, required: true },
-  plan: { type: Object, required: true }, // see utils/dailyPlan
+  plan: { type: Object as PropType<DailyPlan>, required: true },
   fromPlacement: { type: Boolean, default: false }, // Ranked: that's where counting starts
   // Whether the graph has the line from the last score to the goal, sampled here.
   isFromLastDefined: { type: Boolean, required: true },
 })
-const fmt = (n) => n.toLocaleString()
+const fmt = (n: number) => n.toLocaleString()
 </script>
 
 <style scoped>

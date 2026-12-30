@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useGraphSettings } from '@/composables/useGraphSettings'
 import { useAppMode } from '@/composables/useAppMode'

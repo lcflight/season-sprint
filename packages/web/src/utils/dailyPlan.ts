@@ -80,3 +80,5 @@ export function dailyPlan({
     over: todayMs > endMs,
   }
 }
+
+export type DailyPlan = ReturnType<typeof dailyPlan>

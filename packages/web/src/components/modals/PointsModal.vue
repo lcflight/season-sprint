@@ -4,7 +4,11 @@
       <h3 id="points-title">Points</h3>
       <label v-if="seasonOptions.length > 1" class="season-pick">
         Season
-        <select :value="season" aria-label="Season" @change="$emit('update:season', $event.target.value)">
+        <select
+          :value="season"
+          aria-label="Season"
+          @change="$emit('update:season', ($event.target as HTMLSelectElement).value)"
+        >
           <option v-for="o in seasonOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
       </label>
@@ -59,37 +63,47 @@
   </ModalDialog>
 </template>
 
-<script setup>
-import { ref, computed, watch } from 'vue'
+<script setup lang="ts">
+import { ref, computed, watch, type PropType } from 'vue'
 import ModalDialog from '@/components/modals/ModalDialog.vue'
 import { dayLabel, isValidDateStr } from '@/utils/date'
 import { dayError, isScore } from '@/utils/score'
 import ScoreInput from '@/components/ScoreInput.vue'
 import ScoreText from '@/components/ScoreText.vue'
+import type { ScoreTable } from '@/utils/badgeScore'
+import type { EarnedDay } from '@/utils/chart'
+import type { PickerOption, Point } from '@/utils/types'
+import type { BarChoice } from '@season-sprint/shared'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
-  points: { type: Array, required: true }, // all of them: events give a score's place in here
-  sortedPointsReverse: { type: Array, required: true }, // the ones to list, newest first
+  points: { type: Array as PropType<Point[]>, required: true }, // all of them: events give a score's place in here
+  sortedPointsReverse: { type: Array as PropType<Point[]>, required: true }, // the ones to list, newest first
   // The listed season's ranks (see utils/badgeScore), and the days a score can be saved on.
-  table: { type: Object, default: () => ({}) },
+  table: { type: Object as PropType<ScoreTable>, default: () => ({}) },
   minDate: { type: String, default: '' },
   today: { type: String, default: '' },
-  // What can be listed, [{ value, label }], and what is.
-  seasonOptions: { type: Array, default: () => [] },
+  // What can be listed, and what is.
+  seasonOptions: { type: Array as PropType<PickerOption[]>, default: () => [] },
   season: { type: String, default: '' },
   // A past season: edit and remove are hidden.
   readOnly: { type: Boolean, default: false },
   // The viewed season's days and what they earned (buildEarnedDays): these have a bar.
-  earnedDays: { type: Array, default: () => [] },
+  earnedDays: { type: Array as PropType<EarnedDay[]>, default: () => [] },
   barError: { type: String, default: '' },
 })
 
 // eslint-disable-next-line no-undef
-const emit = defineEmits(['close', 'update:season', 'save-edit', 'remove-point', 'set-bar'])
+const emit = defineEmits<{
+  close: []
+  'update:season': [key: string]
+  'save-edit': [edit: { index: number; date: string; y: number }]
+  'remove-point': [index: number]
+  'set-bar': [choice: { date: string; bar: BarChoice }]
+}>()
 
 const hiddenDays = computed(() => new Map(props.earnedDays.filter((d) => d.y).map((d) => [d.date, d.hidden])))
-const toggleBar = (date) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
+const toggleBar = (date: string) => emit('set-bar', { date, bar: hiddenDays.value.get(date) ? 'shown' : 'hidden' })
 
 // The date of the score being edited: its place in the list can change meanwhile.
 const editing = ref('')
@@ -114,11 +128,11 @@ watch(
   },
 )
 
-function getOriginalIndex(point) {
+function getOriginalIndex(point: Point) {
   return props.points.findIndex((p) => p.date === point.date && p.y === point.y)
 }
 
-function openEdit(index) {
+function openEdit(index: number) {
   const p = props.points[index]
   editing.value = p.date
   editDate.value = p.date

@@ -15,23 +15,30 @@
       <path d="M6 9l6 6 6-6" />
     </svg>
     <!-- An invisible native select on top: tapping opens the phone's own picker. -->
-    <select :value="modelValue" :aria-label="label" @change="$emit('update:modelValue', $event.target.value)">
+    <select
+      :value="modelValue"
+      :aria-label="label"
+      @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
+    >
       <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
       <option v-for="o in options" :key="o.value" :value="o.value" :disabled="o.disabled">{{ o.label }}</option>
     </select>
   </span>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import { type PropType } from 'vue'
+import type { PickerOption } from '@/utils/types'
+
 // eslint-disable-next-line no-undef
 defineProps({
   modelValue: { type: String, default: '' },
-  options: { type: Array, required: true }, // [{ value, label, disabled? }]
+  options: { type: Array as PropType<PickerOption[]>, required: true },
   label: { type: String, required: true },
   placeholder: { type: String, default: '' },
 })
 // eslint-disable-next-line no-undef
-defineEmits(['update:modelValue'])
+defineEmits<{ 'update:modelValue': [value: string] }>()
 </script>
 
 <style scoped>

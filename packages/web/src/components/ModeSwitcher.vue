@@ -12,7 +12,7 @@
   </nav>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Segmented control between the game modes. Pure navigation — vue-router
 // applies `router-link-active` to the matching segment, which we style as the
 // selected pill. The Ranked segment is a link unless the `ranked` flag is off.

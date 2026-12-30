@@ -50,15 +50,16 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useApiKeys } from '@/composables/useApiKeys'
+import type { CreateApiKeyAnswer } from '@season-sprint/shared'
 
 const { apiKeys, isLoading, isLoaded, error, load, create, revoke } = useApiKeys()
 
 const newName = ref('')
 const creating = ref(false)
-const justCreated = ref(null) // { id, key }: the only time the key itself is known
+const justCreated = ref<CreateApiKeyAnswer | null>(null) // the only time the key itself is known
 const copied = ref(false)
 const copyFailed = ref(false)
 
@@ -76,13 +77,13 @@ async function onCreate() {
   creating.value = false
 }
 
-async function onRevoke(keyId) {
+async function onRevoke(keyId: string) {
   if ((await revoke(keyId)) && justCreated.value?.id === keyId) justCreated.value = null
 }
 
 async function copyKey() {
   try {
-    await navigator.clipboard.writeText(justCreated.value.key)
+    await navigator.clipboard.writeText(justCreated.value!.key)
     copied.value = true
     copyFailed.value = false
   } catch {
@@ -91,7 +92,7 @@ async function copyKey() {
   }
 }
 
-function formatDate(iso) {
+function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString()
 }
 </script>

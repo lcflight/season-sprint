@@ -8,16 +8,16 @@
   </span>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // A score as the game shows it: "Gold 3  9,000 / 22,000".
-import { computed } from 'vue'
-import { badgeFromScore, progressText } from '@/utils/badgeScore'
+import { computed, type PropType } from 'vue'
+import { badgeFromScore, progressText, type ScoreTable } from '@/utils/badgeScore'
 import { getRankSolidColor } from '@/utils/rankColors'
 
 // eslint-disable-next-line no-undef
 const props = defineProps({
   y: { type: Number, required: true },
-  table: { type: Object, default: () => ({}) }, // see utils/badgeScore, and `unit`
+  table: { type: Object as PropType<ScoreTable>, default: () => ({}) },
 })
 const at = computed(() => badgeFromScore(props.y, props.table))
 </script>

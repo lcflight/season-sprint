@@ -25,7 +25,7 @@
   </nav>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppMode } from '@/composables/useAppMode'
