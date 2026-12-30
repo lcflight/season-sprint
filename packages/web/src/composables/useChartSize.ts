@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { useElementSize } from '@/composables/useElementSize'
 
@@ -9,17 +9,15 @@ import { useElementSize } from '@/composables/useElementSize'
  * layout: drawn at the frame's real pixel size, so it fills the tab and text
  * and strokes keep their size on a phone.
  *
- * @param {object} opts
- * @param {import('vue').Ref<boolean>} opts.showPaceGraph
- * @returns sizes in the svg's own units, and chartFrame: put it on the element around the svg
+ * Returns sizes in the svg's own units, and chartFrame: put it on the element around the svg.
  */
-export function useChartSize({ showPaceGraph }) {
+export function useChartSize({ showPaceGraph }: { showPaceGraph: Ref<boolean> }) {
   const { isApp } = useAppMode()
   const paceGap = 12
   const paceHeight = 70
   const pacePadY = 6
 
-  const chartFrame = ref(null)
+  const chartFrame = ref<HTMLElement | null>(null)
   const frame = useElementSize(chartFrame)
   const isFitted = computed(() => isApp.value && frame.width > 0)
   const padding = computed(() => (isApp.value ? 24 : 40))

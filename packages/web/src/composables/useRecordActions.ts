@@ -1,16 +1,24 @@
 import { ref } from 'vue'
 import { buildCSV } from '@/utils/csv'
 import { formatDate } from '@/utils/date'
+import type { Point } from '@/utils/types'
+import type { GameMode } from '@season-sprint/shared'
 
 /**
  * Export, import and clear: what the buttons under the graph do with every score
  * of a game mode. The windows themselves are ImportModal
  * and DeleteAllModal.
- *
- * @param {{ mode: string, points: Array<{date: string, y: number}>, clearPoints: () => void }} opts
- *   points: reactive, from usePointsData, like clearPoints
+ * `points` and `clearPoints` are from usePointsData.
  */
-export function useRecordActions({ mode, points, clearPoints }) {
+export function useRecordActions({
+  mode,
+  points,
+  clearPoints,
+}: {
+  mode: GameMode
+  points: Point[]
+  clearPoints: () => void
+}) {
   // Export CSV
   function exportCSV() {
     const csv = buildCSV(points)

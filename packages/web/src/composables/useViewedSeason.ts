@@ -1,7 +1,8 @@
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useSeasons } from '@/composables/useSeasons'
 import { dateToMs, msToDateInput } from '@/utils/date'
-import { resolveSeasonGoals } from '@/utils/seasonGoals'
+import { resolveSeasonGoals, type RanksBySeason } from '@/utils/seasonGoals'
+import type { Threshold } from '@/utils/types'
 
 /**
  * The season one graph shows, and the one it's compared with: their dates, and the
@@ -10,15 +11,26 @@ import { resolveSeasonGoals } from '@/utils/seasonGoals'
  *
  * seasonStart, seasonEnd and seasonTitle are the saved settings (refs, from
  * useGraphSettings), and openCurrentSeason changes them.
- *
- * @param {object} opts
- * @param {object} opts.props  LineGraph's: goalOptions, seasonGoalOptions, headerTitle,
- *        headerDisclaimer, unit, yAxisLabel
- * @param {import('vue').Ref<string>} opts.seasonStart
- * @param {import('vue').Ref<string>} opts.seasonEnd
- * @param {import('vue').Ref<string>} opts.seasonTitle
  */
-export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) {
+export function useViewedSeason({
+  props,
+  seasonStart,
+  seasonEnd,
+  seasonTitle,
+}: {
+  /** LineGraph's. */
+  props: {
+    goalOptions: Threshold[]
+    seasonGoalOptions: RanksBySeason
+    headerTitle: string
+    headerDisclaimer: string
+    unit: string
+    yAxisLabel: string
+  }
+  seasonStart: Ref<string>
+  seasonEnd: Ref<string>
+  seasonTitle: Ref<string>
+}) {
   // Season list (current + historical) for the picker and overlay.
   const { seasons, currentSeasonKey, error: seasonsError, fetchSeasons, show: showSeasons } = useSeasons()
 
@@ -68,7 +80,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
   // since the last one ended, so last season's total isn't taken for this one's.
   const viewedStart = computed(() => {
     if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.start
-    return awaitingNewSeason.value ? msToDateInput(currentSeason.value.startMs) : seasonStart.value
+    return awaitingNewSeason.value ? msToDateInput(currentSeason.value!.startMs) : seasonStart.value
   })
   // The first day a new score can be on: the live season's, also while a past one is on screen.
   const firstDay = computed(() => {
@@ -101,7 +113,7 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
 
   const displayTitle = computed(() => {
     if (isViewingPastSeason.value && selectedSeason.value) return selectedSeason.value.name
-    if (awaitingNewSeason.value) return currentSeason.value.name
+    if (awaitingNewSeason.value) return currentSeason.value!.name
     return props.headerTitle || seasonTitle.value || (seasonsMissing.value ? 'Interactive Line Graph' : '')
   })
 
@@ -116,9 +128,8 @@ export function useViewedSeason({ props, seasonStart, seasonEnd, seasonTitle }) 
 
   /**
    * Load the seasons (again) and show the live one, unless a past one is on screen.
-   *
-   * @param {() => boolean} [isBusy]  the user is in the middle of something: everything
-   *        stays as it is until they're done
+   * `isBusy`: the user is in the middle of something, so everything stays as it is until
+   * they're done.
    */
   async function openCurrentSeason(isBusy = () => false) {
     const mine = ++run

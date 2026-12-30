@@ -10,15 +10,16 @@ const PHONE_QUERY = '(max-width: 820px), (max-height: 500px)'
 // Module-level singletons (same pattern as useFlags): the shell, its bottom bar
 // and the mode views all share them.
 const isApp = ref(false)
+type View = 'home' | 'records'
 // "home" (daily target + graph) or "records". App.vue sets it from the URL, so
 // the phone's own back gesture leaves Records.
-const activeView = ref('home')
+const activeView = ref<View>('home')
 // The add sheet, opened from the bottom bar and rendered by LineGraph, which
 // owns the data and says whether adding is possible and what to call it.
 const adding = ref(false)
 const addLabel = ref('')
 
-export function shouldUseAppLayout({ installed, phoneSized }) {
+export function shouldUseAppLayout({ installed, phoneSized }: { installed: boolean; phoneSized: boolean }): boolean {
   return !!installed && !!phoneSized
 }
 
@@ -33,7 +34,8 @@ export function initAppMode(win = typeof window !== 'undefined' ? window : undef
   const update = () => {
     isApp.value = shouldUseAppLayout({
       // navigator.standalone: iOS Home Screen apps on versions without display-mode.
-      installed: forced || installedMq.matches || win.navigator?.standalone === true,
+      installed:
+        forced || installedMq.matches || (win.navigator as Navigator & { standalone?: boolean })?.standalone === true,
       phoneSized: phoneMq.matches,
     })
     win.document.documentElement.classList.toggle('app-mode', isApp.value)
@@ -42,13 +44,13 @@ export function initAppMode(win = typeof window !== 'undefined' ? window : undef
   update()
 }
 
-function setView(view) {
+function setView(view: string) {
   activeView.value = view === 'records' ? 'records' : 'home'
   adding.value = false
 }
 
 /** Whether content belonging to `view` is on screen. Always true outside the app layout. */
-function inView(view) {
+function inView(view: View) {
   return !isApp.value || activeView.value === view
 }
 
@@ -64,7 +66,7 @@ export function useAppMode() {
 }
 
 /** Test-only: put the singletons into a known state. */
-export function setAppModeForTests({ app = false, view = 'home' } = {}) {
+export function setAppModeForTests({ app = false, view = 'home' }: { app?: boolean; view?: View } = {}) {
   isApp.value = app
   activeView.value = view
   adding.value = false

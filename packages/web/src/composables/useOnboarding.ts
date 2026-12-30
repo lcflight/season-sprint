@@ -3,6 +3,7 @@ import { getRecords, upsertRecord, getAuthorizationHeader } from '@/services/api
 import { formatDate } from '@/utils/date'
 import { primeRecords, clearRecordsCache } from '@/services/recordsCache'
 import { getClerkUserSync, isClerkEnabled } from '@/services/clerk'
+import type { GameMode } from '@season-sprint/shared'
 
 // Set once onboarding is settled for a user, by any route: they saved their
 // totals, they skipped, or the check found they already have records. Detection
@@ -21,12 +22,12 @@ const RESOLVED_KEY_PREFIX = 'onboarding.resolved'
 const DEV_SCOPE = 'dev'
 
 /** Stable per-user storage scope, or null if we can't identify the user yet. */
-function currentScope() {
+function currentScope(): string | null {
   if (!isClerkEnabled()) return DEV_SCOPE
   return getClerkUserSync()?.id ?? null
 }
 
-function isResolvedLocally(scope) {
+function isResolvedLocally(scope: string | null): boolean {
   // Unknown user — fail safe by probing rather than trusting someone else's flag.
   if (!scope) return false
   try {
@@ -38,7 +39,7 @@ function isResolvedLocally(scope) {
   }
 }
 
-function markResolved(scope) {
+function markResolved(scope: string | null) {
   if (!scope) return
   try {
     localStorage.setItem(`${RESOLVED_KEY_PREFIX}.${scope}`, '1')
@@ -53,7 +54,7 @@ function markResolved(scope) {
 //
 // null = not yet determined, so callers can hold the UI back instead of
 // flashing the dashboard and then covering it with the prompt.
-const needed = ref(null)
+const needed = ref<boolean | null>(null)
 const isSaving = ref(false)
 const saveError = ref('')
 
@@ -75,7 +76,7 @@ const isDashboardVisible = computed(() => needed.value === false)
  * a Ranked total nor kept out of the app by Ranked data they can't create.
  */
 export function useOnboarding() {
-  async function check(modes) {
+  async function check(modes: GameMode[]) {
     // The shell remounts when the signed-in account changes. Reset rather than
     // inheriting the previous user's answer, which would otherwise render the
     // dashboard for the new account while their probe is still in flight — and
@@ -127,14 +128,14 @@ export function useOnboarding() {
    * plays one mode shouldn't get a phantom 0 in the other, which would anchor
    * that mode's graph and pace at zero.
    */
-  async function save(values) {
+  async function save(values: Partial<Record<GameMode, number | string>>) {
     isSaving.value = true
     saveError.value = ''
     try {
       const authHeader = await getAuthorizationHeader()
       if (!authHeader) throw new Error('Not signed in')
       const today = formatDate(new Date())
-      for (const [mode, winPoints] of Object.entries(values)) {
+      for (const [mode, winPoints] of Object.entries(values) as [GameMode, number | string][]) {
         await upsertRecord(today, Number(winPoints), authHeader, mode)
       }
       // We just wrote records, so anything the check cached is now stale — the

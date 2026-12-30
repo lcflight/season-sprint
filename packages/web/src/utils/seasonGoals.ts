@@ -19,7 +19,7 @@ interface SeasonRanks {
   fans?: boolean
 }
 /** By the first season they apply to ("Season 12"). */
-type RanksBySeason = Record<string, SeasonRanks>
+export type RanksBySeason = Record<string, SeasonRanks>
 
 interface NamedSeason {
   key: string
@@ -39,7 +39,7 @@ interface SeasonGoalsOptions {
   upcoming?: boolean
 }
 
-interface SeasonGoals {
+export interface SeasonGoals {
   thresholds: Threshold[]
   note: string
   unit: string | null

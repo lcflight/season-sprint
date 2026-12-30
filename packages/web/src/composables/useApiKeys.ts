@@ -1,8 +1,9 @@
 import { reactive, ref } from 'vue'
 import { getApiKeys, createApiKey, revokeApiKey, getAuthorizationHeader } from '@/services/api'
+import type { ApiKeyInfo } from '@season-sprint/shared'
 
 export function useApiKeys() {
-  const apiKeys = reactive([])
+  const apiKeys = reactive<ApiKeyInfo[]>([])
   const isLoading = ref(false)
   const isLoaded = ref(false) // or having no keys means nothing
   const error = ref('')
@@ -24,7 +25,7 @@ export function useApiKeys() {
     }
   }
 
-  async function create(name) {
+  async function create(name: string) {
     error.value = ''
     try {
       const authHeader = await getAuthorizationHeader()
@@ -35,13 +36,15 @@ export function useApiKeys() {
     } catch (e) {
       // The server only refuses a key when there are 10 already.
       error.value =
-        e?.status === 400 ? 'You can have up to 10 API keys. Revoke one to make another.' : 'Failed to create API key.'
+        (e as { status?: number } | null)?.status === 400
+          ? 'You can have up to 10 API keys. Revoke one to make another.'
+          : 'Failed to create API key.'
       console.error(e)
       return null
     }
   }
 
-  async function revoke(keyId) {
+  async function revoke(keyId: string) {
     error.value = ''
     try {
       const authHeader = await getAuthorizationHeader()

@@ -1,20 +1,30 @@
-import { computed, watch } from 'vue'
+import { computed, watch, type Ref } from 'vue'
 import { seasonsWithDataKeys } from '@/utils/chart'
+import type { SeasonWindow } from '@/composables/useSeasons'
+import type { Point } from '@/utils/types'
 
 /**
  * The seasons a player can choose to see or compare with: the ones they have scores in.
  * Goes back to the live season, or to no comparison, when a choice is no longer offered.
  *
  * The refs are from useViewedSeason, and this changes selectedSeasonKey and overlaySeasonKey.
- *
- * @param {object} opts
- * @param {Array<{date: string}>} opts.points  every score, reactive
- * @param {import('vue').Ref<Array>} opts.seasons  oldest first
- * @param {import('vue').Ref<string>} opts.currentSeasonKey  '' until loaded
- * @param {import('vue').Ref<string>} opts.selectedSeasonKey
- * @param {import('vue').Ref<string>} opts.overlaySeasonKey
  */
-export function useSeasonPicker({ points, seasons, currentSeasonKey, selectedSeasonKey, overlaySeasonKey }) {
+export function useSeasonPicker({
+  points,
+  seasons,
+  currentSeasonKey,
+  selectedSeasonKey,
+  overlaySeasonKey,
+}: {
+  /** Every score, reactive. */
+  points: Point[]
+  /** Oldest first. */
+  seasons: Ref<SeasonWindow[]>
+  /** '' until loaded. */
+  currentSeasonKey: Ref<string>
+  selectedSeasonKey: Ref<string>
+  overlaySeasonKey: Ref<string>
+}) {
   // Which seasons the user actually has logged data in (≥1 point in the season's
   // date window). Drives the picker so we never offer a previous season that
   // would render an empty graph.

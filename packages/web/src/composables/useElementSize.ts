@@ -1,10 +1,10 @@
-import { onScopeDispose, reactive, watch } from 'vue'
+import { onScopeDispose, reactive, watch, type Ref } from 'vue'
 
 /**
  * Content-box size of an element, in CSS pixels. Keeps the last real size while
  * the element is hidden (display: none reports 0×0).
  */
-export function useElementSize(elRef) {
+export function useElementSize(elRef: Ref<Element | null>) {
   const size = reactive({ width: 0, height: 0 })
   if (typeof ResizeObserver === 'undefined') return size
   const observer = new ResizeObserver(([entry]) => {
