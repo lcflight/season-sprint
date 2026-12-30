@@ -11,7 +11,7 @@ const KEY = 'season-sprint:tracker-launch'
 const TTL_MS = 10 * 60 * 1000
 
 /** True if `search` (location.search) asks for the tracker prompt. */
-export function wantsTracker(search) {
+export function wantsTracker(search: string): boolean {
   const p = new URLSearchParams(search || '')
   if (!p.has(TRACK_PARAM)) return false
   const v = (p.get(TRACK_PARAM) || '').toLowerCase()
@@ -19,7 +19,7 @@ export function wantsTracker(search) {
 }
 
 /** `href` without the param (other params and the hash kept). */
-export function withoutTrackParam(href) {
+export function withoutTrackParam(href: string): string {
   const u = new URL(href)
   u.searchParams.delete(TRACK_PARAM)
   return u.pathname + (u.searchParams.toString() ? `?${u.searchParams}` : '') + u.hash
@@ -29,7 +29,10 @@ export function withoutTrackParam(href) {
  * Read and strip the param from the current page. Call once at startup.
  * Returns whether a prompt is pending (from this URL or a recent one).
  */
-export function captureTrackerLaunch(win = typeof window !== 'undefined' ? window : null, now = Date.now()) {
+export function captureTrackerLaunch(
+  win: Window | null = typeof window !== 'undefined' ? window : null,
+  now = Date.now(),
+): boolean {
   if (!win) return false
   try {
     if (wantsTracker(win.location.search)) {
@@ -42,7 +45,10 @@ export function captureTrackerLaunch(win = typeof window !== 'undefined' ? windo
   return trackerLaunchPending(win, now)
 }
 
-export function trackerLaunchPending(win = typeof window !== 'undefined' ? window : null, now = Date.now()) {
+export function trackerLaunchPending(
+  win: Window | null = typeof window !== 'undefined' ? window : null,
+  now = Date.now(),
+): boolean {
   try {
     const at = Number(win?.sessionStorage.getItem(KEY))
     return !!at && now - at < TTL_MS
@@ -52,7 +58,7 @@ export function trackerLaunchPending(win = typeof window !== 'undefined' ? windo
 }
 
 /** The prompt was answered (or can't be shown): don't show it again. */
-export function clearTrackerLaunch(win = typeof window !== 'undefined' ? window : null) {
+export function clearTrackerLaunch(win: Window | null = typeof window !== 'undefined' ? window : null) {
   try {
     win?.sessionStorage.removeItem(KEY)
   } catch {

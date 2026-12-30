@@ -87,7 +87,7 @@ python make_templates.py check tier4.png --anchor 25000
 World Tour badges use the same digits in the same place, so a World Tour
 MODES screenshot works too: `python make_templates.py tier shot.png 4 --header world_tour`.
 The web tracker reads them to name the badge behind "X / 24,000" (Gold 2 up);
-see packages/web/src/tracker/badgeReader.js.
+see packages/web/src/tracker/badgeReader.ts.
 
 The post-match templates were cut from a screen recording
 with a one-off script, not `make_templates.py`; the post-match screen is

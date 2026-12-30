@@ -39,7 +39,7 @@
 
 <script setup>
 // Shown only when the app was opened with "?track" (e.g. from a Steam launch
-// option, see tracker/launchParam.js). A normal visit never sees it.
+// option, see tracker/launchParam.ts). A normal visit never sees it.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFlags } from '@/composables/useFlags'

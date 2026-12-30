@@ -1,4 +1,4 @@
-// What the tracker does with a reading, asked directly: see tracker/decision.js. How it
+// What the tracker does with a reading, asked directly: see tracker/decision.ts. How it
 // carries that out is in the trackerSaving, trackerNotice and other tracker specs.
 import { describe, expect, it } from 'vitest'
 import { COOLDOWN_MS, LEARN_EVERY_MS, POST_REST_MS, decide, nothingSeen } from '@/tracker/decision'
