@@ -1,13 +1,27 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import WorldTour from '@/views/WorldTour.vue'
 import NotFound from '@/views/NotFound.vue'
 import { guardPages, reloadAfterUpdate } from './guards'
 
-const routes = [
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    /** Can be seen without signing in. */
+    public?: boolean
+    /** Only for people who have this feature flag. */
+    flag?: string
+    /** Only for admins. */
+    admin?: boolean
+    /** Shows a game mode, so the switch between them is there. */
+    modeSwitcher?: boolean
+  }
+}
+
+const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/world-tour' },
   { path: '/world-tour', name: 'WorldTour', component: WorldTour, meta: { modeSwitcher: true } },
-  // Ranked is gated by the `ranked` feature flag (see guards.js).
+  // Ranked is gated by the `ranked` feature flag (see guards.ts).
   {
     path: '/ranked',
     name: 'Ranked',

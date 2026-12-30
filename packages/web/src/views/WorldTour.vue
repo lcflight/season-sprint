@@ -42,8 +42,8 @@
     </ModeLayout>
   </section>
 </template>
-<script>
-import { computed } from 'vue'
+<script lang="ts">
+import { computed, defineComponent } from 'vue'
 import LineGraph from '@/components/LineGraph.vue'
 import SetPointsCard from '@/components/SetPointsCard.vue'
 import ScreenTrackerCard from '@/components/ScreenTrackerCard.vue'
@@ -51,12 +51,15 @@ import { useFlags } from '@/composables/useFlags'
 import { useAppMode } from '@/composables/useAppMode'
 import { useScreenTracker } from '@/composables/useScreenTracker'
 import ModeLayout from '@/components/ModeLayout.vue'
+import type { SeasonGoals } from '@/utils/seasonGoals'
 // worldTourRanks.json is the table for Season 11 and earlier; seasons whose
 // thresholds changed are listed in worldTourRanksBySeason.json.
 import WT_THRESHOLDS from '@/data/worldTourRanks.json'
 import WT_THRESHOLDS_BY_SEASON from '@/data/worldTourRanksBySeason.json'
 
-export default {
+type Graph = InstanceType<typeof LineGraph> | undefined
+
+export default defineComponent({
   name: 'WorldTourView',
   components: { LineGraph, SetPointsCard, ScreenTrackerCard, ModeLayout },
   setup() {
@@ -78,27 +81,27 @@ export default {
     }
   },
   methods: {
-    onReadOnly(v) {
+    onReadOnly(v: boolean) {
       this.readOnly = !!v
     },
-    onSeasonGoals(goals) {
+    onSeasonGoals(goals: SeasonGoals & { resolved: boolean }) {
       // Ignore the fallback table shown before the season list loads.
       if (goals?.resolved) this.fans = !!goals.fans
     },
-    addCustom({ date, y }) {
-      const graph = this.$refs.graphRef
+    addCustom({ date, y }: { date: string; y: number }) {
+      const graph = this.$refs.graphRef as Graph
       if (graph && typeof graph.addPointAtDate === 'function') {
         graph.addPointAtDate(date, y)
       }
     },
-    addToday({ y }) {
-      const graph = this.$refs.graphRef
+    addToday({ y }: { y: number }) {
+      const graph = this.$refs.graphRef as Graph
       if (graph && typeof graph.addWinPoints === 'function') {
         graph.addWinPoints(y)
       }
     },
   },
-}
+})
 </script>
 
 <style scoped>

@@ -40,8 +40,8 @@
   </section>
 </template>
 
-<script>
-import { computed } from 'vue'
+<script lang="ts">
+import { computed, defineComponent } from 'vue'
 import LineGraph from '@/components/LineGraph.vue'
 import SetPointsCard from '@/components/SetPointsCard.vue'
 import ModeLayout from '@/components/ModeLayout.vue'
@@ -76,7 +76,9 @@ const RANKED_THRESHOLDS = [
   { badge: 'Diamond 1', points: 47500 },
 ]
 
-export default {
+type Graph = InstanceType<typeof LineGraph> | undefined
+
+export default defineComponent({
   name: 'RankedView',
   components: { LineGraph, SetPointsCard, ScreenTrackerCard, ModeLayout },
   setup() {
@@ -92,23 +94,23 @@ export default {
     return { readOnly: false, seasonTotal: 0, firstDay: '' }
   },
   methods: {
-    onReadOnly(v) {
+    onReadOnly(v: boolean) {
       this.readOnly = !!v
     },
-    addCustom({ date, y }) {
-      const graph = this.$refs.graphRef
+    addCustom({ date, y }: { date: string; y: number }) {
+      const graph = this.$refs.graphRef as Graph
       if (graph && typeof graph.addPointAtDate === 'function') {
         graph.addPointAtDate(date, y)
       }
     },
-    addToday({ y }) {
-      const graph = this.$refs.graphRef
+    addToday({ y }: { y: number }) {
+      const graph = this.$refs.graphRef as Graph
       if (graph && typeof graph.addWinPoints === 'function') {
         graph.addWinPoints(y)
       }
     },
   },
-}
+})
 </script>
 
 <style scoped>

@@ -44,7 +44,7 @@ export function initAppMode(win = typeof window !== 'undefined' ? window : undef
   update()
 }
 
-function setView(view: string) {
+function setView(view: unknown) {
   activeView.value = view === 'records' ? 'records' : 'home'
   adding.value = false
 }

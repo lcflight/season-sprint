@@ -4,7 +4,7 @@ export function registerServiceWorker({
   env = process.env.NODE_ENV,
   nav = typeof navigator !== 'undefined' ? navigator : undefined,
   win = typeof window !== 'undefined' ? window : undefined,
-} = {}) {
+}: { env?: string; nav?: Navigator; win?: Window } = {}): boolean {
   if (env !== 'production' || !nav || !('serviceWorker' in nav) || !win) return false
   const register = () => {
     nav.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {

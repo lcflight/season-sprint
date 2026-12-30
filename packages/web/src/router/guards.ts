@@ -1,4 +1,5 @@
 import { watch } from 'vue'
+import type { RouteLocationNormalized, Router } from 'vue-router'
 import { useFlags } from '@/composables/useFlags'
 import { useScreenTracker } from '@/composables/useScreenTracker'
 
@@ -10,14 +11,14 @@ const RELOADED_KEY = 'season-sprint:reloaded-for-update'
  * shows the sign-in page there) or the flags couldn't be fetched. The server checks
  * every request anyway.
  */
-function isAllowed({ meta }) {
+function isAllowed({ meta }: RouteLocationNormalized): boolean {
   const { flags, isAdmin, loaded } = useFlags()
   if (!loaded.value) return true
   return !(meta.admin && !isAdmin.value) && !(meta.flag && !flags[meta.flag])
 }
 
 /** Keeps pages behind a feature flag, and those for admins, to the people they're for. */
-export function guardPages(router) {
+export function guardPages(router: Router) {
   const { flags, isAdmin, loaded, loadFlags } = useFlags()
   router.beforeEach(async (to) => {
     // Idempotent: shares one in-flight request.
@@ -30,17 +31,17 @@ export function guardPages(router) {
   })
 }
 
-const isMissingFile = (e) =>
+const isMissingFile = (e: { name?: string; code?: string; message?: string } | null) =>
   /ChunkLoadError|CSS_CHUNK_LOAD_FAILED/.test(`${e?.name} ${e?.code}`) ||
   // The same from the browser itself, with import().
-  /dynamically imported module|importing a module script|preload css/i.test(e?.message)
+  /dynamically imported module|importing a module script|preload css/i.test(String(e?.message))
 
 /**
  * After an update the files of the version this tab has open are gone, so pages that
  * weren't loaded yet can't be. Loads the new version at the page that was asked for:
  * once, in case that isn't what's wrong.
  */
-export function reloadAfterUpdate(router, win = window) {
+export function reloadAfterUpdate(router: Router, win: Window = window) {
   router.onError((error, to) => {
     if (!isMissingFile(error) || win.navigator.onLine === false) return
     try {
@@ -56,7 +57,7 @@ export function reloadAfterUpdate(router, win = window) {
     }
     win.location.assign(router.resolve(to.fullPath).href)
   })
-  router.afterEach((to, from, failure) => {
+  router.afterEach((_to, _from, failure) => {
     if (failure) return
     try {
       win.sessionStorage.removeItem(RELOADED_KEY)

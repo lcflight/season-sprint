@@ -7,7 +7,7 @@ import { SignIn } from '@clerk/vue'
 const route = useRoute()
 const here = computed(() => window.location.origin + route.fullPath.split('#')[0])
 
-// Brand-matched theming layered on the global dark Clerk theme (set in main.js).
+// Brand-matched theming layered on the global dark Clerk theme (set in main.ts).
 // Kept light-touch so Clerk's component stays intact — we just align the accent
 // and font, and hide Clerk's own header since our branding above is the title.
 const appearance = {

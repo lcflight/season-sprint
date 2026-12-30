@@ -44,8 +44,8 @@
   </template>
 </template>
 
-<script>
-import { computed, nextTick, ref, watch } from 'vue'
+<script lang="ts">
+import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuth } from '@clerk/vue'
 import HeaderBar from './components/HeaderBar.vue'
@@ -60,7 +60,7 @@ import { useFlags } from '@/composables/useFlags'
 import { useAppMode } from '@/composables/useAppMode'
 import { useOnboarding } from '@/composables/useOnboarding'
 
-export default {
+export default defineComponent({
   name: 'App',
   components: {
     HeaderBar,
@@ -96,7 +96,7 @@ export default {
     // The app layout scrolls a pane instead of the window, so the router's
     // scrollBehavior doesn't reach it: start each screen at the top, or at the
     // URL's #anchor.
-    const scroller = ref(null)
+    const scroller = ref<HTMLElement | null>(null)
     watch(
       () => route.fullPath,
       async () => {
@@ -114,11 +114,11 @@ export default {
     return { clerkEnabled: isClerkEnabled() }
   },
   computed: {
-    isPublicRoute() {
+    isPublicRoute(): boolean {
       return !!this.$route.meta?.public
     },
   },
-}
+})
 </script>
 
 <style>
