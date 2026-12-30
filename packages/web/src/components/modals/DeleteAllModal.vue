@@ -33,12 +33,10 @@ import { computed, type PropType } from 'vue'
 import ModalDialog from '@/components/modals/ModalDialog.vue'
 import type { GameMode } from '@season-sprint/shared'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   count: { type: Number, required: true },
   mode: { type: String as PropType<GameMode>, required: true },
 })
-// eslint-disable-next-line no-undef
 defineEmits<{ close: []; confirm: [] }>()
 
 const modeName = computed(() => (props.mode === 'ranked' ? 'Ranked' : 'World Tour'))

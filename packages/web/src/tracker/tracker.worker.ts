@@ -1,6 +1,6 @@
 // Screen-tracker worker: reads THE FINALS' score screens from a shared-screen
 // stream, off the main thread. Pixels never leave this worker; it only posts
-// back what it read (see useScreenTracker.js).
+// back what it read (see useScreenTracker.ts).
 //
 // Frames arrive two ways:
 //   - "stream": a ReadableStream of VideoFrames (MediaStreamTrackProcessor,
@@ -9,19 +9,29 @@
 //   - "frame": an ImageBitmap posted by the page (other browsers). The page's
 //     timer drives these, and browsers slow that down in background tabs.
 
-import { buildTemplates } from './readerTemplates'
-import { readFrame } from './screenReader'
+import { buildTemplates, type Templates } from './readerTemplates'
+import { readFrame, type FrameSource } from './screenReader'
+import type { FromWorker, Reading, ToWorker } from './types'
+
+// TypeScript takes this for a page.
+declare const self: {
+  onmessage: ((e: MessageEvent<ToWorker>) => void) | null
+  postMessage: (message: FromWorker, transfer?: Transferable[]) => void
+}
+
+/** A captured frame, which the reader copies from. */
+type Frame = VideoFrame | ImageBitmap
 
 // Once a second, every 0.2s while the
 // post-match panel is up (it lasts ~2s and the value counts up first).
 const POLL_MS = 1000
 const FAST_POLL_MS = 200
 
-let templates = null
+let templates: Templates | null = null
 // Last saved ranked score, sent by the page: ranked reads are placed near it.
-let rankedAnchor = null
+let rankedAnchor: number | null = null
 let nextDue = 0
-let reader = null
+let reader: ReadableStreamDefaultReader<VideoFrame> | null = null
 // Diagnostics the page asked for, served from the next frame that arrives.
 let wantPreview = false
 let wantSnapshot = false
@@ -29,10 +39,10 @@ let wantSnapshot = false
 const PREVIEW_W = 320
 
 const canvas = new OffscreenCanvas(1, 1)
-const ctx = canvas.getContext('2d', { willReadFrequently: true })
+const ctx = canvas.getContext('2d', { willReadFrequently: true })!
 
 /** Frame source for the reader: copies only the regions it asks for. */
-function sourceFor(image, width, height) {
+function sourceFor(image: Frame, width: number, height: number): FrameSource {
   return {
     width,
     height,
@@ -45,14 +55,14 @@ function sourceFor(image, width, height) {
   }
 }
 
-function process(image, width, height) {
+function process(image: Frame, width: number, height: number) {
   const t0 = performance.now()
-  let reading
+  let reading: Reading
   try {
     // Captured video stores colour at half resolution, so read by brightness.
-    reading = readFrame(sourceFor(image, width, height), templates, { chromaSafe: true, rankedAnchor })
+    reading = readFrame(sourceFor(image, width, height), templates!, { chromaSafe: true, rankedAnchor })
   } catch (e) {
-    self.postMessage({ type: 'error', message: String(e?.message || e) })
+    self.postMessage({ type: 'error', message: String((e as Error)?.message || e) })
     nextDue = performance.now() + POLL_MS
     return
   }
@@ -65,11 +75,11 @@ function process(image, width, height) {
  * A small copy of the frame plus its average brightness, so the user can see
  * what is being captured (a black picture, the wrong monitor, washed-out HDR).
  */
-function sendPreview(image, width, height) {
+function sendPreview(image: Frame, width: number, height: number) {
   const w = PREVIEW_W
   const h = Math.max(1, Math.round((height / width) * w))
   const pc = new OffscreenCanvas(w, h)
-  const pctx = pc.getContext('2d', { willReadFrequently: true })
+  const pctx = pc.getContext('2d', { willReadFrequently: true })!
   pctx.drawImage(image, 0, 0, w, h)
   const d = pctx.getImageData(0, 0, w, h).data
   let sum = 0
@@ -79,15 +89,15 @@ function sendPreview(image, width, height) {
 }
 
 /** The full frame as a PNG, for the user to save. */
-async function sendSnapshot(image, width, height) {
+async function sendSnapshot(image: Frame, width: number, height: number) {
   const sc = new OffscreenCanvas(width, height)
-  sc.getContext('2d').drawImage(image, 0, 0)
+  sc.getContext('2d')!.drawImage(image, 0, 0)
   const blob = await sc.convertToBlob({ type: 'image/png' })
   self.postMessage({ type: 'snapshot', blob })
 }
 
 /** Serve any pending diagnostics from this frame (before it's closed). */
-async function serveRequests(image, width, height) {
+async function serveRequests(image: Frame, width: number, height: number) {
   if (wantPreview) {
     wantPreview = false
     sendPreview(image, width, height)
@@ -100,7 +110,7 @@ async function serveRequests(image, width, height) {
   }
 }
 
-async function pump(readable) {
+async function pump(readable: ReadableStream<VideoFrame>) {
   reader = readable.getReader()
   try {
     for (;;) {
@@ -112,13 +122,13 @@ async function pump(readable) {
           process(frame, frame.displayWidth, frame.displayHeight)
         }
       } catch (err) {
-        self.postMessage({ type: 'error', message: String(err?.message || err) })
+        self.postMessage({ type: 'error', message: String((err as Error)?.message || err) })
       } finally {
         frame.close()
       }
     }
   } catch (e) {
-    self.postMessage({ type: 'error', message: String(e?.message || e) })
+    self.postMessage({ type: 'error', message: String((e as Error)?.message || e) })
   }
   self.postMessage({ type: 'ended' })
 }
@@ -127,12 +137,12 @@ self.onmessage = (e) => {
   const msg = e.data
   if (msg.type === 'init') {
     try {
-      const files = {}
+      const files: Record<string, Uint8Array> = {}
       for (const [k, buf] of Object.entries(msg.files)) files[k] = new Uint8Array(buf)
       templates = buildTemplates(files)
       self.postMessage({ type: 'ready' })
     } catch (err) {
-      self.postMessage({ type: 'error', message: `templates: ${err?.message || err}` })
+      self.postMessage({ type: 'error', message: `templates: ${(err as Error)?.message || err}` })
     }
   } else if (msg.type === 'stream') {
     nextDue = 0

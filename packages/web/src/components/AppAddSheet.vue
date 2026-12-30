@@ -72,7 +72,6 @@ import { FANS_BADGES, fansBadgeName, fansReadoutFromTotal, fansRequired, fansTot
 import { getRankSolidColor } from '@/utils/rankColors'
 import { dayError } from '@/utils/score'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   fans: { type: Boolean, default: false },
   unit: { type: String, default: '' },
@@ -83,7 +82,6 @@ const props = defineProps({
   today: { type: String, required: true }, // YYYY-MM-DD
   minDate: { type: String, default: '' },
 })
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ save: [score: { date: string; y: number }]; close: [] }>()
 
 const fmt = (n: number | string) => Number(n).toLocaleString()

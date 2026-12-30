@@ -19,7 +19,7 @@ import {
   countSharedBadgeSamples,
   deleteSharedBadgeSamples,
 } from '@/services/api'
-import { createScoreSync, currentUser, onSavedScores } from '@/services/scoreSync'
+import { createScoreSync, currentUser, onSavedScores, type ScoreSync, type UnsavedScore } from '@/services/scoreSync'
 import { formatDate } from '@/utils/date'
 import { loadTemplateFiles } from '@/tracker/templateFiles'
 import { loadSeasonJson } from '@/utils/season'
@@ -40,9 +40,147 @@ import {
   rankedTotalFromBadge,
   rankedLabel,
   RANKED_METALS,
+  type BadgeAnswer,
+  type BadgeMatch,
 } from '@/tracker/badgeMemory'
-import { belowNotice, decide, liftRest, nothingSeen, worldTourLabel } from '@/tracker/decision'
+import {
+  belowNotice,
+  decide,
+  liftRest,
+  nothingSeen,
+  worldTourLabel,
+  type BelowNotice,
+  type Decision,
+  type Known,
+  type PostNotice,
+} from '@/tracker/decision'
 import { shareKey, loadShareSetting, saveShareSetting, encodeThumb, buildSample } from '@/tracker/badgeSharing'
+import type { FromWorker, Picture, Reading, ReadingMessage, SavedScore, ToWorker, UnknownFormat } from '@/tracker/types'
+import type { GameMode, Season } from '@season-sprint/shared'
+
+// Chrome and Edge; not in TypeScript's own list.
+declare class MediaStreamTrackProcessor {
+  constructor(init: { track: MediaStreamTrack })
+  readonly readable: ReadableStream<VideoFrame>
+}
+declare global {
+  interface Window {
+    /** Development builds only. */
+    __screenTracker?: { start: typeof start; stop: typeof stop; state: TrackerState }
+  }
+}
+
+/** Why the last score wasn't saved, for the card. */
+type Notice =
+  | BelowNotice
+  | PostNotice
+  /** The badge was named, but its score wasn't needed. `same`: it's the saved one. */
+  | { kind: 'answered'; mode: GameMode; badge: string; saved: number; same: boolean }
+  /** Stopped with the badge question open. */
+  | { kind: 'unnamed'; mode: GameMode; value: number; maxValue: number | null }
+  /** The user said their answer was wrong: waiting for the MODES tab. */
+  | { kind: 'reask'; mode: GameMode }
+
+/** 'unsent' (still trying), 'conflict' (that day was changed elsewhere) or 'rejected'. */
+type Unsaved = 'unsent' | 'conflict' | 'rejected'
+
+/** "Which badge is this?" */
+interface BadgePrompt {
+  mode: GameMode
+  thumb: Picture | null
+  value: number
+  required: number | null
+  choices: string[]
+  why: string
+  confirmations: number
+}
+
+/** The reading behind a badge question. */
+interface Question {
+  reading: Reading
+  match: BadgeMatch
+  width: number
+  height: number
+  // When it was made
+  day: string
+  /** performance.now() */
+  at: number
+  /** The score saved at that time. */
+  saved: SavedScore | null
+}
+
+/** An answer to one, in run `run`. */
+interface Answer extends BadgeAnswer {
+  mode: GameMode
+  question: Question
+  run: string
+  /** The score it makes, null if none. */
+  total?: number | null
+}
+
+/** A score given to its sync. */
+interface Sending {
+  mode: GameMode
+  value: number
+  label: string
+  day: string
+  /** performance.now() */
+  at: number
+  question: Question | null
+  run: string
+  failed: false | Unsaved
+  /** The saved scores weren't in yet. */
+  blind: boolean
+}
+
+interface TrackerState {
+  status: 'idle' | 'starting' | 'running' | 'error'
+  error: string
+  /**
+   * "stream": frames read in the worker (keeps going in background tabs).
+   * "fallback": the page grabs frames on a timer (may slow in the background).
+   */
+  path: '' | 'stream' | 'fallback'
+  /** What was shared: monitor | window | browser. */
+  surface: string
+  width: number
+  height: number
+  verdict: string
+  readMs: number
+  reads: number
+  lastSaved: { mode: GameMode; value: number; at: number } | null
+  /** Newest first. */
+  log: { at: number; text: string }[]
+  /**
+   * How long the longest gap between reads was while this tab was hidden.
+   * Answers "does it keep reading in the background?" during the test.
+   */
+  maxHiddenGapMs: number
+  /** The display reports HDR. Windows HDR can wash out shared-screen colours. */
+  hdr: boolean
+  /** Last saved ranked score, used to place ranked reads (null = none saved). */
+  rankedAnchor: number | null
+  /**
+   * Last saved World Tour total: fans never go down, and post-match
+   * "/ 24,000" reads are placed from it.
+   */
+  worldTourAnchor: number | null
+  /** For an unknown badge. */
+  badgePrompt: BadgePrompt | null
+  notice: Notice | null
+  /** Scores the server doesn't have. */
+  unsaved: Partial<Record<GameMode, { value: number; day: string; why: Unsaved }>>
+  /** Modes with a badge the user named this run, which may have been a mistake. */
+  answered: GameMode[]
+  /**
+   * Score numbers the tracker doesn't recognise, so isn't saving. Kept after
+   * stopping, until the next start.
+   */
+  formatWarnings: Partial<Record<GameMode, UnknownFormat>>
+  /** Opt-in: share badge pictures to improve badge reading. See sharingOn. */
+  shareBadges: boolean
+  sharedCount: number | null
+}
 
 const LOG_MAX = 40
 // While nothing changes, log a heartbeat this often so a tracker that is
@@ -63,108 +201,94 @@ const SHARE_RETRY_MS = 60 * 1000
 // Loading the tracker's files takes a second or two.
 const LOAD_LIMIT_MS = 30 * 1000
 
-const MODE_LABELS = { 'world-tour': 'World Tour', ranked: 'Ranked' }
+const MODE_LABELS: Record<GameMode, string> = { 'world-tour': 'World Tour', ranked: 'Ranked' }
 // Reads wait for the saved scores to arrive, but not longer than this.
 const SAVED_WAIT_MS = 5000
 
-const state = reactive({
-  status: 'idle', // idle | starting | running | error
+const state = reactive<TrackerState>({
+  status: 'idle',
   error: '',
-  // "stream": frames read in the worker (keeps going in background tabs).
-  // "fallback": the page grabs frames on a timer (may slow in the background).
   path: '',
-  surface: '', // what was shared: monitor | window | browser
+  surface: '',
   width: 0,
   height: 0,
   verdict: '',
   readMs: 0,
   reads: 0,
-  lastSaved: null, // { mode, value, at }
-  log: [], // newest first: { at, text }
-  // How long the longest gap between reads was while this tab was hidden.
-  // Answers "does it keep reading in the background?" during the test.
+  lastSaved: null,
+  log: [],
   maxHiddenGapMs: 0,
-  // The display reports HDR. Windows HDR can wash out shared-screen colours.
   hdr: false,
-  // Last saved ranked score, used to place ranked reads (null = none saved).
   rankedAnchor: null,
-  // Last saved World Tour total: fans never go down, and post-match
-  // "/ 24,000" reads are placed from it.
   worldTourAnchor: null,
-  // "Which badge is this?" for an unknown badge at "/ 24,000":
-  // { mode, thumb: { w, h, data }, value, required, choices, why, confirmations } or null.
   badgePrompt: null,
-  // Why the last score wasn't saved, for the card: { kind, mode, … } or null.
-  //   below:    { value, maxValue, total, saved, badge, answered } lower than the saved total
-  //   post:     { value, maxValue, saved } post-match score that can't be placed
-  //   answered: { badge, saved, same } the badge was named, but its score wasn't needed
-  //   unnamed:  { value, maxValue } stopped with the badge question open
-  //   reask:    {} the user said their answer was wrong: waiting for the MODES tab
   notice: null,
-  // Scores the server doesn't have: mode -> { value, day, why }, why being
-  // 'unsent' (still trying), 'conflict' (that day was changed elsewhere) or 'rejected'.
   unsaved: {},
-  // Modes with a badge the user named this run, which may have been a mistake.
   answered: [],
-  // Score numbers the tracker doesn't recognise, so isn't saving:
-  // mode -> { value, maxValue }. Kept after stopping, until the next start.
   formatWarnings: {},
-  // Opt-in: share badge pictures to improve badge reading.
-  shareBadges: false, // see sharingOn
+  shareBadges: false,
   sharedCount: null,
 })
 
-let worker = null
-let stream = null
-let fallbackTimer = null
-let video = null
+/** The worker, with its messages typed. */
+interface TrackerWorker extends Omit<Worker, 'postMessage' | 'onmessage'> {
+  postMessage: { (message: ToWorker, transfer: Transferable[]): void; (message: ToWorker): void }
+  onmessage: ((e: MessageEvent<FromWorker>) => void) | null
+}
+
+let worker: TrackerWorker | null = null
+let stream: MediaStream | null = null
+let fallbackTimer: ReturnType<typeof setInterval> | null = null
+let video: HTMLVideoElement | null = null
 let lastReadAt = 0
 let lastVerdictKey = ''
 let heartbeatAt = 0
 let heartbeatReads = 0
 let sizeLogged = false
-const previewListeners = new Set()
-let snapshotWaiter = null
+const previewListeners = new Set<(bitmap: ImageBitmap, meanLuma: number) => void>()
+let snapshotWaiter: {
+  promise: Promise<Blob>
+  resolve: (blob: Blob) => void
+  reject: (why: Error) => void
+} | null = null
 let formatCheck = createFormatCheck()
 let anchorFetchedAt = 0
-// mode -> latest score of this season, { day, value }: saved, or on its way.
-let savedScores = {}
-// mode -> the scoreSync that saves its scores and knows the saved ones. Not kept
+// The latest score of this season: saved, or on its way.
+let savedScores: Known['saved'] = {}
+// What saves each mode's scores and knows the saved ones. Not kept
 // between runs, except to get a score saved after the tracker stopped.
-const syncs = {}
-const sending = new Map() // "mode|day" -> the score given to its sync (see save)
-// mode -> { day, value, instead }: a saved score that came from a wrong answer, and
+const syncs: Partial<Record<GameMode, ScoreSync>> = {}
+const sending = new Map<string, Sending>() // by "mode|day" (see save)
+// A saved score that came from a wrong answer, and
 // the saved one from before it, to go by until it is replaced.
-let wrong = {}
-let byAnswer = {} // mode -> the last score saved, { day, value }, if the user had named a badge
+let wrong: Partial<Record<GameMode, SavedScore & { instead: SavedScore | null }>> = {}
+let byAnswer: Known['saved'] = {} // the last score saved, if the user had named a badge
 let fetched = false // this run's first fetch is done, so the seasons are known if they can be
-let seasons = []
+let seasons: Season[] = []
 let seasonReset = '' // the last changeover day when the scores were fetched
 let refreshing = false
 let saving = Promise.resolve() // the save under way, if any
 // When a read last agreed with the saved World Tour total; null if none has
 // this run, so it isn't known how much was played since.
-let confirmedAt = null
+let confirmedAt: number | null = null
 let seen = nothingSeen() // what earlier readings said: see tracker/decision.ts
 let savedKnown = false // the fetch has finished (or failed, or taken too long)
-let savedTimer = null
+let savedTimer: ReturnType<typeof setTimeout> | undefined
 
 // Badges. memory persists (localStorage); the rest is per tracker run.
 let memory = loadMemory(readStorage(MEMORY_KEY))
 let sessionId = ''
-let answers = [] // this run's prompt answers: { mode, desc, label, inRank, question }; see setAnswers
-let skipped = [] // { mode, desc } the user skipped this run: don't ask again
-// The reading behind state.badgePrompt, with when it was made (day, at) and the
-// score saved at that time.
-let promptRead = null
-let learnedAt = {} // mode -> last time a known read taught a metal
-let sharedKeys = new Set() // "kind|mode|label" shared this run (auto/known: once each)
+let answers: Answer[] = [] // this run's prompt answers; see setAnswers
+let skipped: Known['skipped'] = [] // badges the user skipped this run: don't ask again
+let promptRead: Question | null = null // behind state.badgePrompt
+let learnedAt: Known['learnedAt'] = {} // last time a known read taught a metal
+let sharedKeys = new Set<string>() // "kind|mode|label" shared this run (auto/known: once each)
 let shareAfter = 0 // no automatic sharing before this time, after a failure
-let shareUser = null // whose choice state.shareBadges is
+let shareUser: string | null = null // whose choice state.shareBadges is
 let shareRemembered = true // the setting is in localStorage, where other tabs can change it
-let titleBefore = null
+let titleBefore: string | null = null
 
-function readStorage(key) {
+function readStorage(key: string) {
   try {
     return localStorage.getItem(key)
   } catch {
@@ -180,21 +304,21 @@ function saveMemory() {
   }
 }
 
-function log(text) {
+function log(text: string) {
   state.log.unshift({ at: Date.now(), text })
   if (state.log.length > LOG_MAX) state.log.length = LOG_MAX
 }
 
 /** The latest score saved this season, or null: a read equal to it is not saved again. */
-const readLast = (mode) => savedScores[mode]?.value ?? null
+const readLast = (mode: GameMode) => savedScores[mode]?.value ?? null
 
-function setRankedAnchor(value) {
+function setRankedAnchor(value: number | null) {
   state.rankedAnchor = value
   worker?.postMessage({ type: 'anchor', ranked: value })
 }
 
 /** The sync for this mode's scores, of whoever is signed in. */
-function syncFor(mode) {
+function syncFor(mode: GameMode): ScoreSync {
   const user = currentUser()
   if (syncs[mode] && syncs[mode].user !== user) dropSync(mode)
   if (!syncs[mode]) {
@@ -214,15 +338,15 @@ function syncFor(mode) {
 }
 
 /** Unsent scores stay in the browser: that user's next visit sends them. */
-function dropSync(mode) {
+function dropSync(mode: GameMode) {
   syncs[mode]?.close()
   delete syncs[mode]
   delete state.unsaved[mode]
   for (const [key, item] of sending) if (item.mode === mode) sending.delete(key)
 }
 
-/** The latest score in this mode, { day, value }, or null. */
-function latestScore(mode) {
+/** The latest score in this mode. */
+function latestScore(mode: GameMode): SavedScore | null {
   const [latest] = [...syncFor(mode).scores()].sort(([a], [b]) => (a < b ? 1 : -1))
   if (!latest) return null
   const [day, value] = latest
@@ -231,7 +355,7 @@ function latestScore(mode) {
 }
 
 /** Go by what is saved now. If somebody changed it, this run's answers may have been why. */
-function takeSaved(mode) {
+function takeSaved(mode: GameMode) {
   const latest = latestScore(mode)
   const seasonStart = currentSeasonStart(seasons, new Date(today()).getTime())
   const value = rankedAnchorFrom(latest ? [{ date: latest.day, winPoints: latest.value }] : [], seasonStart)
@@ -247,7 +371,7 @@ function takeSaved(mode) {
   setAnswers(answers.filter((a) => a.mode !== mode || a.label === badge))
 }
 
-function setAnswers(list) {
+function setAnswers(list: Answer[]) {
   answers = list
   state.answered = [...new Set(list.map((a) => a.mode))]
 }
@@ -266,7 +390,7 @@ async function refreshRankedAnchor() {
       syncFor('world-tour').refresh(),
     ])
     if (run !== sessionId) return // restarted since: this may be out of date
-    if (seasonJson.value?.seasons) seasons = seasonJson.value.seasons
+    if (seasonJson.status === 'fulfilled' && seasonJson.value?.seasons) seasons = seasonJson.value.seasons
     seasonReset = lastReset(seasons, today())
     fetched = true
     takeSaved('ranked')
@@ -309,9 +433,19 @@ function recheckSaved() {
 const today = () => formatDate(new Date())
 
 /** Save a score read on `day`, at performance.now() `at` (both default to now). */
-function save(mode, value, label, day = today(), at = performance.now()) {
+function save(mode: GameMode, value: number, label: string, day = today(), at = performance.now()) {
   const sync = syncFor(mode)
-  const item = { mode, value, label, day, at, question: promptRead, run: sessionId, failed: false, blind: !sync.loaded }
+  const item: Sending = {
+    mode,
+    value,
+    label,
+    day,
+    at,
+    question: promptRead,
+    run: sessionId,
+    failed: false,
+    blind: !sync.loaded,
+  }
   sending.set(`${mode}|${day}`, item)
   delete wrong[mode]
   byAnswer[mode] = answersFor(mode).length ? { day, value } : null
@@ -328,19 +462,19 @@ function save(mode, value, label, day = today(), at = performance.now()) {
 }
 
 /** Has this score been saved? Called when it was sent, and after every retry. */
-function checkSent(item) {
+function checkSent(item: Sending) {
   const { mode, value, label, day, at, question } = item
   const key = `${mode}|${day}`
   if (sending.get(key) !== item) return // replaced by a newer one for that day
-  const { unsent, conflicts, rejected } = syncs[mode].unsaved()
-  const has = (list) => list.some((c) => c.date === day)
+  const { unsent, conflicts, rejected } = syncs[mode]!.unsaved()
+  const has = (list: UnsavedScore[]) => list.some((c) => c.date === day)
   const why = has(unsent) ? 'unsent' : has(conflicts) ? 'conflict' : has(rejected) ? 'rejected' : null
   if (why === 'conflict' && item.blind && mode === 'world-tour') {
     // The saved scores weren't in when this one was read, so that day's lower one
     // needn't be a change made since. Fans only go up.
     item.blind = false
-    if (conflicts.find((c) => c.date === day).saved < value) {
-      saving = syncs[mode].set([{ date: day, y: value }]).then(() => checkSent(item))
+    if (conflicts.find((c) => c.date === day)!.saved! < value) {
+      saving = syncs[mode]!.set([{ date: day, y: value }]).then(() => checkSent(item))
       return
     }
   }
@@ -356,7 +490,7 @@ function checkSent(item) {
     if (other.mode === mode && other.failed && other.failed !== 'unsent') sending.delete(k)
   }
   const left = [...sending.values()].find((other) => other.mode === mode && other.failed)
-  if (left) state.unsaved[mode] = { value: left.value, day: left.day, why: left.failed }
+  if (left) state.unsaved[mode] = { value: left.value, day: left.day, why: left.failed as Unsaved }
   else delete state.unsaved[mode]
   state.lastSaved = { mode, value, at: Date.now() }
   log(`Saved ${label}${day === today() ? '' : ` for ${day}`}: ${value.toLocaleString()}`)
@@ -368,24 +502,27 @@ function checkSent(item) {
     closePrompt()
   }
 }
-const WHY = {
+const WHY: Record<Unsaved, string> = {
   unsent: ' yet, trying again',
   conflict: ': that day was changed somewhere else',
   rejected: ": the server didn't accept it",
 }
 
 /** Tell the user, in the card, why a score wasn't saved. */
-function showNotice(notice) {
-  const old = state.notice
-  if (old && ['kind', 'mode', 'value', 'total', 'saved', 'badge'].every((k) => old[k] === notice[k])) return
+function showNotice(notice: Notice) {
+  const old = state.notice as Record<string, unknown> | null
+  const next = notice as unknown as Record<string, unknown>
+  if (old && ['kind', 'mode', 'value', 'total', 'saved', 'badge'].every((k) => old[k] === next[k])) return
   state.notice = notice
-  const { kind, mode, saved } = notice
-  const score = (notice.total ?? notice.value)?.toLocaleString()
-  if (kind === 'below') log(`${MODE_LABELS[mode]}: ${score} not saved, it's below your saved ${saved.toLocaleString()}`)
-  else if (kind === 'post') log(`${MODE_LABELS[mode]} (post-match): couldn't place ${score}, not saved`)
+  const label = MODE_LABELS[notice.mode]
+  if (notice.kind === 'below') {
+    log(`${label}: ${notice.total.toLocaleString()} not saved, it's below your saved ${notice.saved.toLocaleString()}`)
+  } else if (notice.kind === 'post') {
+    log(`${label} (post-match): couldn't place ${notice.value.toLocaleString()}, not saved`)
+  }
 }
 
-function onReading({ reading: r, ms, width, height, at }) {
+function onReading({ reading: r, ms, width, height, at }: ReadingMessage) {
   if (document.hidden && lastReadAt) {
     state.maxHiddenGapMs = Math.max(state.maxHiddenGapMs, at - lastReadAt)
   }
@@ -440,7 +577,7 @@ function onReading({ reading: r, ms, width, height, at }) {
     share('auto', r, { match: decision.share.match, decidedLabel: decision.share.label, width, height })
   }
   checkFormat(r, at)
-  if (decision.settles) questionSettled(r.mode)
+  if (decision.settles) questionSettled(r.mode!)
   carryOut(decision, r, now, width, height)
 
   // Without a score, log what is on screen when that changes.
@@ -449,12 +586,20 @@ function onReading({ reading: r, ms, width, height, at }) {
   lastVerdictKey = screen
 }
 
-function carryOut({ act, why, match, again, notice }, r, now, width, height) {
-  const { mode, total } = r
-  if (act === 'tell') showNotice(notice)
+function carryOut(
+  { act, why, match, again, notice }: Decision,
+  r: Reading,
+  now: number,
+  width: number,
+  height: number,
+) {
+  // Neither is null where it's used below
+  const mode = r.mode!
+  const total = r.total!
+  if (act === 'tell') showNotice(notice!)
   else if (act === 'ask') {
     const saved = savedScores[mode] ?? null
-    openPrompt({ reading: r, match, width, height, day: today(), at: now, saved }, why)
+    openPrompt({ reading: r, match: match!, width, height, day: today(), at: now, saved }, why)
     if (!again) log(`Which ${MODE_LABELS[mode]} badge is this? (${why})`)
   } else if (act === 'save' || act === 'same') {
     const label = MODE_LABELS[mode] + (r.screen === 'post' ? ' (post-match)' : '')
@@ -466,45 +611,53 @@ function carryOut({ act, why, match, again, notice }, r, now, width, height) {
 }
 
 /** Warn while a mode's numbers aren't in a form the tracker knows. */
-function checkFormat(r, at) {
+function checkFormat(r: Reading, at: number) {
+  const mode = r.mode!
   const result = formatCheck.check(r, at)
-  if (result === 'ok') delete state.formatWarnings[r.mode]
+  if (result === 'ok') delete state.formatWarnings[mode]
   else if (result === 'unknown') {
-    if (!state.formatWarnings[r.mode]) {
-      log(`${MODE_LABELS[r.mode]} numbers look different from what the tracker expects, so the score isn't being saved`)
+    if (!state.formatWarnings[mode]) {
+      log(`${MODE_LABELS[mode]} numbers look different from what the tracker expects, so the score isn't being saved`)
     }
-    state.formatWarnings[r.mode] = { ...r.shown }
+    state.formatWarnings[mode] = { ...r.shown } as UnknownFormat
   }
 }
 
 // ── Badges ────────────────────────────────────────────────────────────────
 
 /** Learn what the badge of a reading that names it looks like. */
-function teach(r, { metal, label }, now, width, height) {
-  const bank = bankFor(memory, r.mode)
-  learnedAt[r.mode] = now
-  const match = identify(bank, r.badge.desc) // before learning: an honest test of the matcher
-  learnKnown(bank, r.badge.desc, metal)
+function teach(
+  r: Reading,
+  { metal, label }: NonNullable<Decision['teach']>,
+  now: number,
+  width: number,
+  height: number,
+) {
+  const bank = bankFor(memory, r.mode!)
+  learnedAt[r.mode!] = now
+  const match = identify(bank, r.badge!.desc!) // before learning: an honest test of the matcher
+  learnKnown(bank, r.badge!.desc, metal)
   saveMemory()
   share('known', r, { match, knownLabel: label, decidedLabel: label, width, height })
 }
 
-const answersFor = (mode) => answers.filter((a) => a.mode === mode)
+const answersFor = (mode: GameMode) => answers.filter((a) => a.mode === mode)
 
 const RANKED_CHOICES = RANKED_METALS.flatMap((m) => [4, 3, 2, 1].map((t) => `${m} ${t}`))
-const CAP_CHOICES = Array.from({ length: 24 - FANS_CAP_BADGE }, (_, i) => badgeLabel(FANS_CAP_BADGE + i))
+const CAP_CHOICES = Array.from({ length: 24 - FANS_CAP_BADGE }, (_, i) => badgeLabel(FANS_CAP_BADGE + i)!)
 
-function openPrompt(question, why) {
+function openPrompt(question: Question, why: string) {
   const r = question.reading
+  const mode = r.mode!
   promptRead = question
   state.badgePrompt = {
-    mode: r.mode,
-    thumb: r.badge.thumb,
-    value: r.value,
+    mode,
+    thumb: r.badge!.thumb,
+    value: r.value!,
     required: r.maxValue,
-    choices: r.mode === 'ranked' ? RANKED_CHOICES : CAP_CHOICES,
+    choices: mode === 'ranked' ? RANKED_CHOICES : CAP_CHOICES,
     why,
-    confirmations: pendingConfirmations(bankFor(memory, r.mode), r.badge.desc),
+    confirmations: pendingConfirmations(bankFor(memory, mode), r.badge!.desc!),
   }
   if (typeof document !== 'undefined' && titleBefore === null) {
     titleBefore = document.title
@@ -520,7 +673,7 @@ function closePrompt() {
 }
 
 /** The tracker now knows the badge it asked about in this mode: drop the question. */
-function questionSettled(mode) {
+function questionSettled(mode: GameMode) {
   if (promptRead?.reading.mode !== mode) return
   log('Closed the badge question: the tracker knows the badge now')
   closePrompt()
@@ -530,9 +683,9 @@ function questionSettled(mode) {
  * Save the score a badge question was about, under the day it was read, unless
  * a newer or higher one is saved. Works after the tracker stopped, too.
  */
-async function saveAnswer(total, label, question, answer) {
+async function saveAnswer(total: number, label: string, question: Question, answer: Answer) {
   const { reading: r, day, at } = question
-  const { mode } = r
+  const mode = r.mode!
   await saving
   const sync = syncFor(mode)
   // It may have been changed in the app while the question was open. If the fetch
@@ -554,20 +707,21 @@ async function saveAnswer(total, label, question, answer) {
     showNotice({ kind: 'answered', mode, badge: label, saved: total, same: true })
   } else if (newer) {
     log(`${MODE_LABELS[mode]}: ${total.toLocaleString()} not saved, a newer score is`)
-    showNotice({ kind: 'answered', mode, badge: label, saved: saved.value, same: false })
+    showNotice({ kind: 'answered', mode, badge: label, saved: saved!.value, same: false })
   } else if (floor !== null && total < floor) showNotice(belowNotice(r, total, floor, true))
   else save(mode, total, `${MODE_LABELS[mode]} (${label})`, day, at)
 }
 
 /** The user's answer to state.badgePrompt: a label like "Platinum 4", or null to skip. */
-export function answerBadgePrompt(label) {
+export function answerBadgePrompt(label: string | null) {
   if (!promptRead) return
   const question = promptRead
   const { reading: r, match, width, height } = question
-  const desc = r.badge.desc
-  const mode = r.mode
+  const desc = r.badge!.desc!
+  const mode = r.mode!
   closePrompt()
-  if (!parseBadgeLabel(label)) {
+  const badge = parseBadgeLabel(label)
+  if (!label || !badge) {
     skipped.push({ mode, desc })
     log("Skipped naming the badge; it won't ask again this run")
     share('prompt', r, { match, width, height })
@@ -575,11 +729,11 @@ export function answerBadgePrompt(label) {
   }
   const learn = recordAnswer(bankFor(memory, mode), desc, label, sessionId)
   saveMemory()
-  const answer = { mode, desc, label, inRank: r.value, question, run: sessionId }
+  const answer: Answer = { mode, desc, label, inRank: r.value!, question, run: sessionId }
   setAnswers([...answers, answer])
-  const { metal, tier } = parseBadgeLabel(label)
+  const { metal, tier } = badge
   if (mode === 'ranked') {
-    const rs = (answer.total = rankedTotalFromBadge(r.value, metal, tier))
+    const rs = (answer.total = rankedTotalFromBadge(r.value!, metal, tier))
     share('prompt', r, { match, userLabel: label, decidedLabel: rs !== null ? label : null, learn, width, height })
     if (learn.event === 'promoted') log(`Learned ranked ${metal}: it'll be recognised from now on`)
     else if (learn.event === 'conflict')
@@ -591,7 +745,7 @@ export function answerBadgePrompt(label) {
     saveAnswer(rs, label, question, answer)
     return
   }
-  const total = (answer.total = fansTotalFromReadout(r.value, FANS_CAP, badgeNumber(metal, tier)))
+  const total = (answer.total = fansTotalFromReadout(r.value!, FANS_CAP, badgeNumber(metal, tier)))
   share('prompt', r, { match, userLabel: label, decidedLabel: total !== null ? label : null, learn, width, height })
   if (learn.event === 'promoted') log(`Learned ${metal}: it'll be recognised from now on`)
   else if (learn.event === 'conflict')
@@ -607,12 +761,12 @@ export function answerBadgePrompt(label) {
  * The user picked the wrong badge earlier in this run: forget it and ask again. A
  * score saved by it isn't gone by any more, and may be replaced by a lower one.
  */
-export function fixBadge(mode) {
+export function fixBadge(mode: GameMode) {
   const last = answersFor(mode).pop()
   if (!last || state.status !== 'running') return
   const { reading, saved: before } = last.question
   setAnswers(answers.filter((a) => a.mode !== mode))
-  forgetLearned(bankFor(memory, mode), reading.badge.desc, last.label)
+  forgetLearned(bankFor(memory, mode), reading.badge!.desc!, last.label)
   saveMemory()
   const now = savedScores[mode]
   const from = byAnswer[mode]
@@ -649,8 +803,14 @@ if (typeof window !== 'undefined') {
 }
 
 /** Send a badge sample if the user has opted in. auto/known: once per label per run. */
-function share(kind, r, extra) {
-  if (!r.badge?.thumb || !sharingOn()) return
+type SampleParts = Parameters<typeof buildSample>[0]
+function share(
+  kind: SampleParts['kind'],
+  r: Reading,
+  extra: Omit<SampleParts, 'kind' | 'reading' | 'sessionId' | 'clientVersion'>,
+) {
+  const thumb = r.badge?.thumb
+  if (!thumb || !sharingOn()) return
   const key = `${kind}|${r.mode}|${extra.decidedLabel ?? ''}`
   if (kind !== 'prompt') {
     if (sharedKeys.has(key) || performance.now() < shareAfter) return
@@ -660,7 +820,7 @@ function share(kind, r, extra) {
   ;(async () => {
     const auth = await getAuthorizationHeader()
     if (!auth) return
-    const img = await encodeThumb(r.badge.thumb)
+    const img = await encodeThumb(thumb)
     if (!sharingOn()) return sharedKeys.delete(key)
     await shareBadgeSample({ ...sample, ...img }, auth)
     if (state.sharedCount !== null) state.sharedCount++
@@ -672,7 +832,7 @@ function share(kind, r, extra) {
 }
 
 /** Turn badge sharing on or off (remembered on this device, for this account). */
-export function setShareBadges(on) {
+export function setShareBadges(on: boolean) {
   sharingOn() // makes it the setting of whoever is signed in now
   state.shareBadges = !!on
   shareRemembered = saveShareSetting(shareUser, state.shareBadges)
@@ -706,7 +866,7 @@ export function forgetBadges() {
 }
 
 function cleanup() {
-  clearInterval(fallbackTimer)
+  clearInterval(fallbackTimer ?? undefined)
   fallbackTimer = null
   if (video) {
     video.srcObject = null
@@ -731,7 +891,7 @@ function cleanup() {
   fetched = false
   savedKnown = false
   // One with a score still to save goes on trying.
-  for (const mode of Object.keys(syncs)) {
+  for (const mode of Object.keys(syncs) as GameMode[]) {
     if (![...sending.values()].some((item) => item.mode === mode)) dropSync(mode)
   }
   refreshing = false
@@ -740,7 +900,7 @@ function cleanup() {
   sessionId = '' // a fetch still under way belongs to no run now
   const unnamed = promptRead?.reading
   state.notice = unnamed
-    ? { kind: 'unnamed', mode: unnamed.mode, value: unnamed.value, maxValue: unnamed.maxValue }
+    ? { kind: 'unnamed', mode: unnamed.mode!, value: unnamed.value!, maxValue: unnamed.maxValue }
     : null
   closePrompt()
   setAnswers([])
@@ -757,7 +917,7 @@ export function stop() {
   log('Stopped')
 }
 
-function fail(message) {
+function fail(message: string) {
   cleanup()
   state.status = 'error'
   state.error = message
@@ -779,7 +939,7 @@ export function isSupported() {
  * `options.stream` skips the share prompt and reads that stream instead
  * (development testing only, see the bottom of this file).
  */
-export async function start(options = {}) {
+export async function start(options: { stream?: MediaStream } = {}) {
   if (state.status === 'starting' || state.status === 'running') return
   state.status = 'starting'
   state.error = ''
@@ -789,7 +949,7 @@ export async function start(options = {}) {
   state.formatWarnings = {}
   state.notice = null
   // These are over; an unsent one is still being tried.
-  for (const [mode, { why }] of Object.entries(state.unsaved)) if (why !== 'unsent') dropSync(mode)
+  for (const [mode, { why }] of Object.entries(state.unsaved)) if (why !== 'unsent') dropSync(mode as GameMode)
   formatCheck = createFormatCheck()
   try {
     stream =
@@ -802,8 +962,9 @@ export async function start(options = {}) {
         selfBrowserSurface: 'exclude',
         surfaceSwitching: 'exclude',
         monitorTypeSurfaces: 'include',
-      }))
-  } catch (e) {
+      } as DisplayMediaStreamOptions))
+  } catch (err) {
+    const e = err as Error | undefined
     // Cancelling and a system that doesn't allow it (macOS) have the same name.
     if (e?.name !== 'NotAllowedError' || /system/i.test(e.message)) {
       fail(`Couldn't share the screen: ${e?.message || e}`)
@@ -821,30 +982,32 @@ export async function start(options = {}) {
   track.addEventListener('ended', () => stop())
 
   try {
-    worker = new Worker(new URL('../tracker/tracker.worker.js', import.meta.url), { type: 'module' })
-    let limit
-    const ready = new Promise((resolve, reject) => {
+    const w: TrackerWorker = (worker = new Worker(new URL('../tracker/tracker.worker.ts', import.meta.url), {
+      type: 'module',
+    }))
+    let limit: ReturnType<typeof setTimeout> | undefined
+    const ready = new Promise<void>((resolve, reject) => {
       const cantLoad = () => reject(new Error("its files didn't load. Check your connection and reload this page"))
-      worker.onerror = cantLoad
+      w.onerror = cantLoad
       limit = setTimeout(cantLoad, LOAD_LIMIT_MS)
-      worker.onmessage = (e) => {
+      w.onmessage = (e) => {
         if (e.data.type === 'ready') resolve()
         else if (e.data.type === 'error') reject(new Error(e.data.message))
       }
       loadTemplateFiles().then((files) => {
-        if (!stopped()) worker.postMessage({ type: 'init', files }, Object.values(files))
+        if (!stopped()) w.postMessage({ type: 'init', files }, Object.values(files))
       }, reject)
     })
     await ready.finally(() => clearTimeout(limit))
   } catch (e) {
-    if (!stopped()) fail(`Couldn't start the tracker: ${e?.message || e}`)
+    if (!stopped()) fail(`Couldn't start the tracker: ${(e as Error)?.message || e}`)
     return
   }
   if (stopped()) return
 
-  worker.onerror = (e) => log(`Tracker error: ${e.message}`)
+  worker!.onerror = (e) => log(`Tracker error: ${e.message}`)
 
-  worker.onmessage = (e) => {
+  worker!.onmessage = (e) => {
     const m = e.data
     if (m.type === 'reading') onReading(m)
     else if (m.type === 'preview') {
@@ -857,11 +1020,9 @@ export async function start(options = {}) {
     else if (m.type === 'ended') stop()
   }
 
-  // eslint-disable-next-line no-undef
   if (typeof MediaStreamTrackProcessor !== 'undefined') {
-    // eslint-disable-next-line no-undef
     const processor = new MediaStreamTrackProcessor({ track })
-    worker.postMessage({ type: 'stream', readable: processor.readable }, [processor.readable])
+    worker!.postMessage({ type: 'stream', readable: processor.readable }, [processor.readable])
     state.path = 'stream'
   } else {
     video = document.createElement('video')
@@ -905,7 +1066,7 @@ export async function start(options = {}) {
  * Ask for a small copy of the next captured frame. `fn(bitmap, meanLuma)` is
  * called with it; the listener owns the bitmap. Returns an unsubscribe.
  */
-export function onPreview(fn) {
+export function onPreview(fn: (bitmap: ImageBitmap, meanLuma: number) => void) {
   previewListeners.add(fn)
   return () => previewListeners.delete(fn)
 }
@@ -915,12 +1076,12 @@ export function requestPreview() {
 }
 
 /** The next captured frame as a PNG blob, for the user to save. */
-export function snapshot() {
+export function snapshot(): Promise<Blob> {
   if (!worker || state.status !== 'running') return Promise.reject(new Error('not running'))
   if (snapshotWaiter) return snapshotWaiter.promise
-  let resolve
-  let reject
-  const promise = new Promise((res, rej) => {
+  let resolve!: (blob: Blob) => void
+  let reject!: (why: Error) => void
+  const promise = new Promise<Blob>((res, rej) => {
     resolve = res
     reject = rej
   })

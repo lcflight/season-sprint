@@ -350,7 +350,6 @@ import type { RanksBySeason, SeasonGoals } from '@/utils/seasonGoals'
 import type { Threshold } from '@/utils/types'
 import type { GameMode } from '@season-sprint/shared'
 
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{
   'read-only': [on: boolean]
   'season-goals': [goals: SeasonGoals & { resolved: boolean }]
@@ -358,7 +357,6 @@ const emit = defineEmits<{
   'first-day': [day: string]
 }>()
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   storageKey: { type: String, default: '' },
   // Name of the game mode, shown above the season.
@@ -682,7 +680,6 @@ function closePointsModal() {
 // (Removed per design) newDate is managed by parent when adding custom points.
 
 // Expose imperative helpers to parent components
-// eslint-disable-next-line no-undef
 defineExpose({
   addWinPoints,
   addPointAtDate,

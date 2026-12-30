@@ -1,6 +1,6 @@
 // What to do with a reading of the game's screen: save its score, ask which badge it
 // is, tell the user why it isn't saved, wait, or ignore it. Nothing happens in here:
-// useScreenTracker.js gathers what is known, and carries the answer out.
+// useScreenTracker.ts gathers what is known, and carries the answer out.
 
 import { FANS_CAP_BADGE, fansBadgeName, fansReadoutFromTotal } from '@/utils/fans'
 import { addDays, formatDate } from '@/utils/date'

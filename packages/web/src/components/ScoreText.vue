@@ -14,7 +14,6 @@ import { computed, type PropType } from 'vue'
 import { badgeFromScore, progressText, type ScoreTable } from '@/utils/badgeScore'
 import { getRankSolidColor } from '@/utils/rankColors'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   y: { type: Number, required: true },
   table: { type: Object as PropType<ScoreTable>, default: () => ({}) },

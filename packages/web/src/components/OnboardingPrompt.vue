@@ -69,7 +69,6 @@ import { fansTotalFromReadout, fansBadgesFor, FANS_BADGE_NAMES } from '@/utils/f
 import { isScore, scoreError } from '@/utils/score'
 import type { GameMode } from '@season-sprint/shared'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   // Modes to prompt for; Ranked is omitted when the user lacks the flag.
   modes: { type: Array as PropType<GameMode[]>, required: true },
@@ -77,7 +76,6 @@ const props = defineProps({
   saveError: { type: String, default: '' },
 })
 
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ save: [totals: Partial<Record<GameMode, number>>]; skip: [] }>()
 
 // Typed numbers, or '' while empty, so a blank field stays blank ("don't record this mode")

@@ -45,9 +45,8 @@ pnpm -F web run build                                 # production build in dist
 
 ## TypeScript
 
-New files in `src` are TypeScript: `.ts`, and `<script setup lang="ts">` for
-components. The rest is still JavaScript and moves over bit by bit (#298). A
-JavaScript file that needs a big change is converted first, in a commit of its own.
+Everything in `src` is TypeScript: `.ts`, and `<script setup lang="ts">` for
+components.
 
 Avoid `any`: use `unknown` and check what it is. Types for what the app sends to the
 server are in `@season-sprint/shared`. Settings such as `VUE_APP_API_BASE_URL` have

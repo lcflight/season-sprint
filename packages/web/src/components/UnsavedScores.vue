@@ -31,7 +31,6 @@
 import { type PropType } from 'vue'
 import type { Problem, UnsavedScore } from '@/services/scoreSync'
 
-// eslint-disable-next-line no-undef
 defineProps({
   unsent: { type: Array as PropType<UnsavedScore[]>, default: () => [] },
   conflicts: { type: Array as PropType<UnsavedScore[]>, default: () => [] },
@@ -40,7 +39,6 @@ defineProps({
   kept: { type: Boolean, default: true },
   retrying: { type: Boolean, default: false },
 })
-// eslint-disable-next-line no-undef
 defineEmits<{ retry: []; overwrite: []; dismiss: [problem: Problem] }>()
 
 const SHOWN = 3

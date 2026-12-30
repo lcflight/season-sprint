@@ -9,7 +9,6 @@ const { isApp } = useAppMode()
 // One mode's graph display settings. Binds directly to the per-mode
 // useGraphSettings refs, which auto-persist to localStorage on change, so the
 // graph picks the values up when it next mounts.
-// eslint-disable-next-line no-undef
 const props = defineProps({
   storageKey: { type: String, required: true },
   title: { type: String, required: true },

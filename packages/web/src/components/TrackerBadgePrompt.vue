@@ -42,7 +42,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // "Which badge is this?" from the screen tracker. In AppBody, so it shows on every
 // page while the tracker runs.
 import { computed, nextTick, ref, watch } from 'vue'
@@ -53,7 +53,7 @@ const { state, answerBadgePrompt } = useScreenTracker()
 
 // The prompt's badge buttons, one row per metal: Gold 2, Gold 1, Platinum 4 …
 const badgeGroups = computed(() => {
-  const groups = []
+  const groups: { metal: string; labels: string[] }[] = []
   for (const label of state.badgePrompt?.choices || []) {
     const metal = label.split(' ')[0]
     if (!groups.length || groups[groups.length - 1].metal !== metal) groups.push({ metal, labels: [] })
@@ -62,7 +62,7 @@ const badgeGroups = computed(() => {
   return groups
 })
 
-const badgeCanvas = ref(null)
+const badgeCanvas = ref<HTMLCanvasElement | null>(null)
 watch(
   () => state.badgePrompt?.thumb,
   async (thumb) => {
@@ -72,7 +72,7 @@ watch(
     if (!c) return
     c.width = thumb.w
     c.height = thumb.h
-    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(thumb.data), thumb.w, thumb.h), 0, 0)
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(thumb.data), thumb.w, thumb.h), 0, 0)
   },
   { immediate: true },
 )

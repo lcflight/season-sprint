@@ -39,7 +39,6 @@
 import { type PropType } from 'vue'
 import type { SeasonWindow } from '@/composables/useSeasons'
 
-// eslint-disable-next-line no-undef
 defineProps({
   seasons: { type: Array as PropType<SeasonWindow[]>, default: () => [] },
   seasonOptions: { type: Array as PropType<SeasonWindow[]>, default: () => [] },
@@ -53,7 +52,6 @@ defineProps({
   disabledMessage: { type: String, default: '' },
 })
 
-// eslint-disable-next-line no-undef
 defineEmits<{ 'update:selected': [key: string]; 'update:overlay': [key: string] }>()
 </script>
 

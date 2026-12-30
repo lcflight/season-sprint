@@ -50,12 +50,10 @@ import { badgeFromScore, badgeSteps, progressText, scoreFromBadge, type ScoreTab
 import { getRankSolidColor } from '@/utils/rankColors'
 import { isScore, scoreError } from '@/utils/score'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   modelValue: { type: [Number, String] as PropType<number | ''>, default: '' },
   table: { type: Object as PropType<ScoreTable>, default: () => ({}) },
 })
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ 'update:modelValue': [score: number | ''] }>()
 
 const steps = computed(() => (props.table.ranked ? [] : badgeSteps(props.table)))

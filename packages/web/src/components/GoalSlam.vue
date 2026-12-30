@@ -44,7 +44,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getRankSolidColor } from '@/utils/rankColors'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   badge: { type: String, required: true }, // "Emerald 1"
   total: { type: Number, default: 0 },
@@ -52,7 +51,6 @@ const props = defineProps({
   seasonLabel: { type: String, default: '' }, // "S12"
   nextBadge: { type: String, default: '' }, // "" at the top rank
 })
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ return: []; 'next-goal': [] }>()
 
 const DROP_MS = 420
@@ -80,7 +78,6 @@ function close() {
 }
 
 const ease = 'cubic-bezier(.2,.8,.2,1)'
-// eslint-disable-next-line no-undef
 const animate = (el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions) =>
   el?.animate(frames, { fill: 'backwards', easing: ease, ...opts })
 

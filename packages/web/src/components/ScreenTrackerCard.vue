@@ -4,13 +4,13 @@
 
     <p v-for="(w, m) in state.formatWarnings" :key="m" class="tc-warn" role="alert">
       <strong>Your {{ MODE_NAMES[m] }} score isn't being saved.</strong>
-      <template v-if="w.maxValue === null">
-        The tracker can read {{ readout(w) }}, but not the number after it. Usually the picture is too small or unclear:
-        at {{ state.width }}×{{ state.height }}, a higher game resolution may help. Until then, enter your score by
-        hand.
+      <template v-if="w!.maxValue === null">
+        The tracker can read {{ readout(w!) }}, but not the number after it. Usually the picture is too small or
+        unclear: at {{ state.width }}×{{ state.height }}, a higher game resolution may help. Until then, enter your
+        score by hand.
       </template>
       <template v-else>
-        The game shows {{ readout(w) }}, which the tracker doesn't recognise. The game may have changed how it shows
+        The game shows {{ readout(w!) }}, which the tracker doesn't recognise. The game may have changed how it shows
         scores. Enter your score by hand until the tracker is updated.
       </template>
     </p>
@@ -53,11 +53,11 @@
         will ask for your badge again.
       </p>
       <p v-for="(u, m) in state.unsaved" :key="m" class="tc-warn">
-        <strong>Your {{ MODE_NAMES[m] }} score of {{ u.value.toLocaleString() }} {{ UNITS[m] }} isn't saved.</strong>
-        <template v-if="u.why === 'unsent'">
+        <strong>Your {{ MODE_NAMES[m] }} score of {{ u!.value.toLocaleString() }} {{ UNITS[m] }} isn't saved.</strong>
+        <template v-if="u!.why === 'unsent'">
           Season Sprint can't be reached, or you're signed out. It keeps trying.
         </template>
-        <template v-else-if="u.why === 'conflict'">
+        <template v-else-if="u!.why === 'conflict'">
           The score for that day was changed somewhere else meanwhile, so that one was kept.
         </template>
         <template v-else>The server didn't accept it. Check your score, and enter it by hand if it's wrong.</template>
@@ -89,7 +89,7 @@
       </p>
       <p v-else-if="mode === 'ranked'" class="tc-text">
         Your saved ranked score:
-        {{ state.rankedAnchor.toLocaleString() }} RS.
+        {{ state.rankedAnchor!.toLocaleString() }} RS.
       </p>
       <p v-if="state.path === 'fallback'" class="tc-warn">
         This browser may pause reading while this tab is in the background. Chrome or Edge keep reading.
@@ -161,7 +161,11 @@
 
     <div class="tc-share">
       <label class="tc-share-toggle">
-        <input type="checkbox" :checked="state.shareBadges" @change="setShareBadges($event.target.checked)" />
+        <input
+          type="checkbox"
+          :checked="state.shareBadges"
+          @change="setShareBadges(($event.target as HTMLInputElement).checked)"
+        />
         <span>Share badge pictures to help improve badge reading</span>
       </label>
       <p class="tc-hint">
@@ -290,23 +294,23 @@
   </div>
 </template>
 
-<script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch, type PropType } from 'vue'
 import { useScreenTracker } from '@/composables/useScreenTracker'
+import type { GameMode } from '@season-sprint/shared'
 
 // Which tab the card is on. The tracker itself reads both modes either way;
 // this only picks the wording.
-// eslint-disable-next-line no-undef
 const props = defineProps({
   mode: {
-    type: String,
+    type: String as PropType<GameMode>,
     default: 'world-tour',
-    validator: (m) => ['world-tour', 'ranked'].includes(m),
+    validator: (m: string) => ['world-tour', 'ranked'].includes(m),
   },
 })
 const mode = computed(() => props.mode)
-const UNITS = { 'world-tour': 'fans', ranked: 'RS' }
-const MODE_NAMES = { 'world-tour': 'World Tour', ranked: 'Ranked' }
+const UNITS: Record<GameMode, string> = { 'world-tour': 'fans', ranked: 'RS' }
+const MODE_NAMES: Record<GameMode, string> = { 'world-tour': 'World Tour', ranked: 'Ranked' }
 
 const {
   state,
@@ -335,7 +339,7 @@ const launchOption = computed(() =>
   launchOs.value === 'linux' ? `xdg-open "${launchUrl}" & %command%` : `cmd /c start "" "${launchUrl}" & %command%`,
 )
 const copied = ref(false)
-let copiedTimer = null
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
 async function copyLaunchOption() {
   try {
     await navigator.clipboard.writeText(launchOption.value)
@@ -372,15 +376,15 @@ const showDetails = ref(false)
 
 // Live preview in Details: what the tracker is capturing, refreshed every 2s.
 const PREVIEW_MS = 2000
-const previewCanvas = ref(null)
+const previewCanvas = ref<HTMLCanvasElement | null>(null)
 const previewDark = ref(false)
-let previewTimer = null
+let previewTimer: ReturnType<typeof setInterval> | undefined
 const offPreview = onPreview((bitmap, meanLuma) => {
   const c = previewCanvas.value
   if (c) {
     c.width = bitmap.width
     c.height = bitmap.height
-    c.getContext('2d').drawImage(bitmap, 0, 0)
+    c.getContext('2d')!.drawImage(bitmap, 0, 0)
   }
   bitmap.close()
   // A failed capture (exclusive fullscreen, wrong GPU) is solid black, ~0.
@@ -391,7 +395,7 @@ watch(
   () => showDetails.value && state.status === 'running',
   (on) => {
     clearInterval(previewTimer)
-    previewTimer = null
+    previewTimer = undefined
     previewDark.value = false
     if (!on) return
     requestPreview()
@@ -436,12 +440,12 @@ const statusText = computed(() => {
   return 'Watching'
 })
 
-function readout({ value, maxValue }) {
+function readout({ value, maxValue }: { value: number; maxValue: number | null }) {
   const x = value.toLocaleString()
   return maxValue === null ? x : `${x} / ${maxValue.toLocaleString()}`
 }
 
-function timeOf(ms) {
+function timeOf(ms: number) {
   return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 

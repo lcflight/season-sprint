@@ -78,7 +78,6 @@ import { getRankSolidColor } from '@/utils/rankColors'
 import { dayError, isScore, scoreError } from '@/utils/score'
 import { useToday } from '@/composables/useToday'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   title: { type: String, default: 'Set points' },
   // Season 12+ World Tour: take the badge and fans in it, store the season total.
@@ -87,7 +86,6 @@ const props = defineProps({
   minDate: { type: String, default: '' }, // the season's first day
 })
 
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{ 'add-at-date': [score: { date: string; y: number }]; 'add-today': [score: { y: number }] }>()
 
 const useCustomDate = ref(false)

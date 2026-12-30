@@ -75,7 +75,6 @@ import { listLines, readCSV } from '@/utils/csv'
 import { parseFlexibleDate, type DateOrder } from '@/utils/date'
 import type { Point } from '@/utils/types'
 
-// eslint-disable-next-line no-undef
 const props = defineProps({
   // The season's dates are only a guess, so the imported ones may say more.
   canWiden: { type: Boolean, default: false },
@@ -83,7 +82,6 @@ const props = defineProps({
   simplifyImport: { type: Boolean, default: false },
 })
 
-// eslint-disable-next-line no-undef
 const emit = defineEmits<{
   close: []
   'import-data': [rows: Point[]]
