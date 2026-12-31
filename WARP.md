@@ -51,6 +51,6 @@ Notes
 
 High-level architecture
 - packages/web (frontend): SPA built with Vue 3 and Vite. Module alias @ points to src for clean imports. Testing uses Vitest. Linting uses ESLint v8 and eslint-plugin-vue.
-- packages/server (backend/edge): Cloudflare Worker powered by Hono, configured and run via Wrangler (wrangler.jsonc). Clerk handles sign-in. A job every 6 hours (scheduled in src/index.ts) deletes the accounts whose waiting period is over. Emails go through Resend (src/utils/email.ts).
+- packages/server (backend/edge): Cloudflare Worker powered by Hono, configured and run via Wrangler (wrangler.jsonc). Clerk handles sign-in. A job every 6 hours (scheduled in src/index.ts) deletes the accounts whose waiting period is over. Emails go through Resend (src/utils/email.ts). The job tells Healthchecks.io when it worked (src/utils/healthchecks.ts).
 - The web app calls the Worker's API. Both build against packages/shared, which defines the request bodies and the answers.
 

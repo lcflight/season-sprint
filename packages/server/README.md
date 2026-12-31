@@ -111,6 +111,26 @@ during development.
 pnpm wrangler secret put RESEND_API_KEY   # asks for the key
 ```
 
+## Knowing that the scheduled job works
+
+The job that runs every 6 hours tells [Healthchecks.io](https://healthchecks.io) which
+parts of it worked (`src/utils/healthchecks.ts`). If it hears nothing for too long, it
+emails the owner, also when the job doesn't run at all. Only the name of the check is sent,
+nothing about people. Each check is made by hand there, with exactly this slug:
+
+| Slug | Period | Grace | Told when |
+| --- | --- | --- | --- |
+| `account-deletions` | 6 hours | 7 hours | no account is left that should be gone. Not while deletions are paused |
+| `forget-deleted-ids` | 6 hours | 7 hours | the IDs of deleted accounts were cleaned up |
+| `season-dates` | 6 hours | 2 days | the wiki had seasons that could be read |
+
+So one failed run is no email, but two in a row are. The project's ping key is a secret on
+the live server; without it nothing is sent, so nothing is during development.
+
+```bash
+pnpm wrangler secret put HEALTHCHECKS_PING_KEY   # asks for the key
+```
+
 ## Creating a Database Migration
 
 > **A migration can delete users' data.** Always read the generated SQL. D1

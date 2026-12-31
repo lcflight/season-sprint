@@ -53,10 +53,13 @@ export async function deleteGoneAccount(env: Env["Bindings"], db: DbService, cle
   return await db.deleteAccount(clerkUserId, "gone");
 }
 
-/** Deletes the data of all accounts whose sign-in is gone. If there are many, an admin has to, and is told so every day. */
-export async function deleteGoneAccounts(env: Env["Bindings"], db: DbService): Promise<void> {
+/**
+ * Deletes the data of all accounts whose sign-in is gone. If there are many, an admin has
+ * to, and is told so every day. Returns whether none are left.
+ */
+export async function deleteGoneAccounts(env: Env["Bindings"], db: DbService): Promise<boolean> {
   try {
-    if (!(await mayDelete(env, db))) return;
+    if (!(await mayDelete(env, db))) return false;
     const gone = (await findGoneAccounts(env, db)).filter((a) => !a.isAdmin);
     if (gone.length > MOST_AT_ONCE) {
       auditAs("schedule", "account.deleteGone", { refused: "too many", count: gone.length });
@@ -64,18 +67,22 @@ export async function deleteGoneAccounts(env: Env["Bindings"], db: DbService): P
       // With this key, Resend sends it only once a day, unless the number changes.
       const key = `gone-${day}-${String(gone.length)}`;
       await sendEmail(env, OWNER, key, accountsWaiting(gone.length));
-      return;
+      return false;
     }
+    let ok = true;
     for (const { clerkUserId } of gone) {
       try {
         const deleted = await deleteGoneAccount(env, db, clerkUserId);
         auditAs("schedule", "account.deleteGone", { clerkUserId, deleted });
       } catch (err) {
         console.error(`[deleteGoneAccounts] userId=${clerkUserId} failed:`, err);
+        ok = false;
       }
     }
+    return ok;
   } catch (err) {
     // The next run tries again.
     console.error("[deleteGoneAccounts] Failed:", err);
+    return false;
   }
 }

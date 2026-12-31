@@ -16,6 +16,7 @@ import { clerkOrDevToken, refuseApiKeys, resolveAuth } from "./middleware/auth";
 import { getCurrentEmail } from "./getEmail";
 import { deleteDueAccounts } from "./utils/removeAccount";
 import { deleteGoneAccounts } from "./utils/goneAccounts";
+import { checkIn } from "./utils/healthchecks";
 import records from "./routes/records";
 import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
@@ -40,6 +41,9 @@ interface Bindings {
   // Sends emails (utils/email.ts). A secret, set only on the live server; none are
   // sent without it.
   RESEND_API_KEY?: string;
+  // Tells Healthchecks.io that the scheduled job works (utils/healthchecks.ts). A secret,
+  // set only on the live server; it isn't told without it.
+  HEALTHCHECKS_PING_KEY?: string;
   // Comma-separated Clerk user IDs that are always admins. Bootstraps the admin
   // panel so the owner is never locked out regardless of the DB isAdmin flag.
   ADMIN_CLERK_USER_IDS?: string;
@@ -194,6 +198,24 @@ app.post("/me/stream/token", async (c) => {
 export { app };
 export { UserStream } from "./durable-objects/UserStream";
 
+/** Whether the wiki could be read. If not, scrapeAndStore answers with the saved copy. */
+async function updateSeasons(d1: D1Database): Promise<boolean> {
+  const started = Date.now();
+  const { fetchedAt, seasons } = await scrapeAndStore(d1);
+  return seasons.length > 0 && Date.parse(fetchedAt) >= started;
+}
+
+/** Whether every account that should be gone now is. */
+async function deleteAccounts(env: Bindings, db: DbService): Promise<boolean> {
+  // One after the other: in between, an account that's being deleted seems gone too.
+  const due = await deleteDueAccounts(env, db).catch((err: unknown) => {
+    console.error("[deleteDueAccounts] Failed:", err);
+    return false;
+  });
+  const gone = await deleteGoneAccounts(env, db);
+  return due && gone;
+}
+
 export default {
   fetch: (req: Request, env: Bindings, ctx: ExecutionContext) =>
     app.fetch(req, env, ctx),
@@ -202,10 +224,9 @@ export default {
     env: Bindings,
     ctx: ExecutionContext
   ) {
-    ctx.waitUntil(scrapeAndStore(env.D1));
     const db = new DbService(env.D1);
-    // One after the other: in between, an account that's being deleted seems gone too.
-    ctx.waitUntil(deleteDueAccounts(env, db).finally(() => deleteGoneAccounts(env, db)));
-    ctx.waitUntil(db.forgetDeletedAccounts());
+    ctx.waitUntil(updateSeasons(env.D1).then((ok) => (ok ? checkIn(env, "season-dates") : undefined)));
+    ctx.waitUntil(deleteAccounts(env, db).then((ok) => (ok ? checkIn(env, "account-deletions") : undefined)));
+    ctx.waitUntil(db.forgetDeletedAccounts().then(() => checkIn(env, "forget-deleted-ids")));
   },
 };

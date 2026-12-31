@@ -44,16 +44,18 @@ const PER_RUN = 5;
 
 /**
  * Deletes the accounts whose waiting period is over. What fails stays due, so the next
- * run tries it again.
+ * run tries it again. Returns whether all it tried are gone: not while deletions are
+ * paused, or when one failed or was refused.
  */
-export async function deleteDueAccounts(env: Env["Bindings"], db: DbService): Promise<void> {
+export async function deleteDueAccounts(env: Env["Bindings"], db: DbService): Promise<boolean> {
   try {
-    if (!(await mayDelete(env, db))) return;
+    if (!(await mayDelete(env, db))) return false;
     await countRun(env, db);
   } catch (err) {
     console.error("[deleteDueAccounts] Couldn't check whether the database was restored, so nothing is deleted:", err);
-    return;
+    return false;
   }
+  let ok = true;
   for (const id of await db.dueDeletions(PER_RUN)) {
     try {
       // Again, as an admin may have stopped it since.
@@ -63,15 +65,21 @@ export async function deleteDueAccounts(env: Env["Bindings"], db: DbService): Pr
       const details = { requestId: id, clerkUserId };
       if (allowlist(env).has(clerkUserId) || (await db.isUserAdmin(clerkUserId))) {
         auditAs("schedule", "account.delete", { ...details, refused: "admin" });
+        ok = false;
         continue;
       }
       if (!(await isStillWanted(env, clerkUserId, id))) {
         auditAs("schedule", "account.delete", { ...details, refused: "not in the ledger" });
+        ok = false;
         continue;
       }
-      auditAs("schedule", "account.delete", { ...details, ...(await removeAccount(env, db, request, clerkUserId)) });
+      const result = await removeAccount(env, db, request, clerkUserId);
+      auditAs("schedule", "account.delete", { ...details, ...result });
+      if (result.data === "kept" || result.data === "failed") ok = false;
     } catch (err) {
       console.error(`[deleteDueAccounts] Request ${id} failed:`, err);
+      ok = false;
     }
   }
+  return ok;
 }
