@@ -39,6 +39,7 @@ import {
   type SavedRecord,
   type SetGoalAnswer,
   type SetUserAdminAnswer,
+  type UsageStats,
   type SetUserOverrideAnswer,
 } from '@season-sprint/shared'
 
@@ -432,6 +433,10 @@ async function adminFetch<T>(
   }
 
   return response.json()
+}
+
+export function adminGetStats(authorizationHeader: Authorization): Promise<UsageStats> {
+  return adminFetch('/admin/stats', authorizationHeader)
 }
 
 export function adminListFlags(authorizationHeader: Authorization): Promise<Flag[]> {

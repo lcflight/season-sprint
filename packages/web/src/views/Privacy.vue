@@ -41,8 +41,8 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         </li>
       </ul>
       <p>
-        We do not use analytics, advertising, or crash-reporting SDKs of any kind, and we do not collect device
-        identifiers, location data, or contacts.
+        We do not use advertising, crash-reporting or outside analytics services of any kind, and we do not collect
+        device identifiers, location data, or contacts.
       </p>
 
       <h2 id="screen-tracker" class="card-title">Screen tracker (web, optional)</h2>
@@ -65,9 +65,13 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
 
       <h2 class="card-title">How your data is used</h2>
       <p>
-        Your email identifies your account and lets you sign back in. Your season records are used solely to show you
-        your own points graph and pace projections — they're not shared with other users or used for any purpose beyond
-        displaying your own data back to you.
+        Your email identifies your account and lets you sign back in. Your season records are used to show you your own
+        points graph and pace projections. They're never shown to other users.
+      </p>
+      <p>
+        We also count how Season Sprint is used, such as how many people saved a score this week, or how many play
+        Ranked. We make these counts ourselves from what's already saved, and look only at the totals, without names,
+        email addresses or anything else that says who you are. Only the developer sees them.
       </p>
 
       <h2 class="card-title">Where your data is stored</h2>
