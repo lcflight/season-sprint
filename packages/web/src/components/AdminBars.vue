@@ -6,7 +6,16 @@
     </figcaption>
     <div class="plot">
       <span class="top">{{ top }}</span>
-      <div v-for="bar in bars" :key="bar.label" class="slot" :title="tip(bar)">
+      <component
+        :is="opens?.[at] ? 'button' : 'div'"
+        v-for="(bar, at) in bars"
+        :key="bar.label"
+        class="slot"
+        :class="{ picked: at === picked }"
+        :title="tip(bar)"
+        v-bind="opens?.[at] ? { type: 'button', 'aria-label': tip(bar), 'aria-pressed': at === picked } : {}"
+        @click="opens?.[at] && emit('pick', at)"
+      >
         <!-- The first name is at the bottom. -->
         <div
           v-for="i in [1, 0].filter((k) => bar.counts[k])"
@@ -15,7 +24,7 @@
           :class="`c${i}`"
           :style="{ height: `${(100 * bar.counts[i]) / top}%` }"
         ></div>
-      </div>
+      </component>
       <div v-if="line !== undefined" class="line" :style="{ left: `${(100 * line) / bars.length}%` }"></div>
     </div>
     <div class="ends">
@@ -40,7 +49,12 @@ const props = defineProps<{
   bars: Bar[]
   /** A dashed line before this bar. */
   line?: number
+  /** Which bars can be clicked. */
+  opens?: boolean[]
+  /** The bar that was clicked last. */
+  picked?: number
 }>()
+const emit = defineEmits<{ pick: [bar: number] }>()
 
 const top = computed(() => Math.max(1, ...props.bars.map((b) => b.counts[0] + b.counts[1])))
 const tip = (bar: Bar) => `${bar.label}: ${props.names.map((name, i) => `${name} ${bar.counts[i]}`).join(', ')}`
@@ -97,7 +111,15 @@ figcaption {
   justify-content: flex-end;
   align-items: center;
 }
-.slot:hover {
+button.slot {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+}
+.slot:hover,
+.slot.picked {
   background: color-mix(in oklab, var(--text) 8%, transparent);
 }
 .part {
@@ -116,6 +138,7 @@ figcaption {
   top: 18px;
   bottom: 0;
   border-left: 1px dashed var(--text);
+  pointer-events: none;
 }
 .ends {
   display: flex;

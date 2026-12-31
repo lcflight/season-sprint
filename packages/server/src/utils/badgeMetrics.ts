@@ -5,6 +5,8 @@
 // else the label the readout itself gives below 24,000 (kind "known"), else
 // the user's answer to the prompt. Each metric says which truths it uses.
 
+import { MATCH_MARGIN, MATCH_MIN, type BadgeDoubt } from "@season-sprint/shared";
+
 export interface BadgeSampleRow {
   id: string;
   userId: string;
@@ -60,6 +62,29 @@ const SCORE_BINS = Math.round((1 - SCORE_MIN) / SCORE_STEP);
 // Bars are sorted into by whole thousandths: (0.58 - 0.5) / 0.02 is 3.9999…
 const thousandths = (n: number) => Math.round(n * 1000);
 
+/** Only what the lab shows of it, so without whose it is. */
+const doubt = (r: BadgeSampleRow, truth: string, scoreBin: number | null, marginBin: number | null): BadgeDoubt => ({
+  id: r.id,
+  mode: r.mode,
+  kind: r.kind,
+  required: r.required,
+  inRank: r.inRank,
+  tierRead: r.tierRead,
+  predictedMetal: r.predictedMetal,
+  predictedScore: r.predictedScore,
+  secondMetal: r.secondMetal,
+  secondScore: r.secondScore,
+  knownLabel: r.knownLabel,
+  userLabel: r.userLabel,
+  decidedLabel: r.decidedLabel,
+  captureWidth: r.captureWidth,
+  captureHeight: r.captureHeight,
+  createdAt: r.createdAt.toISOString(),
+  truth,
+  scoreBin,
+  marginBin,
+});
+
 export function badgeMetrics(rows: BadgeSampleRow[]) {
   const users = new Set<string>();
   const sessions = new Set<string>();
@@ -78,6 +103,7 @@ export function badgeMetrics(rows: BadgeSampleRow[]) {
   // Margin (best - second) histogram, same split.
   const marginRight = new Array(25).fill(0);
   const marginWrong = new Array(25).fill(0);
+  const doubts: BadgeDoubt[] = [];
 
   // Tier digit reader.
   let tierHit = 0;
@@ -124,14 +150,21 @@ export function badgeMetrics(rows: BadgeSampleRow[]) {
       const right = r.predictedMetal === tMetal;
       if (right) matchHit++;
       (confusion[tMetal] ??= {})[r.predictedMetal] = (confusion[tMetal][r.predictedMetal] ?? 0) + 1;
+      let scoreBin: number | null = null;
+      let marginBin: number | null = null;
+      let sure = false;
       if (r.predictedScore !== null) {
+        sure = r.predictedScore >= MATCH_MIN && r.predictedScore - (r.secondScore ?? 0) >= MATCH_MARGIN;
         const bin = Math.min(SCORE_BINS - 1, Math.max(0, Math.floor(thousandths(r.predictedScore - SCORE_MIN) / thousandths(SCORE_STEP))));
         (right ? scoreRight : scoreWrong)[bin]++;
+        scoreBin = bin;
         if (r.secondScore !== null) {
           const m = Math.min(24, Math.max(0, Math.floor(thousandths(r.predictedScore - r.secondScore) / 10)));
           (right ? marginRight : marginWrong)[m]++;
+          marginBin = m;
         }
       }
+      if (truth.label && (!right || !sure)) doubts.push(doubt(r, truth.label, scoreBin, marginBin));
     }
 
     const tTier = tierOf(truth.label);
@@ -183,6 +216,7 @@ export function badgeMetrics(rows: BadgeSampleRow[]) {
       marginBins: Array.from({ length: 25 }, (_, i) => +(i * 0.01).toFixed(2)),
       marginRight,
       marginWrong,
+      doubts,
     },
     tier: {
       accuracy: rate(tierHit, tierTotal),

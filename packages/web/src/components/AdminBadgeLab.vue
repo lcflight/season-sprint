@@ -112,35 +112,74 @@
         <details>
           <summary>How sure the tracker was</summary>
           <div class="two">
-            <AdminBars title="Best match" :names="['Right', 'Wrong']" v-bind="scores" />
-            <AdminBars title="Lead over the second metal" :names="['Right', 'Wrong']" v-bind="margins" />
+            <AdminBars title="Best match" :names="['Right', 'Wrong']" v-bind="scores" @pick="pick('score', $event)" />
+            <AdminBars
+              title="Lead over the second metal"
+              :names="['Right', 'Wrong']"
+              v-bind="margins"
+              @pick="pick('margin', $event)"
+            />
           </div>
+          <AdminBadgeReads
+            v-if="picked && picked.from !== 'metals'"
+            :key="picked.title"
+            :title="picked.title"
+            :reads="picked.reads"
+            @close="picked = null"
+          />
           <p class="muted small">
             The tracker names a badge by itself right of both dashed lines: a match of {{ MATCH_MIN }} and a lead of
-            {{ MATCH_MARGIN }}.
+            {{ MATCH_MARGIN }}. Click a bar left of the line, or one with wrong guesses, to see those reads.
           </p>
         </details>
         <details>
           <summary>Which metals get mixed up</summary>
           <div class="scroll">
-            <table>
+            <table class="heat">
               <thead>
                 <tr>
-                  <th>Really</th>
-                  <th v-for="m in BADGE_METALS" :key="m">{{ m }}</th>
+                  <th><span class="muted">Really ↓ Guess →</span></th>
+                  <th v-for="m in BADGE_METALS" :key="m" scope="col">{{ m }}</th>
+                  <th scope="col">Right</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="m in BADGE_METALS.filter((x) => metrics!.matcher.confusion[x])" :key="m">
-                  <th>{{ m }}</th>
-                  <td v-for="g in BADGE_METALS" :key="g" :class="{ right: g === m }">
-                    {{ metrics.matcher.confusion[m][g] ?? '' }}
+                <tr v-for="row in heat" :key="row.metal">
+                  <th scope="row">{{ row.metal }}</th>
+                  <td
+                    v-for="c in row.cells"
+                    :key="c.guess"
+                    :class="{ right: c.right, wrong: !c.right && c.count }"
+                    :style="{ '--share': `${c.strength}%` }"
+                  >
+                    <button
+                      v-if="!c.right && c.count"
+                      type="button"
+                      :title="`${mixUp(row.metal, c.guess)}: ${c.count} of ${row.total}`"
+                      :aria-label="`${mixUp(row.metal, c.guess)}: ${c.count} of ${row.total}`"
+                      :aria-pressed="picked?.title === mixUp(row.metal, c.guess)"
+                      @click="pickMetals(row.metal, c.guess)"
+                    >
+                      {{ c.count }}
+                    </button>
+                    <span v-else>{{ c.count || '' }}</span>
                   </td>
+                  <td class="rate">{{ row.rate }}%</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p class="muted small">The tracker's guess is in the columns.</p>
+          <AdminBadgeReads
+            v-if="picked?.from === 'metals'"
+            :key="picked.title"
+            :title="picked.title"
+            :reads="picked.reads"
+            @close="picked = null"
+          />
+          <p class="muted small">
+            The tracker's best guess is in the columns, also when it wasn't sure and asked. Click a wrong one to see
+            those reads.
+          </p>
         </details>
         <details v-for="[title, lists] in more" :key="title">
           <summary>{{ title }}</summary>
@@ -161,7 +200,16 @@
 // Reviewing the badge pictures that players share, and how well the screen tracker reads
 // badges. The Badge Lab phone app shows the same.
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { BADGE_METALS, type BadgeMetrics, type BadgeRate, type BadgeSampleInfo } from '@season-sprint/shared'
+import {
+  BADGE_METALS,
+  MATCH_MARGIN,
+  MATCH_MIN,
+  type BadgeDoubt,
+  type BadgeMetrics,
+  type BadgeRate,
+  type BadgeSampleInfo,
+} from '@season-sprint/shared'
+import AdminBadgeReads from '@/components/AdminBadgeReads.vue'
 import AdminBars from '@/components/AdminBars.vue'
 import {
   adminGetBadgeMetrics,
@@ -170,7 +218,7 @@ import {
   adminReviewBadge,
   getAuthorizationHeader,
 } from '@/services/api'
-import { MATCH_MARGIN, MATCH_MIN } from '@/tracker/badgeMemory'
+import { badgeFacts } from '@/utils/badgeFacts'
 
 const props = defineProps<{
   /** Whether its tab is open. The numbers are only loaded then. */
@@ -224,25 +272,7 @@ watch(queue, (q) => {
 })
 
 const metals = computed(() => (sample.value?.mode === 'ranked' ? BADGE_METALS.slice(0, 5) : BADGE_METALS))
-const facts = computed((): [string, string][] => {
-  const s = sample.value!
-  const sure = (name: string | null, score: number | null) => `${name}, ${score?.toFixed(2) ?? '?'}`
-  return [
-    ['Player said', s.userLabel ?? (s.kind === 'prompt' ? 'Skipped the question' : "Wasn't asked")],
-    [
-      'Tracker thinks',
-      s.predictedMetal
-        ? sure(s.predictedMetal, s.predictedScore) +
-          (s.secondMetal ? ` (then ${sure(s.secondMetal, s.secondScore)})` : '')
-        : "Doesn't know any yet",
-    ],
-    ['Tier digit', s.tierRead ? String(s.tierRead) : "Couldn't be read"],
-    ['Score read', `${s.inRank.toLocaleString()} / ${s.required.toLocaleString()}`],
-    ...(s.knownLabel ? [['Score says', s.knownLabel] as [string, string]] : []),
-    ['Mode', s.mode === 'ranked' ? 'Ranked' : 'World Tour'],
-    ['From', `${s.user}, ${new Date(s.createdAt).toLocaleString()}, ${s.captureWidth}×${s.captureHeight}`],
-  ]
-})
+const facts = computed(() => badgeFacts(sample.value!))
 
 function forgetPicture() {
   if (picture.value) URL.revokeObjectURL(picture.value)
@@ -314,6 +344,7 @@ const metrics = ref<BadgeMetrics | null>()
 async function loadMetrics() {
   const asked = [days.value, mode.value] as const
   metrics.value = undefined
+  picked.value = null
   let answer: BadgeMetrics | null
   try {
     answer = await adminGetBadgeMetrics(...asked, await auth())
@@ -343,17 +374,61 @@ const perDay = computed(() => {
   }
   return bars
 })
-const sureness = (bins: number[], right: number[], wrong: number[], least: number) => ({
-  bars: bins.map((b, i) => ({ label: `From ${b.toFixed(2)}`, counts: [right[i], wrong[i]] as [number, number] })),
-  line: bins.findIndex((b) => b >= least - 1e-9),
+
+// ── The reads behind a bar or a number ──
+
+type Graph = 'score' | 'margin'
+const picked = ref<{ from: Graph | 'metals'; bar?: number; title: string; reads: BadgeDoubt[] } | null>(null)
+/** Shows them, or hides them when they were already shown. */
+function show(next: NonNullable<typeof picked.value>) {
+  picked.value = picked.value?.title === next.title ? null : next
+}
+// A server from before this has no doubts.
+const doubts = () => metrics.value?.matcher.doubts ?? []
+const isWrong = (r: BadgeDoubt) => r.predictedMetal !== r.truth.split(' ')[0]
+/** Left of the line all reads of a bar, and right of it only the wrong ones. */
+const readsIn = (graph: Graph, bar: number, line: number) =>
+  doubts().filter((r) => (graph === 'score' ? r.scoreBin : r.marginBin) === bar && (bar < line || isWrong(r)))
+function pick(graph: Graph, bar: number) {
+  const { bars, line } = graph === 'score' ? scores.value : margins.value
+  const name = graph === 'score' ? 'Best match' : 'Lead over the second metal'
+  show({ from: graph, bar, title: `${name}: ${bars[bar].label.toLowerCase()}`, reads: readsIn(graph, bar, line) })
+}
+/** The table of guesses: a row for each true metal, its cells stronger the more of the row they are. */
+const heat = computed(() => {
+  const { confusion } = metrics.value!.matcher
+  return BADGE_METALS.filter((m) => confusion[m]).map((metal) => {
+    const total = Object.values(confusion[metal]).reduce((sum, n) => sum + n, 0)
+    const cells = BADGE_METALS.map((guess) => {
+      const count = confusion[metal][guess] ?? 0
+      // Even one of many has to stand out from an empty cell.
+      return { guess, count, right: guess === metal, strength: count ? Math.round(25 + (60 * count) / total) : 0 }
+    })
+    return { metal, total, cells, rate: Math.round((100 * (confusion[metal][metal] ?? 0)) / total) }
+  })
 })
+const mixUp = (really: string, guess: string) => `Really ${really}, best guess ${guess}`
+function pickMetals(really: string, guess: string) {
+  const reads = doubts().filter((r) => r.truth.split(' ')[0] === really && r.predictedMetal === guess)
+  show({ from: 'metals', title: mixUp(really, guess), reads })
+}
+
+const sureness = (graph: Graph, bins: number[], right: number[], wrong: number[], least: number) => {
+  const line = bins.findIndex((b) => b >= least - 1e-9)
+  return {
+    bars: bins.map((b, i) => ({ label: `From ${b.toFixed(2)}`, counts: [right[i], wrong[i]] as [number, number] })),
+    line,
+    opens: bins.map((_, i) => readsIn(graph, i, line).length > 0),
+    picked: picked.value?.from === graph ? picked.value.bar : undefined,
+  }
+}
 const scores = computed(() => {
   const m = metrics.value!.matcher
-  return sureness(m.scoreBins, m.scoreRight, m.scoreWrong, MATCH_MIN)
+  return sureness('score', m.scoreBins, m.scoreRight, m.scoreWrong, MATCH_MIN)
 })
 const margins = computed(() => {
   const m = metrics.value!.matcher
-  return sureness(m.marginBins, m.marginRight, m.marginWrong, MATCH_MARGIN)
+  return sureness('margin', m.marginBins, m.marginRight, m.marginWrong, MATCH_MARGIN)
 })
 const more = computed((): [string, [string, [string, number][]][]][] => {
   const m = metrics.value!
@@ -491,22 +566,60 @@ summary {
 .scroll {
   overflow-x: auto;
 }
-table {
-  border-collapse: collapse;
+.heat {
+  width: 100%;
+  max-width: 680px;
+  min-width: 480px;
   margin-top: 12px;
+  border-spacing: 4px;
+  table-layout: fixed;
   font-size: 13px;
 }
-th,
-td {
-  padding: 6px 10px;
-  text-align: left;
+.heat th {
+  padding: 4px;
+  font-size: 12px;
+  font-weight: 600;
 }
-td {
-  border: 1px solid color-mix(in oklab, var(--muted) 25%, var(--surface));
+.heat th[scope='row'] {
+  text-align: right;
 }
-.right {
-  font-weight: 800;
+.heat td {
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--cell, var(--muted)) var(--share), var(--empty));
+  --empty: color-mix(in oklab, var(--muted) 9%, var(--surface));
   color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+.heat .right {
+  --cell: #2f8fc4;
+}
+.heat .wrong {
+  --cell: var(--primary);
+}
+.heat .rate {
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.heat button {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  /* The yellow behind it can be bright. */
+  text-shadow: 0 0 4px #000;
+  cursor: pointer;
+}
+.heat button:hover,
+.heat button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--text-strong);
 }
 .lists {
   align-items: flex-start;

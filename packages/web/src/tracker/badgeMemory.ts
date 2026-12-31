@@ -26,7 +26,7 @@ import {
   type MetalMatch,
 } from './badgeReader'
 import type { BadgeRead, Descriptor, Metal, SavedScore } from './types'
-import type { GameMode, Season } from '@season-sprint/shared'
+import { MATCH_MARGIN, MATCH_MIN, type GameMode, type Season } from '@season-sprint/shared'
 
 /** What a metal looks like, from `n` reads or runs. For `source`, see Learning above. */
 interface Template {
@@ -97,8 +97,6 @@ interface UnnamedRead {
 /** The total behind a read that needs its badge, or why there is none. */
 export type ResolvedRead = NamedRead | UnnamedRead
 
-export const MATCH_MIN = 0.9 // a template this similar names the metal…
-export const MATCH_MARGIN = 0.03 // …if no other metal is this close
 export const PENDING_MATCH = 0.9 // an answer is about the same badge as a pending one
 export const CONFIRM_RUNS = 3
 

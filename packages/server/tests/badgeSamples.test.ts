@@ -184,6 +184,22 @@ describe("badgeMetrics", () => {
     expect(m.daily).toEqual([{ day: "2026-12-18", known: 2, auto: 1, prompt: 0, skipped: 1 }]);
   });
 
+  it("lists the reads that were wrong or not sure, without whose they are", () => {
+    const m = badgeMetrics([
+      base,
+      { ...base, id: "wrong", predictedMetal: "Silver" },
+      { ...base, id: "low", predictedScore: 0.63, secondMetal: null, secondScore: null },
+      { ...base, id: "close", secondScore: 0.95 },
+      { ...base, id: "nobody knows", knownLabel: null, predictedScore: 0.63 },
+    ]);
+    expect(m.matcher.doubts.map((d) => [d.id, d.truth, d.scoreBin, d.marginBin])).toEqual([
+      ["wrong", "Bronze 2", 23, 24],
+      ["low", "Bronze 2", 6, null],
+      ["close", "Bronze 2", 23, 2],
+    ]);
+    expect(JSON.stringify(m)).not.toContain("userId");
+  });
+
   it("counts a score on the edge of a bar in that bar", () => {
     const m = badgeMetrics([{ ...base, predictedScore: 0.58, secondScore: 0.29 }]);
     const text = JSON.stringify(m);
