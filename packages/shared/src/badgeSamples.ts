@@ -82,3 +82,63 @@ export interface CountBadgeSamplesAnswer {
 export interface DeleteBadgeSamplesAnswer {
   deleted: number;
 }
+
+/** GET /admin/badge-samples answers a list of these, newest first. Without the picture. */
+export interface BadgeSampleInfo {
+  id: string;
+  /** Tells people apart without saying who they are. */
+  user?: string;
+  mode: string;
+  kind: string;
+  required: number;
+  inRank: number;
+  tierRead: number | null;
+  predictedMetal: string | null;
+  predictedScore: number | null;
+  secondMetal: string | null;
+  secondScore: number | null;
+  knownLabel: string | null;
+  userLabel: string | null;
+  decidedLabel: string | null;
+  captureWidth: number;
+  captureHeight: number;
+  createdAt: string;
+}
+
+/** PATCH /admin/badge-samples/:id answer. */
+export interface ReviewBadgeSampleAnswer {
+  ok: boolean;
+}
+
+/** `rate` is null when there was nothing to count. */
+export interface BadgeRate {
+  hit: number;
+  total: number;
+  rate: number | null;
+}
+
+/** GET /admin/badge-metrics answer. What each number means is in the server's badgeMetrics.ts. */
+export interface BadgeMetrics {
+  days: number;
+  mode: string;
+  totals: { samples: number; users: number; sessions: number; truthSources: Record<string, number> };
+  autoRate: BadgeRate;
+  matcher: {
+    accuracy: BadgeRate;
+    /** By the true metal, and then by the guess. */
+    confusion: Record<string, Record<string, number>>;
+    scoreBins: number[];
+    scoreRight: number[];
+    scoreWrong: number[];
+    marginBins: number[];
+    marginRight: number[];
+    marginWrong: number[];
+  };
+  tier: { accuracy: BadgeRate; missing: BadgeRate };
+  userAnswers: BadgeRate;
+  learning: Record<string, number>;
+  /** Only days with samples. */
+  daily: { day: string; known: number; auto: number; prompt: number; skipped: number }[];
+  resolutions: { key: string; count: number }[];
+  clientVersions: { key: string; count: number }[];
+}

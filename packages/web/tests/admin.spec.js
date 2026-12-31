@@ -7,6 +7,7 @@ vi.mock('@/services/api', () => {
   names.push('SetUserAdmin', 'ListDeletionRequests', 'DismissDeletionRequest')
   names.push('GetAccountToDelete', 'DeleteAccount', 'ListGoneAccounts', 'DeleteGoneAccount')
   names.push('GetDeletionsPause', 'ResumeDeletions', 'GetStats')
+  names.push('ListBadgesToReview', 'GetBadgePicture', 'ReviewBadge', 'GetBadgeMetrics')
   for (const name of names) api[`admin${name}`] = vi.fn()
   return Object.assign(api, { getAuthorizationHeader: async () => 'Bearer t' })
 })
@@ -168,12 +169,12 @@ it("says so when accounts without a sign-in can't be looked up", async () => {
 })
 
 it('shows only the tab in the address, or the stats', async () => {
-  const tabs = ['stats', 'flags', 'users', 'deletions']
+  const tabs = ['stats', 'flags', 'users', 'badges', 'deletions']
   for (const asked of [undefined, 'nonsense', ...tabs]) {
     route.query = { tab: asked }
     page?.stop()
     await open()
-    // Only the four parts have a style: empty, or hidden.
+    // Only the five parts have a style: empty, or hidden.
     const parts = [...(await html()).matchAll(/<div[^>]* style="([^"]*)"/g)].map((m) => m[1] === '')
     expect(parts).toEqual(tabs.map((t) => t === (tabs.includes(asked) ? asked : 'stats')))
   }

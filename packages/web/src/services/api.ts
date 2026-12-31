@@ -40,6 +40,11 @@ import {
   type SetGoalAnswer,
   type SetUserAdminAnswer,
   type UsageStats,
+  type BadgeMetrics,
+  type BadgeSampleInfo,
+  type ReviewBadgeSampleAnswer,
+  type ReviewBadgeSampleInput,
+  ReviewBadgeSampleInputSchema,
   type SetUserOverrideAnswer,
 } from '@season-sprint/shared'
 
@@ -437,6 +442,44 @@ async function adminFetch<T>(
 
 export function adminGetStats(authorizationHeader: Authorization): Promise<UsageStats> {
   return adminFetch('/admin/stats', authorizationHeader)
+}
+
+/** The newest that nobody reviewed yet, at most 200. `kind`: see BadgeSampleKindSchema; without it, all. */
+export function adminListBadgesToReview(kind: string, authorizationHeader: Authorization): Promise<BadgeSampleInfo[]> {
+  const query = new URLSearchParams({ reviewed: 'no', limit: '200', ...(kind ? { kind } : {}) })
+  return adminFetch(`/admin/badge-samples?${query}`, authorizationHeader)
+}
+
+export async function adminGetBadgePicture(id: string, authorizationHeader: Authorization): Promise<Blob> {
+  if (!authorizationHeader) throw withStatus(401, 'Missing authorization header')
+  const response = await fetch(`${requireApiBaseUrl()}/admin/badge-samples/${encodeURIComponent(id)}/image`, {
+    headers: { Authorization: authorizationHeader },
+    signal: giveUp(),
+  })
+  if (!response.ok) throw withStatus(response.status, `Admin request failed: ${response.status}`)
+  return response.blob()
+}
+
+/** What a badge really is, or that it isn't one. Null for both takes the review back. */
+export function adminReviewBadge(
+  id: string,
+  review: ReviewBadgeSampleInput,
+  authorizationHeader: Authorization,
+): Promise<ReviewBadgeSampleAnswer> {
+  return adminFetch(`/admin/badge-samples/${encodeURIComponent(id)}`, authorizationHeader, {
+    method: 'PATCH',
+    body: JSON.stringify(validateBody(ReviewBadgeSampleInputSchema, review)),
+  })
+}
+
+/** `mode`: a game mode, or empty for both. */
+export function adminGetBadgeMetrics(
+  days: number,
+  mode: string,
+  authorizationHeader: Authorization,
+): Promise<BadgeMetrics> {
+  const query = new URLSearchParams({ days: String(days), ...(mode ? { mode } : {}) })
+  return adminFetch(`/admin/badge-metrics?${query}`, authorizationHeader)
 }
 
 export function adminListFlags(authorizationHeader: Authorization): Promise<Flag[]> {

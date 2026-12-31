@@ -10,6 +10,8 @@ import {
 } from "@season-sprint/shared";
 import type {
   AccountToDelete,
+  BadgeMetrics,
+  BadgeSampleInfo,
   ClearUserOverrideAnswer,
   DeleteAccountAnswer,
   DeletionRequestInfo,
@@ -19,6 +21,7 @@ import type {
   DismissDeletionRequestAnswer,
   Flag,
   FoundUser,
+  ReviewBadgeSampleAnswer,
   SetUserAdminAnswer,
   SetUserOverrideAnswer,
   UsageStats,
@@ -270,7 +273,7 @@ admin.get("/badge-samples", async (c) => {
   });
   const tags = new Map<string, string>();
   for (const r of rows) if (!tags.has(r.userId)) tags.set(r.userId, await userTag(r.userId));
-  return c.json(rows.map(({ userId, ...r }) => ({ ...r, user: tags.get(userId) })));
+  return c.json(rows.map(({ userId, ...r }) => ({ ...r, user: tags.get(userId) }))) satisfies Answer<BadgeSampleInfo[]>;
 });
 
 admin.get("/badge-samples/:id/image", async (c) => {
@@ -292,7 +295,7 @@ admin.patch(
     const ok = await c.get("db").reviewBadgeSample(id, reviewInvalid ? null : reviewLabel, !!reviewInvalid);
     if (!ok) return c.text("Not found", 404);
     audit(c, "badgeSample.review", { id, reviewLabel, reviewInvalid: !!reviewInvalid });
-    return c.json({ ok });
+    return c.json({ ok }) satisfies Answer<ReviewBadgeSampleAnswer>;
   }
 );
 
@@ -301,7 +304,7 @@ admin.get("/badge-metrics", async (c) => {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const mode = modeParam(c.req.query("mode"));
   const rows = await c.get("db").listBadgeSamples({ limit: 20000, since, mode });
-  return c.json({ days, mode: mode ?? "all", ...badgeMetrics(rows) });
+  return c.json({ days, mode: mode ?? "all", ...badgeMetrics(rows) }) satisfies Answer<BadgeMetrics>;
 });
 
 export default admin;
