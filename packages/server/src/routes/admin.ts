@@ -36,7 +36,7 @@ import { badgeMetrics } from "../utils/badgeMetrics";
 import { describePause, isStillWanted, mayDelete, resumeDeletions } from "../utils/deletionGuard";
 import { askLedger } from "../utils/deletionLedger";
 import { removeAccount } from "../utils/removeAccount";
-import { usageStats } from "../utils/usageStats";
+import { usageStats, usageStatsWithAdmins } from "../utils/usageStats";
 import { usageCounts } from "../utils/usageCounts";
 import { deleteGoneAccount, findGoneAccounts } from "../utils/goneAccounts";
 
@@ -54,12 +54,16 @@ admin.use("*", limitApiKeys);
 
 // ── Stats ─────────────────────────────────────────────────────────────────
 
+/** ?admins=1: their own use counts too. */
+const withAdmins = (c: Context<Env>) => c.req.query("admins") === "1";
+
 admin.get("/stats", async (c) => {
-  return c.json(await usageStats(c.env.D1, allowlist(c.env))) satisfies Answer<UsageStats>;
+  const count = withAdmins(c) ? usageStatsWithAdmins : usageStats;
+  return c.json(await count(c.env.D1, allowlist(c.env))) satisfies Answer<UsageStats>;
 });
 
 admin.get("/usage", async (c) => {
-  return c.json(await usageCounts(c.env.D1)) satisfies Answer<UsageCounts>;
+  return c.json(await usageCounts(c.env.D1, withAdmins(c))) satisfies Answer<UsageCounts>;
 });
 
 // ── Flags ─────────────────────────────────────────────────────────────────

@@ -49,7 +49,7 @@ it("refuses names it doesn't know and anything extra", async () => {
   expect(await rows()).toEqual([]);
 });
 
-it("leaves out admins and API keys", async () => {
+it("counts admins apart, and API keys not at all", async () => {
   signedIn.userId = "boss";
   expect((await call("/me/usage", { name: "saved-hand" })).status).toBe(204);
   signedIn.userId = "helper";
@@ -62,13 +62,13 @@ it("leaves out admins and API keys", async () => {
   ]);
   const key = await app.request("/me/usage", { method: "POST", headers: { Authorization: "sk_test", "Content-Type": "application/json" }, body: `{"name":"saved-hand"}` }, { D1: d1, ENVIRONMENT: "production" });
   expect(key.status).toBe(403);
-  expect(await rows()).toEqual([]);
+  expect(await rows()).toEqual([{ day: new Date().toISOString().slice(0, 10), name: "admin:saved-hand", n: 2 }]);
 });
 
 it("sums the last 30 days and the 30 before", async () => {
-  for (const n of [0, 29, 30, 59, 60]) await countUse(d1, "tracker-dropped", daysAgo(n));
-  await countUse(d1, "saved-import", daysAgo(3));
-  const { last30, before, since } = await usageCounts(d1, NOW);
+  for (const n of [0, 29, 30, 59, 60]) await countUse(d1, "tracker-dropped", false, daysAgo(n));
+  await countUse(d1, "saved-import", false, daysAgo(3));
+  const { last30, before, since } = await usageCounts(d1, false, NOW);
   expect(last30).toMatchObject({ "tracker-dropped": 2, "saved-import": 1, "saved-hand": 0 });
   expect(before).toMatchObject({ "tracker-dropped": 2, "saved-import": 0 });
   expect(since).toBe("2026-11-01");
@@ -79,4 +79,18 @@ it("shows the totals to admins only", async () => {
   signedIn.userId = "boss";
   const res = await call("/admin/usage");
   expect((await res.json<UsageCounts>()).since).toBeNull();
+});
+
+it("adds what admins did only when asked", async () => {
+  await countUse(d1, "saved-hand", true, daysAgo(40));
+  expect((await usageCounts(d1, false, NOW)).since).toBeNull();
+  await countUse(d1, "saved-hand", false, daysAgo(2));
+  await countUse(d1, "saved-hand", true, daysAgo(1));
+  expect(await usageCounts(d1, false, NOW)).toMatchObject({ last30: { "saved-hand": 1 }, before: { "saved-hand": 0 }, since: "2026-12-29" });
+  expect(await usageCounts(d1, true, NOW)).toMatchObject({ last30: { "saved-hand": 2 }, before: { "saved-hand": 1 }, since: "2026-11-21" });
+
+  signedIn.userId = "boss";
+  await call("/me/usage", { name: "saved-import" });
+  const saved = async (path: string) => (await (await call(path)).json<UsageCounts>()).last30["saved-import"];
+  expect([await saved("/admin/usage"), await saved("/admin/usage?admins=1")]).toEqual([0, 1]);
 });

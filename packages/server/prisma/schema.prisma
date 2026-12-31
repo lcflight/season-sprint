@@ -159,7 +159,7 @@ model DeletionGuard {
 // who: the privacy policy promises that.
 model UsageCount {
   day  String // YYYY-MM-DD, UTC
-  name String
+  name String // "admin:" in front if an admin did it
   n    Int
 
   @@id([day, name])

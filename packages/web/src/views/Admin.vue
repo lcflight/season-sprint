@@ -29,10 +29,13 @@
 
         <!-- Hidden, not removed, so a half-typed form is still there on the way back. -->
         <div v-show="tab === 'stats'" class="card">
-          <h2 class="card-title">Stats</h2>
-          <AdminStats />
+          <div class="stats-head">
+            <h2 class="card-title">Stats</h2>
+            <label><input v-model="withAdmins" type="checkbox" /> Include admin usage</label>
+          </div>
+          <AdminStats :with-admins="withAdmins" />
           <h2 class="card-title used-title">How it's used</h2>
-          <AdminUsage />
+          <AdminUsage :with-admins="withAdmins" />
         </div>
 
         <!-- Global flags -->
@@ -298,6 +301,7 @@ const route = useRoute()
 const tab = computed(() => TABS.find((t) => t.id === route.query.tab)?.id ?? 'stats')
 
 const badgesWaiting = ref(0)
+const withAdmins = ref(false) // in the stats
 
 // undefined while loading, null if that failed.
 const flags = ref<Flag[] | null>()
@@ -505,6 +509,17 @@ watch(
 </script>
 
 <style scoped>
+.stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.stats-head label {
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
 .card-title.used-title {
   margin-top: 28px;
 }

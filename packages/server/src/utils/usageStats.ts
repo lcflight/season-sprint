@@ -10,10 +10,13 @@ const isSmall = (n: number) => n > 0 && n < FEWEST;
 /** Null if one of the parts is small. All of them, as the rest would give it away. */
 const unlessSmall = <T extends Record<string, number>>(parts: T) => (Object.values(parts).some(isSmall) ? null : parts);
 
-/** Everybody but admins, whose testing isn't use. ?1: the ones by the server's settings. */
+/**
+ * Everybody but admins, whose testing isn't use. ?1: the ones by the server's settings.
+ * Null: with all admins.
+ */
 const PEOPLE = `people AS (
   SELECT "id", "createdAt" FROM "User"
-  WHERE NOT "isAdmin" AND "clerkUserId" NOT IN (SELECT value FROM json_each(?1)))`;
+  WHERE ?1 IS NULL OR (NOT "isAdmin" AND "clerkUserId" NOT IN (SELECT value FROM json_each(?1))))`;
 
 /**
  * Counts how Season Sprint is used, from what is saved anyway. Only totals leave the
@@ -21,12 +24,27 @@ const PEOPLE = `people AS (
  * the privacy policy.
  */
 export async function usageStats(d1: D1Database, admins: Set<string>, now = new Date()): Promise<UsageStats> {
+  return count(d1, JSON.stringify([...admins]), now);
+}
+
+/** The same with admins. What is hidden without them stays hidden: the difference would give it away. */
+export async function usageStatsWithAdmins(d1: D1Database, admins: Set<string>, now = new Date()): Promise<UsageStats> {
+  const [all, without] = await Promise.all([count(d1, null, now), usageStats(d1, admins, now)]);
+  const hidden = Object.entries(without).filter(([, value]) => value === null);
+  return {
+    ...all,
+    ...(Object.fromEntries(hidden) as Partial<UsageStats>),
+    // Admins' accounts can't be deleted.
+    deletionsWaiting: without.deletionsWaiting,
+  };
+}
+
+async function count(d1: D1Database, not: string | null, now: Date): Promise<UsageStats> {
   const today = Math.floor(now.getTime() / 1000 / DAY);
   // Day 0, January 1st 1970, was a Thursday.
   const monday = today - ((today + 3) % 7);
   const firstWeek = (monday - 7 * (WEEKS - 1)) * DAY;
   const time = Math.floor(now.getTime() / 1000);
-  const not = JSON.stringify([...admins]);
 
   const has = (table: string, where = "true") =>
     `count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "${table}" x WHERE x."userId" = p."id" AND ${where}))`;
@@ -66,7 +84,7 @@ export async function usageStats(d1: D1Database, admins: Set<string>, now = new 
     ).bind(not, firstWeek),
     d1.prepare(
       `SELECT count(*) AS "n" FROM "DeletionRequest" d WHERE "deleteAfter" IS NOT NULL
-         AND "clerkUserId" NOT IN (SELECT value FROM json_each(?1))
+         AND "clerkUserId" NOT IN (SELECT value FROM json_each(coalesce(?1, '[]')))
          AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u."clerkUserId" = d."clerkUserId" AND u."isAdmin")`
     ).bind(not),
   ]);

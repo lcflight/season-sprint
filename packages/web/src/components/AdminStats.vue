@@ -58,32 +58,40 @@
         </table>
       </details>
       <p class="note muted">
-        Without admins. Weeks start on Monday, UTC. Past weeks are a bit low: deleted accounts and scores are gone from
-        them, and so are some changes to older scores.
+        {{ withAdmins ? 'With admins.' : 'Without admins.' }} Weeks start on Monday, UTC. Past weeks are a bit low:
+        deleted accounts and scores are gone from them, and so are some changes to older scores.
       </p>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { UsageStats, UsageWeek } from '@season-sprint/shared'
 import { adminGetStats, getAuthorizationHeader } from '@/services/api'
+
+const props = defineProps<{
+  /** Count what admins do, too. */
+  withAdmins?: boolean
+}>()
 
 // undefined while loading, null if that failed.
 const stats = ref<UsageStats | null>()
 
 async function load() {
   stats.value = undefined
+  const { withAdmins } = props
+  let answer = null
   try {
     const header = await getAuthorizationHeader()
     if (!header) throw new Error('Not authenticated')
-    stats.value = await adminGetStats(header)
+    answer = await adminGetStats(withAdmins, header)
   } catch {
-    stats.value = null
+    // Says so on the page.
   }
+  if (withAdmins === props.withAdmins) stats.value = answer // or the other one is on its way
 }
-onMounted(load)
+watch(() => props.withAdmins, load, { immediate: true })
 
 const totals = computed((): [string, number][] => {
   const s = stats.value!

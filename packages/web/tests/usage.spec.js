@@ -117,3 +117,22 @@ it('says nothing without a dropped run, or without the tracker', async () => {
     page.stop()
   }
 })
+
+it('asks again when admins are included, and ignores a late answer from before', async () => {
+  const { nextTick, reactive } = await import('vue')
+  const answers = []
+  api.adminGetUsage.mockReset().mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+  const props = reactive({ withAdmins: false })
+  const page = start({ ...AdminUsage, setup: (_, context) => AdminUsage.setup(props, context) })
+  await tick()
+  props.withAdmins = true
+  await nextTick()
+  await tick()
+  expect(api.adminGetUsage.mock.calls.map(([withAdmins]) => withAdmins)).toEqual([false, true])
+  answers[1]({ since: 'with' })
+  await tick()
+  answers[0]({ since: 'without' })
+  await tick()
+  expect(page.vm.counts.since).toBe('with')
+  page.stop()
+})

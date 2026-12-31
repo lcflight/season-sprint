@@ -24,8 +24,8 @@
         </tbody>
       </table>
       <p class="note muted">
-        Counted since {{ counts.since }}, without admins. "Dropped" is found out on the next visit in the same browser.
-        It includes computers that crashed, and misses people who never came back.
+        Counted since {{ counts.since }}, {{ withAdmins ? 'with' : 'without' }} admins. "Dropped" is found out on the
+        next visit in the same browser. It includes computers that crashed, and misses people who never came back.
       </p>
     </template>
   </div>
@@ -33,23 +33,31 @@
 
 <script setup lang="ts">
 // How often things were used (#355): totals only.
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Counted, UsageCounts } from '@season-sprint/shared'
 import { adminGetUsage, getAuthorizationHeader } from '@/services/api'
+
+const props = defineProps<{
+  /** Count what admins do, too. */
+  withAdmins?: boolean
+}>()
 
 // undefined while loading, null if that failed.
 const counts = ref<UsageCounts | null>()
 async function load() {
   counts.value = undefined
+  const { withAdmins } = props
+  let answer = null
   try {
     const header = await getAuthorizationHeader()
     if (!header) throw new Error('Not authenticated')
-    counts.value = await adminGetUsage(header)
+    answer = await adminGetUsage(withAdmins, header)
   } catch {
-    counts.value = null
+    // Says so on the page.
   }
+  if (withAdmins === props.withAdmins) counts.value = answer // or the other one is on its way
 }
-onMounted(load)
+watch(() => props.withAdmins, load, { immediate: true })
 
 const ENDINGS: [string, Counted][] = [
   ['Stopped by the player', 'tracker-stopped'],

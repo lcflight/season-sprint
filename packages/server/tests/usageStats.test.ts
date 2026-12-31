@@ -8,7 +8,7 @@ vi.mock("@clerk/hono", () => ({
 }));
 import type { UsageStats } from "@season-sprint/shared";
 import { app } from "../src/index";
-import { usageStats } from "../src/utils/usageStats";
+import { usageStats, usageStatsWithAdmins } from "../src/utils/usageStats";
 import { createTestD1 } from "./helpers/d1";
 
 const NOW = new Date("2026-12-31T12:00:00Z"); // a Thursday
@@ -122,4 +122,21 @@ it("refuses everybody else, and API keys", async () => {
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sk_test"))), (b) => b.toString(16).padStart(2, "0")).join("");
   await run(`INSERT INTO "ApiKey" ("id", "name", "keyHash", "keyPrefix", "userId", "updatedAt") VALUES ('k', 'k', ?, 'sk', 'own', ?)`, hash, daysAgo(1));
   expect((await get({ Authorization: "sk_test" })).status).toBe(403);
+});
+
+it("adds admins when asked, but never gives away a hidden number", async () => {
+  await person("boss"); // by the server's settings
+  await person("own", 1, 1);
+  await people(9);
+  const goal = (id: string) => run(`INSERT INTO "Goal" ("userId", "mode", "badge", "updatedAt") VALUES (?, 'ranked', 'Gold 1', ?)`, id, daysAgo(1));
+  for (const id of ["p0", "p1", "p2", "p3", "boss"]) await goal(id); // 4 people: hidden. 5 with the admin.
+  await score("own", "ranked", 1);
+  const all = await usageStatsWithAdmins(d1, new Set(["clerk_boss"]), NOW);
+  expect(await stats()).toMatchObject({ accounts: 9, active7: 0, withGoal: null });
+  expect(all).toMatchObject({ accounts: 11, active7: 1, withGoal: null });
+  expect(all.weeks[11]).toMatchObject({ newAccounts: 1, active: 1 });
+
+  const accounts = async (path: string) =>
+    (await (await app.request(path, {}, { D1: d1, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "clerk_boss,boss" })).json<UsageStats>()).accounts;
+  expect([await accounts("/admin/stats"), await accounts("/admin/stats?admins=1")]).toEqual([9, 11]);
 });
