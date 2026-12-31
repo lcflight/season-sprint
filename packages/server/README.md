@@ -168,7 +168,7 @@ pnpm wrangler d1 time-travel restore season-sprint-dev --bookmark=<the bookmark 
 
 **What a restore does to deleting accounts.** It undoes cancellations and forgets newer
 requests. So the server keeps a second record of who is waiting to be deleted outside the
-database, in the `DeletionLedger` Durable Object, and only deletes an account if both
+database, in a Durable Object (`src/durable-objects/deletionLedger.ts`), and only deletes an account if both
 agree. When the database is behind, it stops all deletions and emails the owner
 (`src/utils/deletionGuard.ts`). Resume them on the Admin page, which shows who changed
 their mind.

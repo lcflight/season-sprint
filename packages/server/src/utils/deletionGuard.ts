@@ -1,6 +1,6 @@
 import type { Env } from "../index";
 import type { DbService } from "../services/db";
-import type { Ledger } from "../durable-objects/DeletionLedger";
+import type { Ledger } from "../durable-objects/deletionLedger";
 import { getAddress } from "../getEmail";
 import { auditAs } from "./audit";
 import { askLedger } from "./deletionLedger";
@@ -10,7 +10,7 @@ import { wait } from "./wait";
 
 // Nobody may lose their account after changing their mind, not even when the database is
 // restored to a moment before they did. So each deletion that people ask for is recorded
-// twice: in the database, and outside it in the DeletionLedger, which a restore leaves
+// twice: in the database, and outside it in a Durable Object (deletionLedger.ts), which a restore leaves
 // alone. An account is only deleted if both agree. If they don't, or if the database is
 // behind on the number of runs, it was probably restored: then all deletions stop until
 // an admin has looked at it.

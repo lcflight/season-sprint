@@ -111,7 +111,10 @@ it('shows that deletions are paused and what resuming does', async () => {
     lost: [{ id: '4', email: 'dora@example.com', deleteAfter: '2027-01-05T00:00:00.000Z' }],
   })
   const vm = await open()
-  const shown = (await html()).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')
+  const shown = (await html())
+    .split(/<[^>]*>/)
+    .join('')
+    .replace(/\s+/g, ' ')
   expect(shown).toMatch(/ann@example.com ?: cancelled their deletion, so they keep/)
   expect(shown).toMatch(/bob@example.com ?: was deleted already/)
   expect(shown).toMatch(/carl@example.com ?: Clerk didn't say/)

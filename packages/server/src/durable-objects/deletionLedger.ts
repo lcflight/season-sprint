@@ -26,24 +26,25 @@ export type LedgerOrder =
   | { do: "mailed"; day: string }
   | { do: "resume"; runs: number };
 
+/** No user has this ID: Clerk's start with "user_". */
+export const LEDGER_NAME = "deletion-ledger";
+
 const EMPTY: Ledger = { runs: null, pausedAt: null, mailedOn: null, wanted: {} };
 
 /**
  * A second record of which accounts are waiting to be deleted, outside the database.
- * Restoring the database undoes cancellations in it, but not here. There is only one.
- * It holds no addresses, and forgets an account once it's deleted or stays.
+ * Restoring the database undoes cancellations in it, but not here. It holds no
+ * addresses, and forgets an account once it's deleted or stays.
+ *
+ * There is only one, kept by the UserStream object called LEDGER_NAME. It isn't a class
+ * of its own because Cloudflare can't make a preview of a change that adds a class.
  */
-export class DeletionLedger implements DurableObject {
-  constructor(private state: DurableObjectState) {}
-
-  async fetch(request: Request): Promise<Response> {
-    const order = await request.json<LedgerOrder>();
-    // From here on it only waits for its own storage, so no other request comes between.
-    const ledger = (await this.state.storage.get<Ledger>("ledger")) ?? structuredClone(EMPTY);
-    const done = apply(ledger, order);
-    if (order.do !== "read") await this.state.storage.put("ledger", ledger);
-    return Response.json({ done, ledger });
-  }
+export async function answerOrder(storage: DurableObjectStorage, order: LedgerOrder): Promise<Response> {
+  // It only waits for its own storage, so no other request comes between.
+  const ledger = (await storage.get<Ledger>("ledger")) ?? structuredClone(EMPTY);
+  const done = apply(ledger, order);
+  if (order.do !== "read") await storage.put("ledger", ledger);
+  return Response.json({ done, ledger });
 }
 
 /** Changes the ledger. Returns false if it refuses. */

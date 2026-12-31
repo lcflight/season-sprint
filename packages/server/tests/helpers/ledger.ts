@@ -1,4 +1,5 @@
-import { DeletionLedger } from "../../src/durable-objects/DeletionLedger";
+import { vi } from "vitest";
+import { UserStream } from "../../src/durable-objects/UserStream";
 
 /** The ledger as on the server, but kept in memory. `down` makes it fail. */
 export function createTestLedger() {
@@ -7,7 +8,9 @@ export function createTestLedger() {
     get: (key: string) => Promise.resolve(structuredClone(kept.get(key))),
     put: (key: string, value: unknown) => Promise.resolve(void kept.set(key, structuredClone(value))),
   };
-  const object = new DeletionLedger({ storage } as unknown as DurableObjectState);
+  vi.stubGlobal("WebSocketRequestResponsePair", vi.fn());
+  const object = new UserStream({ storage, setWebSocketAutoResponse: () => undefined, getWebSockets: () => [] } as unknown as DurableObjectState);
+  vi.unstubAllGlobals();
   // One at a time, as Durable Objects do.
   let last: Promise<unknown> = Promise.resolve();
   const ledger = {

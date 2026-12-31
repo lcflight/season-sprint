@@ -15,10 +15,6 @@
       {
         "name": "USER_STREAM",
         "class_name": "UserStream"
-      },
-      {
-        "name": "DELETION_LEDGER",
-        "class_name": "DeletionLedger"
       }
     ]
   },
@@ -26,10 +22,6 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["UserStream"]
-    },
-    {
-      "tag": "v2",
-      "new_sqlite_classes": ["DeletionLedger"]
     }
   ],
   "compatibility_flags": ["nodejs_compat"],

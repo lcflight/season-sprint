@@ -23,7 +23,7 @@ import type { AccountDeletionAnswer, AccountToDelete, DeleteAccountAnswer, Delet
 import { createTestD1 } from "./helpers/d1";
 import { createTestLedger } from "./helpers/ledger";
 import worker, { app } from "../src/index";
-import type { LedgerOrder } from "../src/durable-objects/DeletionLedger";
+import type { LedgerOrder } from "../src/durable-objects/deletionLedger";
 import { askLedger } from "../src/utils/deletionLedger";
 import { DbService } from "../src/services/db";
 
@@ -94,7 +94,7 @@ const call = async (method: string, path: string, body?: object) =>
       headers: { "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
     }),
-    { D1: d1, DELETION_LEDGER: ledger.namespace, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss" }
+    { D1: d1, USER_STREAM: ledger.namespace, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss" }
   );
 const ask = async (name: string, email = `${name}@example.com`) => (await db.createDeletionRequest(name, email)).id;
 const remove = (id: string, email = "ann@example.com") => call("POST", `${id}/delete-account`, { email });
@@ -154,7 +154,7 @@ describe("a sign-in that still works for a moment", () => {
         headers: { "Content-Type": "application/json", Origin: "http://localhost:8080" },
         body: JSON.stringify(body),
       }),
-      { D1: d1, DELETION_LEDGER: ledger.namespace, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" }
+      { D1: d1, USER_STREAM: ledger.namespace, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" }
     );
   const saveEverything = async () => [
     await as("POST", "/me/records", { date: "2026-12-02", winPoints: 9 }),
@@ -290,7 +290,7 @@ describe("people deleting their own account", () => {
         headers: { "Content-Type": "application/json", ...headers },
         body: body && JSON.stringify(body),
       }),
-      { ...env, D1: d1, DELETION_LEDGER: ledger.namespace }
+      { ...env, D1: d1, USER_STREAM: ledger.namespace }
     );
   const date = async (res: Response) => {
     expect(res.status).toBe(200);
@@ -301,7 +301,7 @@ describe("people deleting their own account", () => {
     clerk.getUser.mockResolvedValue({ primaryEmailAddressId: "e", emailAddresses: [{ id: "e", emailAddress: `${name}@example.com` }] });
     return own("POST", { reason: "bye" });
   };
-  const tellLedger = (order: LedgerOrder) => askLedger({ DELETION_LEDGER: ledger.namespace } as Parameters<typeof askLedger>[0], order);
+  const tellLedger = (order: LedgerOrder) => askLedger({ USER_STREAM: ledger.namespace } as Parameters<typeof askLedger>[0], order);
   /** Makes every waiting period end that long ago, in both records. */
   const endWait = async (msAgo = DAY / 4) => {
     const at = new Date(Date.now() - msAgo).toISOString();
@@ -313,7 +313,7 @@ describe("people deleting their own account", () => {
   const runJob = async () => {
     const work: Promise<unknown>[] = [];
     const ctx = { waitUntil: (w: Promise<unknown>) => work.push(w) } as unknown as ExecutionContext;
-    worker.scheduled({} as ScheduledEvent, { ...env, D1: d1, DELETION_LEDGER: ledger.namespace } as unknown as Parameters<typeof worker.scheduled>[1], ctx);
+    worker.scheduled({} as ScheduledEvent, { ...env, D1: d1, USER_STREAM: ledger.namespace } as unknown as Parameters<typeof worker.scheduled>[1], ctx);
     await Promise.all(work);
   };
   const audits = () => logs.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -482,7 +482,7 @@ describe("people deleting their own account", () => {
     };
     const admin = (path = "", method = "GET", as = "boss") => {
       signedIn.userId = as;
-      return app.fetch(new Request(`https://api.example.test/admin/deletions-pause${path}`, { method }), { ...env, D1: d1, DELETION_LEDGER: ledger.namespace });
+      return app.fetch(new Request(`https://api.example.test/admin/deletions-pause${path}`, { method }), { ...env, D1: d1, USER_STREAM: ledger.namespace });
     };
     const pause = async () => await (await admin()).json<DeletionsPause>();
     const clerkHas = (...names: string[]) => clerk.getUser.mockImplementation((id: string) =>
@@ -744,7 +744,7 @@ describe("people deleting their own account", () => {
         new Request(`https://api.example.test/admin/deletion-requests/${id}/delete-account`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ann@example.com" }),
         }),
-        { ...env, D1: d1, DELETION_LEDGER: ledger.namespace }
+        { ...env, D1: d1, USER_STREAM: ledger.namespace }
       );
       expect(await res.json()).toEqual({ signIn: "deleted", data: "deleted", emailed: true });
     });
