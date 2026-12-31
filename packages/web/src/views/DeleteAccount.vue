@@ -3,30 +3,29 @@ export default { name: 'DeleteAccountView' }
 </script>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth, useClerk } from '@clerk/vue'
-import { requestAccountDeletion, getAuthorizationHeader } from '@/services/api'
+import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
+import DeletionNotice from '@/components/DeletionNotice.vue'
+import { useAccountDeletion } from '@/composables/useAccountDeletion'
+import { getAuthorizationHeader } from '@/services/api'
 import { getClerkUser } from '@/services/clerk'
 
 const checking = ref(true)
 const signedIn = ref(false)
 const accountEmail = ref('')
+const typed = ref('')
 const reason = ref('')
 const submitting = ref(false)
-const submitted = ref(false)
 const error = ref('')
+const { deleteAfter, schedule } = useAccountDeletion()
 
 async function check() {
   signedIn.value = !!(await getAuthorizationHeader())
-  if (signedIn.value) {
-    // Best-effort — only resolves for a real Clerk session, not the local
-    // dev-token bypass. Purely cosmetic (confirms which account you're
-    // about to delete); the server derives the real email from the session
-    // regardless of what's shown here.
-    const user = await getClerkUser({ waitForLoad: false })
-    accountEmail.value = user?.email || ''
-  }
+  // Best effort: there is none without Clerk, on a developer's computer. The server
+  // looks it up itself.
+  accountEmail.value = (signedIn.value && (await getClerkUser({ waitForLoad: false }))?.email) || ''
   checking.value = false
 }
 onMounted(check)
@@ -35,7 +34,10 @@ onMounted(check)
 let clerk: ReturnType<typeof useClerk> | null = null
 try {
   clerk = useClerk()
-  watch(useAuth().userId, check)
+  watch(useAuth().userId, () => {
+    typed.value = ''
+    check()
+  })
 } catch {
   // Clerk not available (e.g. dev mode)
 }
@@ -49,17 +51,29 @@ function signIn() {
   } else router.push('/') // says what's wrong when sign-in can't load
 }
 
+const matches = computed(() => {
+  const address = typed.value.trim().toLowerCase()
+  return !!address && (!accountEmail.value || address === accountEmail.value.trim().toLowerCase())
+})
+
+function explain(e: unknown) {
+  const status = (e as { status?: number } | null)?.status
+  if (status === 401) return "You're signed out. Sign in again to delete your account."
+  if (status === 409) return "This is an admin's account, so it can't be deleted."
+  if (status === 400) return "That isn't your account's email address, or the reason is over 1,000 characters."
+  return "Couldn't reach the server, so we can't tell whether that worked. Try again: that's safe."
+}
+
 async function submit() {
+  if (submitting.value || !matches.value) return
   error.value = ''
   submitting.value = true
   try {
-    // Fetched now, not when the page opened: it's only good for about a minute.
-    const auth = await getAuthorizationHeader()
-    if (!auth) throw new Error("You're signed out. Sign in again to request deletion.")
-    await requestAccountDeletion(reason.value.trim(), auth)
-    submitted.value = true
+    await schedule(typed.value.trim(), reason.value.trim())
+    typed.value = ''
+    reason.value = ''
   } catch (e) {
-    error.value = (e as Error | null)?.message || 'Something went wrong — try again.'
+    error.value = explain(e)
   } finally {
     submitting.value = false
   }
@@ -73,31 +87,34 @@ async function submit() {
       <router-link class="btn-ghost back-link" to="/">Back</router-link>
     </header>
 
-    <section class="delete-card">
+    <!-- When it's going to be deleted, and the button to cancel that. -->
+    <DeletionNotice />
+
+    <section v-if="!deleteAfter" class="delete-card">
       <template v-if="checking">
         <p>Checking sign-in status…</p>
       </template>
 
-      <template v-else-if="submitted">
-        <p class="confirm">
-          Request received. We'll confirm by email and permanently delete your account, season records, and API keys
-          within 30 days.
-        </p>
-      </template>
-
       <template v-else-if="!signedIn">
         <p>
-          Sign in to request deletion of your own account — this confirms it's really you asking, not someone typing in
-          your email address.
+          Sign in to delete your own account — this confirms it's really you asking, not someone typing in your email
+          address.
         </p>
         <button type="button" class="btn-primary sign-in-link" @click="signIn">Sign in</button>
       </template>
 
       <template v-else>
+        <p>This deletes your Season Sprint account and everything in it:</p>
+        <ul class="what">
+          <li>your sign-in and email address</li>
+          <li>all your scores, from every season</li>
+          <li>your goals</li>
+          <li>your API keys</li>
+          <li>badge pictures you shared from the screen tracker</li>
+        </ul>
         <p>
-          Requesting deletion of your Season Sprint account and all associated data — season records and API keys. This
-          can't be undone. Individual records can be deleted anytime from within the app without deleting your whole
-          account.
+          It happens by itself after <strong>{{ DELETION_WAIT_DAYS }} days</strong>. Until then you can keep using your
+          account, and change your mind. After that it can't be undone.
         </p>
 
         <form class="delete-form" @submit.prevent="submit">
@@ -107,14 +124,27 @@ async function submit() {
           </div>
 
           <label class="field">
-            <span>Reason (optional)</span>
-            <textarea v-model="reason" rows="3" placeholder="Optional — helps us improve"></textarea>
+            <span>Type your account's email address to confirm</span>
+            <input
+              v-model="typed"
+              type="text"
+              inputmode="email"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              :disabled="submitting"
+            />
           </label>
 
-          <p v-if="error" class="error">{{ error }}</p>
+          <label class="field">
+            <span>Reason (optional)</span>
+            <textarea v-model="reason" rows="3" maxlength="1000" placeholder="Optional — helps us improve"></textarea>
+          </label>
 
-          <button class="btn-primary" type="submit" :disabled="submitting">
-            {{ submitting ? 'Submitting…' : 'Request deletion' }}
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+          <button class="btn-danger" type="submit" :disabled="submitting || !matches">
+            {{ submitting ? 'One moment…' : 'Delete my account' }}
           </button>
         </form>
       </template>
@@ -173,9 +203,11 @@ async function submit() {
   line-height: 1.5;
 }
 
-.confirm {
-  color: var(--text-strong);
-  font-weight: 700;
+.what {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  color: var(--text);
+  line-height: 1.6;
 }
 
 .sign-in-link {

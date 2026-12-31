@@ -2,6 +2,10 @@
 export default { name: 'PrivacyView' }
 </script>
 
+<script setup lang="ts">
+import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
+</script>
+
 <template>
   <div class="privacy-page">
     <header class="privacy-page-head">
@@ -92,15 +96,15 @@ export default { name: 'PrivacyView' }
       <p> To delete your Season Sprint account and all associated data entirely: </p>
       <ol>
         <li>
-          Sign in and submit the
+          Sign in and fill in the
           <router-link to="/delete-account">account deletion form</router-link>
-          — this confirms the request is really coming from you. Can't sign in anymore? Email
+          — signing in confirms that it's really you. Can't sign in anymore? Email
           <a href="mailto:larthur.creations@gmail.com">larthur.creations@gmail.com</a>
           directly and we'll verify it's your account first.
         </li>
         <li>
-          We'll confirm the request and permanently delete your account, email, season records, goals, and API keys
-          within 30 days.
+          Your account is permanently deleted {{ DELETION_WAIT_DAYS }} days later, with your email, season records,
+          goals, API keys, and shared badge pictures. Until then you can keep using it, and cancel the deletion.
         </li>
       </ol>
       <p>

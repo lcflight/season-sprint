@@ -95,11 +95,22 @@
         <div class="deletion-head">
           <span class="user-email">{{ r.email }}</span>
           <span class="deletion-date">{{ new Date(r.createdAt).toLocaleDateString() }}</span>
-          <button v-if="r.clerkUserId" class="btn-ghost delete-account-open" type="button" @click="deleting = r">
-            Delete account…
-          </button>
-          <button class="btn-ghost" type="button" @click="dismissRequest(r)"> Mark handled </button>
+          <template v-if="!r.deleteAfter || isLate(r)">
+            <button v-if="r.clerkUserId" class="btn-ghost delete-account-open" type="button" @click="deleting = r">
+              Delete account…
+            </button>
+            <button class="btn-ghost" type="button" @click="dismissRequest(r)">
+              {{ r.deleteAfter ? 'Keep account' : 'Mark handled' }}
+            </button>
+          </template>
         </div>
+        <p v-if="isLate(r)" class="admin-error">
+          Should have been deleted after {{ new Date(r.deleteAfter!).toLocaleString() }}, but that keeps failing. An
+          admin's account isn't deleted.
+        </p>
+        <p v-else-if="r.deleteAfter" class="muted">
+          Is deleted by itself after {{ new Date(r.deleteAfter).toLocaleString() }}, unless they cancel it.
+        </p>
         <p v-if="r.clerkUserId" class="muted">
           Account: <span class="mono">{{ r.clerkUserId }}</span>
         </p>
@@ -263,6 +274,10 @@ async function setAdmin(user: FoundUser, box: HTMLInputElement) {
   })
   if (!ok) box.checked = user.isAdmin
 }
+
+/** The server tries every 6 hours, so by now it has failed a few times. */
+const DAY_MS = 24 * 60 * 60 * 1000
+const isLate = (r: DeletionRequestInfo) => !!r.deleteAfter && Date.now() - Date.parse(r.deleteAfter) > DAY_MS
 
 async function loadDeletionRequests() {
   const ok = await run(async () => {

@@ -88,14 +88,16 @@ model UserFlagOverride {
 }
 
 // Submitted by a signed-in person on the /delete-account page. Not linked to a
-// User row: an account that never saved anything has none. An admin deletes the
-// account or dismisses the request on the Admin page (see routes/admin.ts).
+// User row: an account that never saved anything has none. The server deletes the
+// account once deleteAfter has passed (see utils/removeAccount.ts). Without that date,
+// an admin does it or dismisses the request on the Admin page (see routes/admin.ts).
 model DeletionRequest {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   email       String
   clerkUserId String? // who asked: an email can belong to two accounts. Null before migration 0015
   reason      String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
+  deleteAfter DateTime? // null: from before migration 0017, or an old version of the website
 }
 
 // Opt-in World Tour badge samples from the web screen tracker: a small badge
@@ -136,7 +138,7 @@ model BadgeSample {
   @@index([userId, createdAt])
 }
 
-// Accounts an admin deleted (see DbService.deleteAccount). A sign-in keeps working for
+// Accounts that were deleted (see DbService.deleteAccount). A sign-in keeps working for
 // about a minute after Clerk deleted it: this stops a save in that time from making the
 // account again. Rows older than a day are removed with the next deletion.
 model DeletedAccount {

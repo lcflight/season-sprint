@@ -14,12 +14,14 @@ import { secureHeaders } from "hono/secure-headers";
 import { getCachedSeasons, scrapeAndStore } from "./services/seasonScraper";
 import { clerkOrDevToken, refuseApiKeys, resolveAuth } from "./middleware/auth";
 import { getCurrentEmail } from "./getEmail";
+import { deleteDueAccounts } from "./utils/removeAccount";
 import records from "./routes/records";
 import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
 import flags from "./routes/flags";
 import admin from "./routes/admin";
 import goals from "./routes/goals";
+import accountDeletion from "./routes/accountDeletion";
 import badgeSamples from "./routes/badgeSamples";
 
 interface Bindings {
@@ -130,15 +132,19 @@ app.use("*", resolveAuth);
 app.use("/me/api-keys/*", refuseApiKeys);
 app.use("/me/stream/token", refuseApiKeys);
 app.use("/me/deletion-requests", refuseApiKeys);
+app.use("/me/account-deletion", refuseApiKeys);
 
 // Authenticated routes
 app.route("/me/records", records);
 app.route("/me/api-keys", apiKeys);
 app.route("/me/flags", flags);
 app.route("/me/goals", goals);
+app.route("/me/account-deletion", accountDeletion);
 app.route("/me/badge-samples", badgeSamples);
 app.route("/admin", admin);
 
+// Only for installed apps that still have an old version of the website: it promises
+// that an admin handles this. Now people use /me/account-deletion.
 // Deletion requests — authenticated so the email is derived from the
 // caller's own session, never taken from client input. Otherwise anyone
 // could request deletion of someone else's account just by typing their
@@ -193,5 +199,6 @@ export default {
     ctx: ExecutionContext
   ) {
     ctx.waitUntil(scrapeAndStore(env.D1));
+    ctx.waitUntil(deleteDueAccounts(env, new DbService(env.D1)));
   },
 };

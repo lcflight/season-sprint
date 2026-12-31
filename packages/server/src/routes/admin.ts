@@ -25,7 +25,7 @@ import { requireAdmin, allowlist } from "../middleware/admin";
 import { refuseApiKeys } from "../middleware/auth";
 import { audit } from "../utils/audit";
 import { badgeMetrics } from "../utils/badgeMetrics";
-import { deleteSignIn } from "../utils/deleteSignIn";
+import { removeAccount } from "../utils/removeAccount";
 
 const admin = new Hono<Env>();
 
@@ -127,11 +127,12 @@ async function requestedAccount(c: Context<Env>, id: string) {
   const db = c.get("db");
   const request = await db.getDeletionRequest(id);
   if (!request) return null;
-  const { email, clerkUserId } = request;
-  if (!clerkUserId) return { email, account: null };
+  const { email, clerkUserId, deleteAfter } = request;
+  const waiting = !!deleteAfter && deleteAfter > new Date();
+  if (!clerkUserId) return { email, waiting, account: null };
   const saved = await db.describeAccount(clerkUserId);
   const isAdmin = allowlist(c.env).has(clerkUserId) || !!saved?.isAdmin;
-  return { email, account: { clerkUserId, saved, isAdmin } };
+  return { email, waiting, account: { clerkUserId, saved, isAdmin } };
 }
 
 const UNKNOWN_ACCOUNT = "This request doesn't say which account it's about";
@@ -167,23 +168,14 @@ admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAcc
   if (!found.account) return c.text(UNKNOWN_ACCOUNT, 409);
   const { clerkUserId, isAdmin } = found.account;
   if (isAdmin) return c.text("Admin accounts can't be deleted", 409);
+  if (found.waiting) return c.text("They can still change their mind", 409);
   if (c.req.valid("json").email.toLowerCase() !== found.email.trim().toLowerCase()) {
     return c.text("That isn't the address in the request", 400);
   }
 
-  // The sign-in goes first: if that fails, nothing has changed yet for the person.
-  const signIn = await deleteSignIn(clerkUserId, c.env.CLERK_SECRET_KEY);
-  let data: DeleteAccountAnswer["data"] = "kept";
-  if (signIn !== "failed") {
-    try {
-      data = (await c.get("db").deleteAccount(clerkUserId, id)) ? "deleted" : "missing";
-    } catch (err) {
-      console.error(`[admin] Couldn't delete the data of userId=${clerkUserId}:`, err);
-      data = "failed";
-    }
-  }
-  audit(c, "account.delete", { requestId: id, clerkUserId, signIn, data });
-  return c.json({ signIn, data }) satisfies Answer<DeleteAccountAnswer>;
+  const result = await removeAccount(c.env, c.get("db"), id, clerkUserId);
+  audit(c, "account.delete", { requestId: id, clerkUserId, ...result });
+  return c.json(result) satisfies Answer<DeleteAccountAnswer>;
 });
 
 // ── Badge samples (Badge Lab) ─────────────────────────────────────────────
