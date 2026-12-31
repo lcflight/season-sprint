@@ -27,6 +27,8 @@ import {
   type DeleteRecordAnswer,
   type DeletionRequestInfo,
   type DeletionsPause,
+  type DeleteGoneAccountAnswer,
+  type GoneAccount,
   type DismissDeletionRequestAnswer,
   type Flag,
   type FoundUser,
@@ -322,6 +324,18 @@ export function adminGetDeletionsPause(authorizationHeader: Authorization): Prom
 
 export function adminResumeDeletions(authorizationHeader: Authorization): Promise<DeletionsPause> {
   return adminFetch('/admin/deletions-pause/resume', authorizationHeader, { method: 'POST' })
+}
+
+/** Accounts with data here whose sign-in no longer exists. */
+export function adminListGoneAccounts(authorizationHeader: Authorization): Promise<GoneAccount[]> {
+  return adminFetch('/admin/gone-accounts', authorizationHeader)
+}
+
+export function adminDeleteGoneAccount(
+  id: string,
+  authorizationHeader: Authorization,
+): Promise<DeleteGoneAccountAnswer> {
+  return adminFetch(`/admin/gone-accounts/${encodeURIComponent(id)}/delete`, authorizationHeader, { method: 'POST' })
 }
 
 // ── Badge samples (opt-in, from the screen tracker) ────────────────────────

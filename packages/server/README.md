@@ -175,7 +175,11 @@ their mind.
 
 **What it also undoes, for you to redo:** API keys that were revoked since then work
 again, people who are no longer an admin are one again, and deleted badge pictures are
-back. Accounts deleted since then come back too: delete them again.
+back.
+
+**Accounts deleted since then come back too.** The job that runs every 6 hours deletes
+them again once deletions are resumed, as Clerk no longer has their sign-in. If there are
+more than 3, they wait on the Admin page, and the owner gets an email every day.
 
 **Don't export the live database to a file.** It holds people's email addresses, and the
 privacy policy promises that copies of deleted accounts are gone after 30 days.

@@ -104,3 +104,21 @@ export interface DeleteAccountAnswer {
   /** Whether they were told by email. False too if we can't tell any more. */
   emailed: boolean;
 }
+
+/**
+ * GET /admin/gone-accounts answers a list of these: accounts with data here whose sign-in
+ * no longer exists. A few are deleted by the server itself; more wait for an admin.
+ */
+export interface GoneAccount {
+  id: string;
+  email: string;
+  createdAt: string;
+  scores: number;
+  /** Admin accounts aren't deleted. */
+  isAdmin: boolean;
+}
+
+/** POST /admin/gone-accounts/:id/delete answer. False: the sign-in exists after all. */
+export interface DeleteGoneAccountAnswer {
+  deleted: boolean;
+}

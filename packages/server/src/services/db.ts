@@ -608,6 +608,15 @@ export class DbService {
     return await this.prisma.deletionRequest.findUnique({ where: { id } });
   }
 
+  /** Every account that saved something. */
+  async listAccounts() {
+    const accounts = await this.prisma.user.findMany({
+      select: { id: true, clerkUserId: true, email: true, isAdmin: true, createdAt: true, _count: { select: { records: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    return accounts.map(({ _count, ...account }) => ({ ...account, scores: _count.records }));
+  }
+
   /** An account and how much it holds, or null if it never saved anything. */
   async describeAccount(clerkUserId: string) {
     return await this.prisma.user.findUnique({

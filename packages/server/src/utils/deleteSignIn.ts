@@ -4,7 +4,8 @@ import { inTime } from "./inTime";
 
 const CLERK_TIMEOUT_MS = 10_000;
 
-const isNotFound = (err: unknown) =>
+/** Whether Clerk answered that there is no such user. */
+export const isNotFound = (err: unknown) =>
   typeof err === "object" && err !== null && "status" in err && err.status === 404;
 
 /** Whether somebody still has a user at Clerk, or null if it doesn't say. */

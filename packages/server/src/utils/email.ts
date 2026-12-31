@@ -49,6 +49,16 @@ export const deletionsPaused = (cameBack: number, lost: number): Email => ({
   ],
 });
 
+/** To the owner, too. */
+export const accountsWaiting = (count: number): Email => ({
+  subject: `Season Sprint: ${String(count)} accounts without a sign-in are waiting for you`,
+  body: [
+    `The data of ${String(count)} accounts is still here, but Clerk no longer has their sign-in. That's too many to delete without asking you. It happens after restoring the database, after deleting people at Clerk, or when something is wrong with Clerk.`,
+    "See them and delete their data on the Admin page: https://app.seasonsprint.com/admin",
+    "You get this email every day until there are 3 or fewer.",
+  ],
+});
+
 /**
  * Sends an email through Resend. Never throws: what it's about has happened either way.
  * `key` says which email this is, so trying again never sends it twice. Returns whether
