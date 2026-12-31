@@ -9,6 +9,8 @@ const { account, live, clerk } = await vi.hoisted(async () => ({
   clerk: { user: null },
 }))
 vi.mock('@/services/api', () => account.api)
+const countUse = vi.hoisted(() => vi.fn())
+vi.mock('@/services/usage', () => ({ countUse }))
 vi.mock('@/services/liveUpdates', () => ({
   connectLiveUpdates: async (handlers) => Object.assign(live, handlers, { close: vi.fn() }),
 }))
@@ -640,5 +642,28 @@ describe('live updates (#213)', () => {
     release()
     await settle()
     expect(page.shown()[TODAY]).toBe(140000)
+  })
+})
+
+describe('counting how scores are saved (#355)', () => {
+  it('counts one for each time by hand and one for an import', async () => {
+    const page = await open()
+    countUse.mockClear()
+    await page.addWinPoints(132500)
+    await page.onSaveEdit({ index: page.at(TODAY), date: TODAY, y: 132600 })
+    await page.onImportedRows([
+      { date: '2026-12-01', y: 100 },
+      { date: '2026-12-02', y: 200 },
+    ])
+    await page.removePoint(page.at('2026-12-01'))
+    expect(countUse.mock.calls).toEqual([['saved-hand'], ['saved-hand'], ['saved-import']])
+  })
+
+  it('counts nothing that is not saved', async () => {
+    const page = await open()
+    countUse.mockClear()
+    account.offline = true
+    await page.addWinPoints(132500)
+    expect(countUse).not.toHaveBeenCalled()
   })
 })

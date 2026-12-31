@@ -23,6 +23,15 @@ export function shouldUseAppLayout({ installed, phoneSized }: { installed: boole
   return !!installed && !!phoneSized
 }
 
+/** Opened as an installed app instead of in a browser tab. */
+export function isInstalled(win: Window): boolean {
+  return (
+    !!win.matchMedia?.(INSTALLED_QUERY).matches ||
+    // iOS Home Screen apps on versions without display-mode.
+    (win.navigator as (Navigator & { standalone?: boolean }) | undefined)?.standalone === true
+  )
+}
+
 /** Start following the display mode. Call once, before the app mounts. */
 export function initAppMode(win = typeof window !== 'undefined' ? window : undefined) {
   if (!win?.matchMedia) return
@@ -33,9 +42,7 @@ export function initAppMode(win = typeof window !== 'undefined' ? window : undef
 
   const update = () => {
     isApp.value = shouldUseAppLayout({
-      // navigator.standalone: iOS Home Screen apps on versions without display-mode.
-      installed:
-        forced || installedMq.matches || (win.navigator as Navigator & { standalone?: boolean })?.standalone === true,
+      installed: forced || isInstalled(win),
       phoneSized: phoneMq.matches,
     })
     win.document.documentElement.classList.toggle('app-mode', isApp.value)

@@ -20,8 +20,10 @@ import {
   deleteSharedBadgeSamples,
 } from '@/services/api'
 import { createScoreSync, currentUser, onSavedScores, type ScoreSync, type UnsavedScore } from '@/services/scoreSync'
+import { countUse } from '@/services/usage'
 import { formatDate } from '@/utils/date'
 import { loadTemplateFiles } from '@/tracker/templateFiles'
+import { beginRun, type TrackerRun } from '@/tracker/trackerRuns'
 import { loadSeasonJson } from '@/utils/season'
 import { currentSeasonStart, rankedAnchorFrom } from '@/tracker/rankedAnchor'
 import { createFormatCheck } from '@/tracker/formatCheck'
@@ -238,6 +240,7 @@ interface TrackerWorker extends Omit<Worker, 'postMessage' | 'onmessage'> {
 
 let worker: TrackerWorker | null = null
 let stream: MediaStream | null = null
+let run: TrackerRun | null = null
 let fallbackTimer: ReturnType<typeof setInterval> | null = null
 let video: HTMLVideoElement | null = null
 let lastReadAt = 0
@@ -494,7 +497,9 @@ function checkSent(item: Sending) {
   else delete state.unsaved[mode]
   state.lastSaved = { mode, value, at: Date.now() }
   log(`Saved ${label}${day === today() ? '' : ` for ${day}`}: ${value.toLocaleString()}`)
+  countUse('saved-tracker')
   if (item.run !== sessionId) return
+  run?.saved()
   if (state.notice?.mode === mode) state.notice = null
   // Still the question from before this score: its reading is out of date now.
   if (question?.reading.mode === mode && question.at <= at && promptRead === question) {
@@ -911,7 +916,13 @@ function cleanup() {
 }
 
 export function stop() {
+  finish('tracker-stopped')
+}
+
+function finish(why: Parameters<TrackerRun['end']>[0]) {
   if (state.status === 'idle') return
+  run?.end(why)
+  run = null
   cleanup()
   state.status = 'idle'
   log('Stopped')
@@ -979,7 +990,7 @@ export async function start(options: { stream?: MediaStream } = {}) {
   const stopped = () => stream !== mine // while something was loading
   const track = stream.getVideoTracks()[0]
   state.surface = track.getSettings?.().displaySurface || ''
-  track.addEventListener('ended', () => stop())
+  track.addEventListener('ended', () => finish('tracker-share-ended'))
 
   try {
     const w: TrackerWorker = (worker = new Worker(new URL('../tracker/tracker.worker.ts', import.meta.url), {
@@ -1017,7 +1028,7 @@ export async function start(options: { stream?: MediaStream } = {}) {
       snapshotWaiter?.resolve(m.blob)
       snapshotWaiter = null
     } else if (m.type === 'error') log(`Read error: ${m.message}`)
-    else if (m.type === 'ended') stop()
+    else if (m.type === 'ended') finish('tracker-share-ended')
   }
 
   if (typeof MediaStreamTrackProcessor !== 'undefined') {
@@ -1043,6 +1054,7 @@ export async function start(options: { stream?: MediaStream } = {}) {
     state.path = 'fallback'
   }
   state.status = 'running'
+  run = beginRun()
   state.rankedAnchor = null
   state.worldTourAnchor = null
   sessionId =

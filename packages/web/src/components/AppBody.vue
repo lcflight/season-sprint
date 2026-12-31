@@ -14,6 +14,7 @@
     @skip="skip"
   />
   <template v-else>
+    <TrackerDroppedNotice />
     <router-view />
     <TrackerLaunchPrompt />
     <TrackerBadgePrompt />
@@ -26,6 +27,8 @@ import { useRoute } from 'vue-router'
 import OnboardingPrompt from './OnboardingPrompt.vue'
 import TrackerLaunchPrompt from './TrackerLaunchPrompt.vue'
 import TrackerBadgePrompt from './TrackerBadgePrompt.vue'
+import TrackerDroppedNotice from './TrackerDroppedNotice.vue'
+import { countOpened } from '@/services/usage'
 import { useOnboarding } from '@/composables/useOnboarding'
 import { useFlags } from '@/composables/useFlags'
 import type { GameMode } from '@season-sprint/shared'
@@ -43,6 +46,7 @@ const promptModes = ref<GameMode[]>(['world-tour'])
 const modes = computed(() => promptModes.value)
 
 onMounted(async () => {
+  countOpened()
   // Shares the in-flight request with the app-level load; safe to call again.
   if (!loaded.value) await loadFlags()
   promptModes.value = flags.ranked ? ['world-tour', 'ranked'] : ['world-tour']

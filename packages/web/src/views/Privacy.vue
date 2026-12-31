@@ -69,9 +69,9 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         points graph and pace projections. They're never shown to other users.
       </p>
       <p>
-        We also count how Season Sprint is used, such as how many people saved a score this week, or how many play
-        Ranked. We make these counts ourselves from what's already saved, and look only at the totals, without names,
-        email addresses or anything else that says who you are. Only the developer sees them.
+        We also count how Season Sprint is used, such as how many people saved a score this week, or how often the
+        screen tracker is used. We make these counts ourselves and look only at the totals, without names, email
+        addresses or anything else that says who you are. Only the developer sees them.
       </p>
 
       <h2 class="card-title">Where your data is stored</h2>

@@ -31,6 +31,8 @@
         <div v-show="tab === 'stats'" class="card">
           <h2 class="card-title">Stats</h2>
           <AdminStats />
+          <h2 class="card-title used-title">How it's used</h2>
+          <AdminUsage />
         </div>
 
         <!-- Global flags -->
@@ -263,6 +265,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminBadgeLab from '@/components/AdminBadgeLab.vue'
 import AdminStats from '@/components/AdminStats.vue'
+import AdminUsage from '@/components/AdminUsage.vue'
 import DeleteAccountModal from '@/components/modals/DeleteAccountModal.vue'
 import { useFlags } from '@/composables/useFlags'
 import {
@@ -502,6 +505,9 @@ watch(
 </script>
 
 <style scoped>
+.card-title.used-title {
+  margin-top: 28px;
+}
 .admin {
   max-width: 1080px;
   margin: 0 auto;
