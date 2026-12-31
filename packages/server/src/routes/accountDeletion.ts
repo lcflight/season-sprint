@@ -4,8 +4,9 @@ import { DELETION_WAIT_DAYS, ScheduleDeletionInputSchema } from "@season-sprint/
 import type { AccountDeletionAnswer } from "@season-sprint/shared";
 import type { Env } from "../index";
 import type { Answer } from "../utils/answer";
-import { getCurrentEmail, isPlaceholder } from "../getEmail";
+import { getCurrentEmail } from "../getEmail";
 import { isAdmin } from "../middleware/admin";
+import { recentlyVerified } from "../middleware/auth";
 import { audit } from "../utils/audit";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,11 +24,9 @@ accountDeletion.get("/", async (c) => {
 accountDeletion.post("/", zValidator("json", ScheduleDeletionInputSchema), async (c) => {
   const { userId } = c.get("auth");
   if (await isAdmin(c)) return c.text("Admin accounts can't be deleted", 409);
-  const { email: typed, reason } = c.req.valid("json");
+  if (!recentlyVerified(c)) return c.text("Confirm that it's you first", 403);
+  const { reason } = c.req.valid("json");
   const email = await getCurrentEmail(c);
-  if (isPlaceholder(email)) return c.text("Couldn't look up the account's address", 503);
-  if (typed.toLowerCase() !== email.trim().toLowerCase()) return c.text("That isn't the account's address", 400);
-
   const wanted = new Date(Date.now() + DELETION_WAIT_DAYS * DAY_MS);
   const { id, deleteAfter } = await c.get("db").scheduleDeletion(userId, email, wanted, reason);
   audit(c, "account.delete.schedule", { requestId: id, deleteAfter });

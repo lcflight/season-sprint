@@ -3,10 +3,11 @@ import { z } from "zod";
 /** How long somebody can change their mind after deleting their own account. */
 export const DELETION_WAIT_DAYS = 7;
 
-/** POST /me/account-deletion body. */
+/**
+ * POST /me/account-deletion body. The answer is a 403 unless they signed in, or confirmed
+ * that it's them, in the last few minutes.
+ */
 export const ScheduleDeletionInputSchema = z.object({
-  /** The account's address, typed to confirm. It isn't used to find the account. */
-  email: z.string().trim().min(1).max(320),
   reason: z.string().trim().max(1000, "Please keep the reason to 1,000 characters or fewer.").optional(),
 });
 export type ScheduleDeletionInput = z.infer<typeof ScheduleDeletionInputSchema>;

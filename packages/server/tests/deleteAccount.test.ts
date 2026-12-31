@@ -4,10 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const clerk = vi.hoisted(() => ({ getUser: vi.fn(), deleteUser: vi.fn() }));
 vi.mock("@clerk/backend", () => ({ createClerkClient: () => ({ users: clerk }) }));
-const signedIn = vi.hoisted(() => ({ userId: "boss" }));
+// minutes: since they last typed their password or a code; null if the token doesn't say.
+const signedIn = vi.hoisted((): { userId: string; minutes: number | null } => ({ userId: "boss", minutes: 0 }));
 vi.mock("@clerk/hono", () => ({
   clerkMiddleware: () => (_: unknown, next: () => Promise<void>) => next(),
-  getAuth: () => ({ tokenType: "session_token", isAuthenticated: true, ...signedIn }),
+  getAuth: () => ({
+    tokenType: "session_token",
+    isAuthenticated: true,
+    userId: signedIn.userId,
+    // As Clerk's: true if it's less than that long ago.
+    has: ({ reverification: r }: { reverification: { level: string; afterMinutes: number } }) =>
+      r.level === "first_factor" && signedIn.minutes !== null && signedIn.minutes < r.afterMinutes,
+  }),
 }));
 vi.mock("../src/services/seasonScraper", () => ({ scrapeAndStore: () => Promise.resolve(), getCachedSeasons: vi.fn() }));
 import type { AccountDeletionAnswer, AccountToDelete, DeleteAccountAnswer } from "@season-sprint/shared";
@@ -58,6 +66,7 @@ beforeEach(async () => {
   d1 = await createTestD1();
   db = new DbService(d1);
   signedIn.userId = "boss";
+  signedIn.minutes = 0;
   clerk.getUser.mockReset().mockRejectedValue(new Error("down"));
   clerk.deleteUser.mockReset().mockResolvedValue({});
   logs = [];
@@ -291,7 +300,7 @@ describe("people deleting their own account", () => {
   const start = (name = "ann") => {
     signedIn.userId = name;
     clerk.getUser.mockResolvedValue({ primaryEmailAddressId: "e", emailAddresses: [{ id: "e", emailAddress: `${name}@example.com` }] });
-    return own("POST", { email: ` ${name.toUpperCase()}@example.com `, reason: "bye" });
+    return own("POST", { reason: "bye" });
   };
   /** Makes every waiting period end that long ago. */
   const endWait = (msAgo = DAY / 4) =>
@@ -410,18 +419,25 @@ describe("people deleting their own account", () => {
     expect(await requests()).toEqual(["ann"]); // stays, for an admin to see
   });
 
-  it("wants the account's own address, and a session", async () => {
-    await start("ann");
-    await own("DELETE");
-    for (const email of ["bob@example.com", "ann", ""]) expect((await own("POST", { email })).status).toBe(400);
-    clerk.getUser.mockRejectedValue(new Error("down"));
-    signedIn.userId = "carl"; // never saved anything, so the address isn't known here either
-    expect((await own("POST", { email: "carl@unknown.local" })).status).toBe(503);
+  it("has to know that it's them, but not to cancel it", async () => {
+    for (const minutes of [10, 600, null]) {
+      signedIn.minutes = minutes;
+      expect((await start()).status).toBe(403);
+    }
+    expect(await requests()).toEqual([]);
+    signedIn.minutes = 9;
+    expect(await date(await start())).not.toBeNull();
+    signedIn.minutes = 600;
+    expect(await date(await own("DELETE"))).toBeNull();
+    expect(await requests()).toEqual([]);
+  });
+
+  it("wants a session, not an API key", async () => {
     const key = "sk_test";
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))), (b) => b.toString(16).padStart(2, "0")).join("");
     await d1.prepare(`UPDATE "ApiKey" SET "keyHash" = ? WHERE "id" = 'k-ann'`).bind(hash).run();
     for (const method of ["GET", "DELETE"]) expect((await own(method, undefined, { Authorization: key })).status).toBe(403);
-    expect((await own("POST", { email: "ann@example.com" }, { Authorization: key })).status).toBe(403);
+    expect((await own("POST", {}, { Authorization: key })).status).toBe(403);
     expect(await requests()).toEqual([]);
   });
 

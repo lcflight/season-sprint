@@ -1,6 +1,6 @@
 import { clerkMiddleware, getAuth } from "@clerk/hono";
 import type { Env } from "../index";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { hashApiKey, isApiKey } from "../utils/apiKey";
 
 /**
@@ -76,6 +76,16 @@ export const resolveAuth: MiddlewareHandler<Env> = async (c, next) => {
   c.set("auth", { userId: auth.userId });
   return next();
 };
+
+const RECENT_MINUTES = 10;
+
+/**
+ * Whether they typed their password or a code from their email in the last few minutes,
+ * so it isn't just somebody at a computer that was left signed in.
+ */
+export const recentlyVerified = (c: Context<Env>): boolean =>
+  (devTokenEnabled(c) && c.req.header("Authorization") === c.env.DEV_AUTH_TOKEN) ||
+  getAuth(c).has({ reverification: { level: "first_factor", afterMinutes: RECENT_MINUTES } });
 
 /** For what only the signed-in person may do, not a script holding their key. */
 export const refuseApiKeys: MiddlewareHandler<Env> = async (c, next) => {
