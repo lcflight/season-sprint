@@ -10,7 +10,8 @@ vi.mock('@/services/api', () => {
   for (const name of names) api[`admin${name}`] = vi.fn()
   return Object.assign(api, { getAuthorizationHeader: async () => 'Bearer t' })
 })
-vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
+const route = vi.hoisted(() => ({ query: {} }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }), useRoute: () => route }))
 import { useFlags } from '@/composables/useFlags'
 import Admin from '@/views/Admin.vue'
 import { start } from './helpers/component'
@@ -20,6 +21,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve))
 let page
 beforeEach(() => {
   vi.clearAllMocks()
+  route.query = {}
   api.adminListFlags.mockResolvedValue([{ key: 'maintenance', description: '', enabledGlobally: false }])
   api.adminListDeletionRequests.mockResolvedValue([])
   api.adminGetDeletionsPause.mockResolvedValue({ pausedAt: null, cameBack: [], lost: [] })
@@ -163,4 +165,34 @@ it("says so when accounts without a sign-in can't be looked up", async () => {
   api.adminListGoneAccounts.mockImplementation(down)
   await open()
   expect(await html()).toContain("Couldn't load.")
+})
+
+it('shows only the tab in the address, or the stats', async () => {
+  const tabs = ['stats', 'flags', 'users', 'deletions']
+  for (const asked of [undefined, 'nonsense', ...tabs]) {
+    route.query = { tab: asked }
+    page?.stop()
+    await open()
+    // Only the four parts have a style: empty, or hidden.
+    const parts = [...(await html()).matchAll(/<div[^>]* style="([^"]*)"/g)].map((m) => m[1] === '')
+    expect(parts).toEqual(tabs.map((t) => t === (tabs.includes(asked) ? asked : 'stats')))
+  }
+})
+
+it('marks the deletions when something there needs an admin, or could not be checked', async () => {
+  const request = { id: 'r', email: 'ann@example.com', clerkUserId: 'user_1', createdAt: '2026-12-01T00:00:00Z' }
+  const inDays = (n) => new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString()
+  const marked = async (name, answer) => {
+    if (name) api[name].mockImplementationOnce(answer === down ? down : async () => answer)
+    page?.stop()
+    return (await open()).deletionsNeedYou
+  }
+  expect(await marked()).toBe(false)
+  expect(await marked('adminListDeletionRequests', [{ ...request, deleteAfter: inDays(3) }])).toBe(false) // by itself
+  expect(await marked('adminListDeletionRequests', [{ ...request, deleteAfter: inDays(-2) }])).toBe(true)
+  expect(await marked('adminListDeletionRequests', [{ ...request, deleteAfter: null }])).toBe(true)
+  expect(await marked('adminGetDeletionsPause', { pausedAt: inDays(-1), cameBack: [], lost: [] })).toBe(true)
+  expect(await marked('adminListGoneAccounts', [{ ...request, scores: 1, isAdmin: false }])).toBe(true)
+  for (const name of ['adminListDeletionRequests', 'adminGetDeletionsPause', 'adminListGoneAccounts'])
+    expect(await marked(name, down)).toBe(true)
 })

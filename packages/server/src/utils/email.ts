@@ -44,7 +44,7 @@ export const deletionsPaused = (cameBack: number, lost: number): Email => ({
   body: [
     "The database doesn't match the record that is kept outside it. That happens when it's restored to an earlier moment. No account is deleted until you resume deletions. You get this email every day until then.",
     `Deletion requests that came back after they were cancelled or done: ${String(cameBack)}. Requests that were lost: ${String(lost)}.`,
-    "See them and resume deletions on the Admin page: https://app.seasonsprint.com/admin",
+    "See them and resume deletions on the Admin page: https://app.seasonsprint.com/admin?tab=deletions",
     "A restore undoes more than that. Check these yourself: API keys that were revoked since then work again, people who are no longer an admin are one again, and badge pictures that were deleted are back.",
   ],
 });
@@ -54,7 +54,7 @@ export const accountsWaiting = (count: number): Email => ({
   subject: `Season Sprint: ${String(count)} accounts without a sign-in are waiting for you`,
   body: [
     `The data of ${String(count)} accounts is still here, but Clerk no longer has their sign-in. That's too many to delete without asking you. It happens after restoring the database, after deleting people at Clerk, or when something is wrong with Clerk.`,
-    "See them and delete their data on the Admin page: https://app.seasonsprint.com/admin",
+    "See them and delete their data on the Admin page: https://app.seasonsprint.com/admin?tab=deletions",
     "You get this email every day until there are 3 or fewer.",
   ],
 });
