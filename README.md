@@ -5,8 +5,8 @@ Tour fans (win points before Season 12) and Ranked score over a season and shows
 how you're pacing toward a goal rank, with rank bands, projection lines and a
 required-vs-earned pace graph. Your data syncs live between your devices, and on a
 phone the website can be added to the Home Screen like an app. On a computer, a
-tracker in the website (still behind a feature flag) can read your score off a
-shared screen while you play.
+tracker in the website (beta) can read your score off a shared screen while you
+play.
 
 Live at **https://app.seasonsprint.com** (marketing site:
 **https://www.seasonsprint.com**).
