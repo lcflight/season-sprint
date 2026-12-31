@@ -13,6 +13,8 @@ import type {
   ClearUserOverrideAnswer,
   DeleteAccountAnswer,
   DeletionRequestInfo,
+  DeleteGoneAccountAnswer,
+  GoneAccount,
   DismissDeletionRequestAnswer,
   Flag,
   FoundUser,
@@ -26,6 +28,7 @@ import { refuseApiKeys } from "../middleware/auth";
 import { audit } from "../utils/audit";
 import { badgeMetrics } from "../utils/badgeMetrics";
 import { removeAccount } from "../utils/removeAccount";
+import { deleteGoneAccount, findGoneAccounts } from "../utils/goneAccounts";
 
 const admin = new Hono<Env>();
 
@@ -176,6 +179,25 @@ admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAcc
   const result = await removeAccount(c.env, c.get("db"), { id, email: found.email }, clerkUserId);
   audit(c, "account.delete", { requestId: id, clerkUserId, ...result });
   return c.json(result) satisfies Answer<DeleteAccountAnswer>;
+});
+
+// ── Accounts whose sign-in is gone ────────────────────────────────────────
+
+admin.get("/gone-accounts", async (c) => {
+  const gone = await findGoneAccounts(c.env, c.get("db"));
+  return c.json(
+    gone.map(({ id, email, createdAt, scores, isAdmin }) => ({ id, email, createdAt, scores, isAdmin }))
+  ) satisfies Answer<GoneAccount[]>;
+});
+
+admin.post("/gone-accounts/:id/delete", async (c) => {
+  const db = c.get("db");
+  const account = (await findGoneAccounts(c.env, db)).find((a) => a.id === c.req.param("id"));
+  if (!account) return c.json({ deleted: false }) satisfies Answer<DeleteGoneAccountAnswer>;
+  if (account.isAdmin) return c.text("Admin accounts can't be deleted", 409);
+  const deleted = await deleteGoneAccount(c.env, db, account.clerkUserId);
+  audit(c, "account.deleteGone", { clerkUserId: account.clerkUserId, deleted });
+  return c.json({ deleted }) satisfies Answer<DeleteGoneAccountAnswer>;
 });
 
 // ── Badge samples (Badge Lab) ─────────────────────────────────────────────

@@ -26,6 +26,8 @@ import {
   type DeleteBadgeSamplesAnswer,
   type DeleteRecordAnswer,
   type DeletionRequestInfo,
+  type DeleteGoneAccountAnswer,
+  type GoneAccount,
   type DismissDeletionRequestAnswer,
   type Flag,
   type FoundUser,
@@ -312,6 +314,18 @@ export async function adminDeleteAccount(
     method: 'POST',
     body: JSON.stringify(validateBody(DeleteAccountInputSchema, { email })),
   })
+}
+
+/** Accounts with data here whose sign-in no longer exists. */
+export function adminListGoneAccounts(authorizationHeader: Authorization): Promise<GoneAccount[]> {
+  return adminFetch('/admin/gone-accounts', authorizationHeader)
+}
+
+export function adminDeleteGoneAccount(
+  id: string,
+  authorizationHeader: Authorization,
+): Promise<DeleteGoneAccountAnswer> {
+  return adminFetch(`/admin/gone-accounts/${encodeURIComponent(id)}/delete`, authorizationHeader, { method: 'POST' })
 }
 
 // ── Badge samples (opt-in, from the screen tracker) ────────────────────────

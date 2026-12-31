@@ -5,7 +5,7 @@ const api = vi.hoisted(() => ({}))
 vi.mock('@/services/api', () => {
   const names = ['ListFlags', 'CreateFlag', 'ToggleFlag', 'SearchUsers', 'SetUserOverride', 'ClearUserOverride']
   names.push('SetUserAdmin', 'ListDeletionRequests', 'DismissDeletionRequest')
-  names.push('GetAccountToDelete', 'DeleteAccount')
+  names.push('GetAccountToDelete', 'DeleteAccount', 'ListGoneAccounts', 'DeleteGoneAccount')
   for (const name of names) api[`admin${name}`] = vi.fn()
   return Object.assign(api, { getAuthorizationHeader: async () => 'Bearer t' })
 })
@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.adminListFlags.mockResolvedValue([{ key: 'maintenance', description: '', enabledGlobally: false }])
   api.adminListDeletionRequests.mockResolvedValue([])
+  api.adminListGoneAccounts.mockResolvedValue([])
   useFlags().isAdmin.value = true
 })
 afterEach(() => page.stop())
@@ -93,4 +94,32 @@ it('only says there are no deletion requests when it knows', async () => {
   await vm.loadDeletionRequests()
   expect(await html()).toContain('No pending requests.')
   expect(await html()).not.toContain("Couldn't load.")
+})
+
+it('shows accounts without a sign-in only if there are any, and deletes one', async () => {
+  await open()
+  expect(await html()).not.toContain('Accounts without a sign-in')
+  page.stop()
+  const ann = { id: 'a', email: 'ann@example.com', createdAt: '2026-12-01T00:00:00.000Z', scores: 1, isAdmin: false }
+  api.adminListGoneAccounts.mockResolvedValue([ann, { ...ann, id: 'b', email: 'boss@example.com', isAdmin: true }])
+  const vm = await open()
+  expect(await html()).toContain('ann@example.com')
+  expect((await html()).split('Delete data…').length).toBe(2) // not for the admin
+  expect(await html()).not.toContain('Delete for good')
+  vm.confirming = 'a'
+  expect(await html()).toContain('Delete for good')
+
+  api.adminDeleteGoneAccount.mockImplementationOnce(down)
+  await vm.deleteGone(ann)
+  expect([vm.goneAccounts.length, vm.error, vm.deletingGone]).toEqual([2, 'Request failed: 500', false])
+  api.adminDeleteGoneAccount.mockResolvedValue({ deleted: true })
+  await vm.deleteGone(ann)
+  expect(api.adminDeleteGoneAccount).toHaveBeenLastCalledWith('a', 'Bearer t')
+  expect([vm.goneAccounts.map((a) => a.id), vm.error]).toEqual([['b'], ''])
+})
+
+it("says so when accounts without a sign-in can't be looked up", async () => {
+  api.adminListGoneAccounts.mockImplementation(down)
+  await open()
+  expect(await html()).toContain("Couldn't load.")
 })

@@ -88,6 +88,39 @@
       <p v-if="searched && !users.length" class="muted">No users found.</p>
     </div>
 
+    <!-- Accounts whose sign-in is gone. Usually none, so nothing to show. -->
+    <div v-if="goneAccounts === null || goneAccounts?.length" class="card">
+      <h2 class="card-title">Accounts without a sign-in</h2>
+      <p class="muted">
+        These people can't sign in any more, but their data is still here. That happens after the database was restored,
+        or when somebody was deleted at Clerk. The server deletes up to 3 by itself every 6 hours. If there are more,
+        check first that nothing is wrong with Clerk.
+      </p>
+      <div v-for="a in goneAccounts" :key="a.id" class="deletion-row">
+        <div class="deletion-head">
+          <span class="user-email">{{ a.email }}</span>
+          <span class="deletion-date">
+            Since {{ new Date(a.createdAt).toLocaleDateString() }}, {{ a.scores }}
+            {{ a.scores === 1 ? 'score' : 'scores' }}
+          </span>
+          <span v-if="a.isAdmin" class="muted">Admin: isn't deleted</span>
+          <template v-else-if="confirming === a.id">
+            <button class="btn-ghost" type="button" :disabled="deletingGone" @click="deleteGone(a)">
+              Delete for good
+            </button>
+            <button class="btn-ghost" type="button" :disabled="deletingGone" @click="confirming = ''">Cancel</button>
+          </template>
+          <button v-else class="btn-ghost" type="button" :disabled="deletingGone" @click="confirming = a.id">
+            Delete data…
+          </button>
+        </div>
+      </div>
+      <p v-if="goneAccounts === null" class="muted">
+        Couldn't load.
+        <button class="btn-ghost" type="button" @click="loadGoneAccounts">Try again</button>
+      </p>
+    </div>
+
     <!-- Deletion requests -->
     <div class="card">
       <h2 class="card-title">Deletion requests</h2>
@@ -157,8 +190,10 @@ import {
   adminSetUserAdmin,
   adminListDeletionRequests,
   adminDismissDeletionRequest,
+  adminListGoneAccounts,
+  adminDeleteGoneAccount,
 } from '@/services/api'
-import type { DeletionRequestInfo, Flag, FoundUser } from '@season-sprint/shared'
+import type { DeletionRequestInfo, Flag, FoundUser, GoneAccount } from '@season-sprint/shared'
 
 // undefined while loading, null if that failed.
 const flags = ref<Flag[] | null>()
@@ -171,6 +206,10 @@ const error = ref('')
 const deletionRequests = ref<DeletionRequestInfo[] | null>()
 // The request whose account is about to be deleted.
 const deleting = ref<DeletionRequestInfo | null>(null)
+const goneAccounts = ref<GoneAccount[] | null>()
+// The one whose button was pressed once.
+const confirming = ref('')
+const deletingGone = ref(false)
 const emptyText = (list: unknown[] | null | undefined, none: string) =>
   list ? none : list === null ? "Couldn't load." : 'Loading…'
 
@@ -298,6 +337,25 @@ function forgetRequests(clerkUserId: string | null) {
   deletionRequests.value = deletionRequests.value!.filter((r) => r.clerkUserId !== clerkUserId)
 }
 
+async function loadGoneAccounts() {
+  try {
+    goneAccounts.value = await adminListGoneAccounts(await auth())
+  } catch {
+    goneAccounts.value = null // the card says so
+  }
+}
+
+async function deleteGone(account: GoneAccount) {
+  deletingGone.value = true
+  await run(async () => {
+    const { deleted } = await adminDeleteGoneAccount(account.id, await auth())
+    goneAccounts.value = goneAccounts.value!.filter((a) => a.id !== account.id)
+    if (!deleted) throw new Error(`Nothing was deleted for ${account.email}: they can sign in, or it was already gone.`)
+  })
+  deletingGone.value = false
+  confirming.value = ''
+}
+
 // The flags, and with them who is an admin, may come in after the page has opened.
 watch(
   isAdmin,
@@ -305,6 +363,7 @@ watch(
     if (!yes) return
     loadFlags()
     loadDeletionRequests()
+    loadGoneAccounts()
   },
   { immediate: true },
 )

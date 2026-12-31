@@ -166,6 +166,11 @@ overwrites it: everything saved since then is lost.
 pnpm wrangler d1 time-travel restore season-sprint-dev --bookmark=<the bookmark from step 5>
 ```
 
+Accounts deleted since then come back too. The job that runs every 6 hours deletes them
+again, as Clerk no longer has their sign-in. If there are more than 3, they wait on the
+Admin page. Look there at the deletion requests as well: somebody who cancelled after the
+restore point has their old date back.
+
 **Don't export the live database to a file.** It holds people's email addresses, and the
 privacy policy promises that copies of deleted accounts are gone after 30 days.
 Cloudflare drops its own history by then; nothing does that for a file.

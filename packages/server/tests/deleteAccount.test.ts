@@ -2,7 +2,7 @@
 // after a waiting period (#350).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const clerk = vi.hoisted(() => ({ getUser: vi.fn(), deleteUser: vi.fn() }));
+const clerk = vi.hoisted(() => ({ getUser: vi.fn(), deleteUser: vi.fn(), getUserList: vi.fn() }));
 vi.mock("@clerk/backend", () => ({ createClerkClient: () => ({ users: clerk }) }));
 // minutes: since they last typed their password or a code; null if the token doesn't say.
 const signedIn = vi.hoisted((): { userId: string; minutes: number | null } => ({ userId: "boss", minutes: 0 }));
@@ -41,6 +41,16 @@ const rowsOf = async (userId: string) => {
   return rows;
 };
 
+/** Clerk's answers to "which of these exist?" and "who is this?". */
+const clerkHasAllBut = (...gone: string[]) => {
+  clerk.getUserList.mockReset().mockImplementation(({ userId }: { userId: string[] }) =>
+    Promise.resolve({ data: userId.filter((id) => !gone.includes(id)).map((id) => ({ id })) }));
+  if (gone.length) {
+    clerk.getUser.mockImplementation((id: string) =>
+      gone.includes(id) ? Promise.reject(Object.assign(new Error("Not Found"), { status: 404 })) : Promise.resolve({ emailAddresses: [] }));
+  }
+};
+
 let d1: D1Database;
 let db: DbService;
 let logs: string[];
@@ -59,6 +69,7 @@ async function makeAccount(name: string) {
     d1.prepare(`INSERT INTO "BadgeSample" ("id", "userId", "kind", "image", "imageType", "required", "inRank", "templateSource", "learnEvent", "captureWidth", "captureHeight", "sessionId") VALUES (?, ?, 'known', 'x', 'image/png', 1, 1, 'none', 'none', 1, 1, 's')`).bind(`b-${name}`, ids[name]),
   ]);
 }
+const accounts = async () => (await d1.prepare('SELECT "clerkUserId" AS id FROM "User" ORDER BY 1').all()).results.map((u) => u.id);
 const ONE_OF_EACH = { ApiKey: 1, BadgeSample: 1, Goal: 1, Record: 1, UserFlagOverride: 1 };
 const NOTHING = { ApiKey: 0, BadgeSample: 0, Goal: 0, Record: 0, UserFlagOverride: 0 };
 
@@ -69,6 +80,7 @@ beforeEach(async () => {
   signedIn.minutes = 0;
   clerk.getUser.mockReset().mockRejectedValue(new Error("down"));
   clerk.deleteUser.mockReset().mockResolvedValue({});
+  clerkHasAllBut();
   logs = [];
   vi.spyOn(console, "log").mockImplementation((line: string) => void logs.push(line));
   vi.spyOn(console, "error").mockImplementation((...line: unknown[]) => void logs.push(line.join(" ")));
@@ -157,7 +169,6 @@ describe("a sign-in that still works for a moment", () => {
     await as("POST", "/me/api-keys", { name: "k" }),
     await as("POST", "/me/deletion-requests", {}),
   ];
-  const accounts = async () => (await d1.prepare('SELECT "clerkUserId" AS id FROM "User" ORDER BY 1').all()).results.map((u) => u.id);
 
   it.each(["ann", "carl"])("doesn't bring the account back (%s)", async (name) => {
     await remove(await ask(name), `${name}@example.com`);
@@ -452,6 +463,65 @@ describe("people deleting their own account", () => {
       .bind(hoursAgo(25), hoursAgo(23)).run();
     await runJob();
     expect(await left()).toEqual(["recent"]);
+  });
+
+  describe("accounts whose sign-in is gone, as after restoring the database", () => {
+    const admin = (path: string, method = "GET", as = "boss") => {
+      signedIn.userId = as;
+      return app.fetch(new Request(`https://api.example.test/admin/gone-accounts${path}`, { method }), { ...env, D1: d1 });
+    };
+
+    it("are deleted, and nobody else's", async () => {
+      clerkHasAllBut("ann");
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+      expect(await rowsOf(ids.bob)).toEqual(ONE_OF_EACH);
+      expect(await accounts()).toEqual(["bob"]);
+      expect(clerk.deleteUser).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["Clerk is down", () => { clerk.getUserList.mockRejectedValue(new Error("down")); }],
+      ["Clerk knows nobody, as with a wrong key", () => { clerkHasAllBut("ann", "bob"); }],
+      ["Clerk then finds the account", () => { clerk.getUser.mockResolvedValue({}); }],
+      ["Clerk then fails", () => { clerk.getUser.mockRejectedValue(Object.assign(new Error("busy"), { status: 429 })); }],
+    ])("are kept when %s", async (_, change) => {
+      clerkHasAllBut("ann");
+      change();
+      await runJob();
+      expect(await accounts()).toEqual(["ann", "bob"]);
+    });
+
+    it("are kept when they're an admin's", async () => {
+      clerkHasAllBut("ann");
+      await d1.exec(`UPDATE "User" SET "isAdmin" = 1 WHERE "clerkUserId" = 'ann'`);
+      await runJob();
+      expect(await accounts()).toEqual(["ann", "bob"]);
+      expect((await admin(`/${ids.ann}/delete`, "POST")).status).toBe(409);
+    });
+
+    it("wait for an admin if there are more than 3", async () => {
+      const gone = ["ann", "carl", "dora", "eve"];
+      for (const name of gone.slice(1)) await makeAccount(name);
+      clerkHasAllBut(...gone);
+      await runJob();
+      expect(await accounts()).toEqual(["ann", "bob", "carl", "dora", "eve"]);
+      expect(logs.join("\n")).toContain('"refused":"too many","count":4');
+
+      const listed: { id: string; email: string; scores: number }[] = await (await admin("")).json();
+      expect(listed.map((a) => a.email).sort()).toEqual(gone.map((name) => `${name}@example.com`));
+      expect(JSON.stringify(listed)).not.toContain("clerkUserId");
+      expect(await (await admin(`/${ids.eve}/delete`, "POST")).json()).toEqual({ deleted: true });
+      expect(await (await admin(`/${ids.bob}/delete`, "POST")).json()).toEqual({ deleted: false }); // can sign in
+      expect(await accounts()).toEqual(["ann", "bob", "carl", "dora"]);
+      await runJob(); // 3 left
+      expect(await accounts()).toEqual(["bob"]);
+    });
+
+    it("are for admins only", async () => {
+      expect((await admin("", "GET", "bob")).status).toBe(403);
+      expect((await admin(`/${ids.ann}/delete`, "POST", "bob")).status).toBe(403);
+    });
   });
 
   describe("emails", () => {

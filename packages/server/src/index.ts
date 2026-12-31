@@ -15,6 +15,7 @@ import { getCachedSeasons, scrapeAndStore } from "./services/seasonScraper";
 import { clerkOrDevToken, refuseApiKeys, resolveAuth } from "./middleware/auth";
 import { getCurrentEmail } from "./getEmail";
 import { deleteDueAccounts } from "./utils/removeAccount";
+import { deleteGoneAccounts } from "./utils/goneAccounts";
 import records from "./routes/records";
 import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
@@ -203,7 +204,8 @@ export default {
   ) {
     ctx.waitUntil(scrapeAndStore(env.D1));
     const db = new DbService(env.D1);
-    ctx.waitUntil(deleteDueAccounts(env, db));
+    // One after the other: in between, an account that's being deleted seems gone too.
+    ctx.waitUntil(deleteDueAccounts(env, db).finally(() => deleteGoneAccounts(env, db)));
     ctx.waitUntil(db.forgetDeletedAccounts());
   },
 };
