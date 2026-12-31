@@ -18,7 +18,7 @@ vi.mock("@clerk/hono", () => ({
   }),
 }));
 vi.mock("../src/utils/wait", () => ({ wait: () => Promise.resolve() }));
-vi.mock("../src/services/seasonScraper", () => ({ scrapeAndStore: () => Promise.resolve(), getCachedSeasons: vi.fn() }));
+vi.mock("../src/services/seasonScraper", () => ({ scrapeAndStore: () => Promise.resolve({ fetchedAt: "", seasons: [] }), getCachedSeasons: vi.fn() }));
 import type { AccountDeletionAnswer, AccountToDelete, DeleteAccountAnswer, DeletionsPause } from "@season-sprint/shared";
 import { createTestD1 } from "./helpers/d1";
 import { createTestLedger } from "./helpers/ledger";
@@ -293,7 +293,7 @@ describe("refuses", () => {
 
 describe("people deleting their own account", () => {
   const DAY = 24 * 60 * 60 * 1000;
-  const env: { ENVIRONMENT: "production"; ADMIN_CLERK_USER_IDS: string; CLERK_SECRET_KEY: string; RESEND_API_KEY?: string } = { ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" };
+  const env: { ENVIRONMENT: "production"; ADMIN_CLERK_USER_IDS: string; CLERK_SECRET_KEY: string; RESEND_API_KEY?: string; HEALTHCHECKS_PING_KEY?: string } = { ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" };
   const own = async (method: string, body?: object, headers = {}) =>
     app.fetch(
       new Request("https://api.example.test/me/account-deletion", {
@@ -790,6 +790,84 @@ describe("people deleting their own account", () => {
     it("are for admins only", async () => {
       expect((await admin("", "GET", "bob")).status).toBe(403);
       expect((await admin(`/${ids.ann}/delete`, "POST", "bob")).status).toBe(403);
+    });
+  });
+
+  describe("Healthchecks.io", () => {
+    const send = vi.fn<(url: string) => Promise<Response>>();
+    /** Whether a run of the job says that the deletions work. */
+    const saysItWorks = async () => {
+      send.mockClear();
+      await runJob();
+      return send.mock.calls.some(([url]) => url.endsWith("/account-deletions"));
+    };
+    beforeEach(() => {
+      send.mockImplementation(() => Promise.resolve(new Response("OK")));
+      vi.stubGlobal("fetch", send);
+      env.HEALTHCHECKS_PING_KEY = "key";
+      return () => {
+        vi.unstubAllGlobals();
+        delete env.HEALTHCHECKS_PING_KEY;
+      };
+    });
+
+    it("is told when nothing is due and when all that was due is gone, without saying who", async () => {
+      await start("ann");
+      expect(await saysItWorks()).toBe(true);
+      await endWait();
+      expect(await saysItWorks()).toBe(true);
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+      expect(JSON.stringify(send.mock.calls)).not.toContain("ann");
+    });
+
+    it("isn't told while a deletion fails, at Clerk or here, also if another one works", async () => {
+      await start("ann");
+      await start("bob");
+      await endWait();
+      clerk.deleteUser.mockImplementation((id: string) => (id === "ann" ? Promise.reject(new Error("down")) : Promise.resolve({})));
+      expect(await saysItWorks()).toBe(false);
+      expect(await rowsOf(ids.bob)).toEqual(NOTHING);
+      clerk.deleteUser.mockReset().mockResolvedValue({});
+      await d1.exec(`CREATE TRIGGER refuse BEFORE DELETE ON "User" BEGIN SELECT RAISE(ABORT, 'no'); END`);
+      expect(await saysItWorks()).toBe(false);
+      await d1.exec("DROP TRIGGER refuse");
+      expect(await saysItWorks()).toBe(true);
+    });
+
+    it("isn't told while one is refused, as somebody became an admin", async () => {
+      await start("ann");
+      await db.setUserAdmin(ids.ann, true);
+      await endWait();
+      expect(await saysItWorks()).toBe(false);
+    });
+
+    it("isn't told while the two records don't agree, or one can't be reached", async () => {
+      await start("ann");
+      expect(await saysItWorks()).toBe(true);
+      ledger.down = true;
+      expect(await saysItWorks()).toBe(false);
+      ledger.down = false;
+      await tellLedger({ do: "forget", userId: "ann" });
+      expect(await saysItWorks()).toBe(false); // paused
+    });
+
+    it("isn't told when the due ones can't be looked up, but the rest still runs", async () => {
+      vi.spyOn(DbService.prototype, "dueDeletions").mockRejectedValue(new Error("down"));
+      clerkHasAllBut("ann");
+      expect(await saysItWorks()).toBe(false);
+      expect(await accounts()).toEqual(["bob"]);
+    });
+
+    it("isn't told while accounts without a sign-in can't be deleted, or Clerk can't be asked", async () => {
+      clerk.getUserList.mockRejectedValue(new Error("down"));
+      expect(await saysItWorks()).toBe(false);
+      clerkHasAllBut("ann");
+      await d1.exec(`CREATE TRIGGER refuse BEFORE DELETE ON "User" BEGIN SELECT RAISE(ABORT, 'no'); END`);
+      expect(await saysItWorks()).toBe(false);
+      await d1.exec("DROP TRIGGER refuse");
+      for (const name of ["carl", "dora", "eve"]) await makeAccount(name);
+      clerkHasAllBut("ann", "carl", "dora", "eve"); // too many: they wait for an admin
+      expect(await saysItWorks()).toBe(false);
     });
   });
 
