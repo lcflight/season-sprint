@@ -13,7 +13,7 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
       <router-link class="btn-ghost back-link" to="/">Back</router-link>
     </header>
 
-    <p class="updated">Last updated: December 28, 2026</p>
+    <p class="updated">Last updated: December 31, 2026</p>
 
     <section class="privacy-card">
       <p>
@@ -91,7 +91,9 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         It receives your email address and that message for this, under its own privacy policy, available at
         <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer"
           >resend.com/legal/privacy-policy</a
-        >. We send no other emails through it. We do not sell or share your data with any other third party.
+        >. We send no other emails through it. Resend keeps each email, with your address and whether it was delivered,
+        for 30 days, and its backups for up to 7 days more. We do not sell or share your data with any other third
+        party.
       </p>
 
       <h2 id="data-deletion" class="card-title">Data deletion</h2>
@@ -117,6 +119,10 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         Standard infrastructure request logs kept by our hosting providers, Cloudflare and Render (e.g. IP address and
         timestamp of requests — see "Where your data is stored" above), are not covered by this process and age out per
         their own retention policies, independent of your account.
+      </p>
+      <p>
+        The same goes for the emails we sent you about the deletion: Resend still has them, with your address, for up to
+        37 days after sending them (see "Third parties" above). We can't have them removed sooner.
       </p>
 
       <h2 class="card-title">Children's privacy</h2>
