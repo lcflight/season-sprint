@@ -122,6 +122,10 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         Cloudflare keeps for up to 7 days.
       </p>
       <p>
+        Backups of our database can still hold your data for up to 30 days after it's deleted. We only use them to
+        repair the database if something goes wrong.
+      </p>
+      <p>
         Standard infrastructure request logs kept by our hosting providers, Cloudflare and Render (e.g. IP address and
         timestamp of requests — see "Where your data is stored" above), are not covered by this process and age out per
         their own retention policies, independent of your account.
