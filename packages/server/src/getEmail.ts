@@ -61,7 +61,11 @@ async function refresh(userId: string, secretKey: string, db: Env["Variables"]["
 export async function getCurrentEmail(c: Context<Env>): Promise<string> {
   const known = knownEmail(c);
   if (known) return known;
-  const { userId } = c.get("auth");
-  const current = await askClerk(userId, c.env.CLERK_SECRET_KEY);
-  return current ?? (await c.get("db").getUserEmail(userId))?.email ?? userId + PLACEHOLDER;
+  return await getAddress(c.env, c.get("db"), c.get("auth").userId);
+}
+
+/** Somebody's address as it is now, or else the one we saved. */
+export async function getAddress(env: Env["Bindings"], db: Env["Variables"]["db"], userId: string): Promise<string> {
+  const current = await askClerk(userId, env.CLERK_SECRET_KEY);
+  return current ?? (await db.getUserEmail(userId))?.email ?? userId + PLACEHOLDER;
 }

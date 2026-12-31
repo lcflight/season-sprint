@@ -167,6 +167,13 @@ describe('the notice', () => {
     await vi.waitFor(async () => expect(await text()).toContain('is being deleted'))
     expect(await text()).not.toContain('Keep my account')
   })
+
+  it('can still be cancelled after its date while deletions are paused', async () => {
+    api.getAccountDeletion.mockResolvedValueOnce({ deleteAfter: inDays(-1), paused: true })
+    await load()
+    await vi.waitFor(async () => expect(await text()).toContain('Keep my account'))
+    expect(await text()).not.toContain('is being deleted')
+  })
 })
 
 it('an answer that was under way when it was cancelled is ignored', async () => {

@@ -28,14 +28,14 @@
 import { computed, ref, watch } from 'vue'
 import { deletionTime, useAccountDeletion } from '@/composables/useAccountDeletion'
 
-const { deleteAfter, cancel, load } = useAccountDeletion()
+const { deleteAfter, paused, cancel, load } = useAccountDeletion()
 const cancelling = ref(false)
 const kept = ref(false)
 const problem = ref('')
 
 // Set again whenever something changes; the server decides in the end.
 const now = ref(Date.now())
-const over = computed(() => !!deleteAfter.value && Date.parse(deleteAfter.value) <= now.value)
+const over = computed(() => !paused.value && !!deleteAfter.value && Date.parse(deleteAfter.value) <= now.value)
 watch(deleteAfter, () => {
   now.value = Date.now()
   problem.value = ''

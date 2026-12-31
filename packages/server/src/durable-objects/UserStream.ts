@@ -1,3 +1,6 @@
+import { answerOrder } from "./deletionLedger";
+import type { LedgerOrder } from "./deletionLedger";
+
 /**
  * Durable Object that manages live connections for a single user via WebSockets,
  * using the Hibernation API so connections survive DO eviction.
@@ -5,6 +8,7 @@
  * Routes (internal, called by the Worker):
  *   GET  (Upgrade: websocket) — establishes a hibernatable WebSocket for a client
  *   POST /broadcast           — sends an event to all of the user's connected sockets
+ *   POST /ledger              — only for the one called LEDGER_NAME (deletionLedger.ts)
  */
 export class UserStream implements DurableObject {
   private state: DurableObjectState;
@@ -25,6 +29,10 @@ export class UserStream implements DurableObject {
     const url = new URL(request.url);
     if (request.method === "POST" && url.pathname === "/broadcast") {
       return this.handleBroadcast(request);
+    }
+
+    if (request.method === "POST" && url.pathname === "/ledger") {
+      return answerOrder(this.state.storage, await request.json<LedgerOrder>());
     }
 
     return new Response("Not found", { status: 404 });

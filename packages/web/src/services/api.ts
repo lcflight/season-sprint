@@ -26,6 +26,7 @@ import {
   type DeleteBadgeSamplesAnswer,
   type DeleteRecordAnswer,
   type DeletionRequestInfo,
+  type DeletionsPause,
   type DismissDeletionRequestAnswer,
   type Flag,
   type FoundUser,
@@ -312,6 +313,15 @@ export async function adminDeleteAccount(
     method: 'POST',
     body: JSON.stringify(validateBody(DeleteAccountInputSchema, { email })),
   })
+}
+
+/** Whether deletions are paused because the database looks restored, and what resuming does. */
+export function adminGetDeletionsPause(authorizationHeader: Authorization): Promise<DeletionsPause> {
+  return adminFetch('/admin/deletions-pause', authorizationHeader)
+}
+
+export function adminResumeDeletions(authorizationHeader: Authorization): Promise<DeletionsPause> {
+  return adminFetch('/admin/deletions-pause/resume', authorizationHeader, { method: 'POST' })
 }
 
 // ── Badge samples (opt-in, from the screen tracker) ────────────────────────

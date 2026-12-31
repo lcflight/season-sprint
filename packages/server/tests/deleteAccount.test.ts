@@ -17,10 +17,14 @@ vi.mock("@clerk/hono", () => ({
       r.level === "first_factor" && signedIn.minutes !== null && signedIn.minutes < r.afterMinutes,
   }),
 }));
+vi.mock("../src/utils/wait", () => ({ wait: () => Promise.resolve() }));
 vi.mock("../src/services/seasonScraper", () => ({ scrapeAndStore: () => Promise.resolve(), getCachedSeasons: vi.fn() }));
-import type { AccountDeletionAnswer, AccountToDelete, DeleteAccountAnswer } from "@season-sprint/shared";
+import type { AccountDeletionAnswer, AccountToDelete, DeleteAccountAnswer, DeletionsPause } from "@season-sprint/shared";
 import { createTestD1 } from "./helpers/d1";
+import { createTestLedger } from "./helpers/ledger";
 import worker, { app } from "../src/index";
+import type { LedgerOrder } from "../src/durable-objects/deletionLedger";
+import { askLedger } from "../src/utils/deletionLedger";
 import { DbService } from "../src/services/db";
 
 // Everything a person can have, straight from the database, so a new table can't be forgotten.
@@ -42,6 +46,7 @@ const rowsOf = async (userId: string) => {
 };
 
 let d1: D1Database;
+let ledger: ReturnType<typeof createTestLedger>;
 let db: DbService;
 let logs: string[];
 const ids: Record<string, string> = {};
@@ -64,6 +69,7 @@ const NOTHING = { ApiKey: 0, BadgeSample: 0, Goal: 0, Record: 0, UserFlagOverrid
 
 beforeEach(async () => {
   d1 = await createTestD1();
+  ledger = createTestLedger();
   db = new DbService(d1);
   signedIn.userId = "boss";
   signedIn.minutes = 0;
@@ -88,7 +94,7 @@ const call = async (method: string, path: string, body?: object) =>
       headers: { "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
     }),
-    { D1: d1, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss" }
+    { D1: d1, USER_STREAM: ledger.namespace, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss" }
   );
 const ask = async (name: string, email = `${name}@example.com`) => (await db.createDeletionRequest(name, email)).id;
 const remove = (id: string, email = "ann@example.com") => call("POST", `${id}/delete-account`, { email });
@@ -148,7 +154,7 @@ describe("a sign-in that still works for a moment", () => {
         headers: { "Content-Type": "application/json", Origin: "http://localhost:8080" },
         body: JSON.stringify(body),
       }),
-      { D1: d1, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" }
+      { D1: d1, USER_STREAM: ledger.namespace, ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" }
     );
   const saveEverything = async () => [
     await as("POST", "/me/records", { date: "2026-12-02", winPoints: 9 }),
@@ -284,7 +290,7 @@ describe("people deleting their own account", () => {
         headers: { "Content-Type": "application/json", ...headers },
         body: body && JSON.stringify(body),
       }),
-      { ...env, D1: d1 }
+      { ...env, D1: d1, USER_STREAM: ledger.namespace }
     );
   const date = async (res: Response) => {
     expect(res.status).toBe(200);
@@ -295,15 +301,19 @@ describe("people deleting their own account", () => {
     clerk.getUser.mockResolvedValue({ primaryEmailAddressId: "e", emailAddresses: [{ id: "e", emailAddress: `${name}@example.com` }] });
     return own("POST", { reason: "bye" });
   };
-  /** Makes every waiting period end that long ago. */
-  const endWait = (msAgo = DAY / 4) =>
-    d1.prepare(`UPDATE "DeletionRequest" SET "deleteAfter" = ? WHERE "deleteAfter" IS NOT NULL`)
-      .bind(new Date(Date.now() - msAgo).toISOString().replace("Z", "+00:00")).run();
+  const tellLedger = (order: LedgerOrder) => askLedger({ USER_STREAM: ledger.namespace } as Parameters<typeof askLedger>[0], order);
+  /** Makes every waiting period end that long ago, in both records. */
+  const endWait = async (msAgo = DAY / 4) => {
+    const at = new Date(Date.now() - msAgo).toISOString();
+    await d1.prepare(`UPDATE "DeletionRequest" SET "deleteAfter" = ? WHERE "deleteAfter" IS NOT NULL`).bind(at.replace("Z", "+00:00")).run();
+    const { wanted } = (await tellLedger({ do: "read" })).ledger;
+    for (const [userId, w] of Object.entries(wanted)) await tellLedger({ do: "want", userId, ...w, deleteAfter: at });
+  };
   /** What the server does every 6 hours. */
   const runJob = async () => {
     const work: Promise<unknown>[] = [];
     const ctx = { waitUntil: (w: Promise<unknown>) => work.push(w) } as unknown as ExecutionContext;
-    worker.scheduled({} as ScheduledEvent, { ...env, D1: d1 } as unknown as Parameters<typeof worker.scheduled>[1], ctx);
+    worker.scheduled({} as ScheduledEvent, { ...env, D1: d1, USER_STREAM: ledger.namespace } as unknown as Parameters<typeof worker.scheduled>[1], ctx);
     await Promise.all(work);
   };
   const audits = () => logs.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -454,6 +464,210 @@ describe("people deleting their own account", () => {
     expect(await left()).toEqual(["recent"]);
   });
 
+  describe("when the database is restored", () => {
+    const TABLES = ["User", "Record", "Goal", "ApiKey", "FeatureFlag", "UserFlagOverride", "BadgeSample", "DeletionRequest", "DeletedAccount", "DeletionGuard"];
+    /** Remembers the whole database. The answer puts it back as it was. */
+    const restorePoint = async () => {
+      const saved: [string, Record<string, unknown>[]][] = [];
+      for (const t of TABLES) saved.push([t, (await d1.prepare(`SELECT * FROM "${t}"`).all()).results]);
+      return async () => {
+        await d1.batch([
+          ...[...TABLES].reverse().map((t) => d1.prepare(`DELETE FROM "${t}"`)),
+          ...saved.flatMap(([t, rows]) => rows.map((row) => {
+            const columns = Object.keys(row);
+            return d1.prepare(`INSERT INTO "${t}" (${columns.map((c) => `"${c}"`).join()}) VALUES (${columns.map(() => "?").join()})`).bind(...Object.values(row));
+          })),
+        ]);
+      };
+    };
+    const admin = (path = "", method = "GET", as = "boss") => {
+      signedIn.userId = as;
+      return app.fetch(new Request(`https://api.example.test/admin/deletions-pause${path}`, { method }), { ...env, D1: d1, USER_STREAM: ledger.namespace });
+    };
+    const pause = async () => await (await admin()).json<DeletionsPause>();
+    const clerkHas = (...names: string[]) => clerk.getUser.mockImplementation((id: string) =>
+      names.includes(id) ? Promise.resolve({ primaryEmailAddressId: "e", emailAddresses: [{ id: "e", emailAddress: `${id}@example.com` }] })
+        : Promise.reject(Object.assign(new Error("Not Found"), { status: 404 })));
+    const cancel = async (name: string) => { signedIn.userId = name; expect(await date(await own("DELETE"))).toBeNull(); };
+
+    it("never deletes somebody who changed their mind", async () => {
+      await runJob();
+      await start("ann");
+      const restore = await restorePoint();
+      await cancel("ann");
+      await restore();
+      expect(await requests()).toEqual(["ann"]);
+      signedIn.userId = "ann";
+      expect(await date(await own("GET"))).toBeNull(); // the app doesn't say it's back
+      await endWait();
+      await runJob();
+      await runJob();
+      await expectUntouched();
+
+      clerkHas("ann", "bob");
+      expect(await pause()).toMatchObject({ pausedAt: expect.any(String) as string, cameBack: [{ email: "ann@example.com", hasSignIn: true }], lost: [] });
+      expect((await admin("/resume", "POST")).status).toBe(200);
+      expect(await pause()).toEqual({ pausedAt: null, cameBack: [], lost: [] });
+      expect(await requests()).toEqual([]);
+      await runJob();
+      await expectUntouched();
+    });
+
+    it("gives somebody who changed their mind the full wait if they ask again", async () => {
+      await runJob();
+      await start("ann");
+      const restore = await restorePoint();
+      await cancel("ann");
+      await restore();
+      await d1.exec(`UPDATE "DeletionRequest" SET "createdAt" = '2026-01-01T00:00:00.000+00:00', "deleteAfter" = '2026-01-08T00:00:00.000+00:00'`);
+      expect(Date.parse((await date(await start("ann"))) ?? "") - Date.now()).toBeGreaterThan(6.9 * DAY);
+    });
+
+    it("stops all deletions, also an admin's, until they're resumed", async () => {
+      await runJob();
+      await start("bob");
+      await endWait();
+      const restore = await restorePoint();
+      clerk.deleteUser.mockRejectedValueOnce(new Error("down"));
+      await runJob(); // counted, but Bob stays
+      clerk.deleteUser.mockClear();
+      await restore();
+      const id = await ask("ann");
+      signedIn.userId = "boss";
+      expect((await remove(id)).status).toBe(409);
+      await runJob();
+      expect(clerk.deleteUser).not.toHaveBeenCalled();
+      expect(audits().filter((a) => a.action === "deletions.pause")).toHaveLength(1);
+
+      // Bob's date has passed, but nothing is being deleted, so there's still time
+      signedIn.userId = "bob";
+      expect(await (await own("GET")).json()).toMatchObject({ paused: true });
+      await cancel("bob");
+      expect((await admin("/resume", "POST")).status).toBe(200);
+      expect(await answer(await remove(id))).toMatchObject({ data: "deleted" });
+      await runJob();
+      expect(await rowsOf(ids.bob)).toEqual(ONE_OF_EACH);
+    });
+
+    it("puts back requests that were lost, with a day to cancel", async () => {
+      await runJob();
+      const restore = await restorePoint();
+      await start("ann");
+      await endWait();
+      await restore();
+      await runJob();
+      clerkHas("ann", "bob");
+      expect((await pause()).lost).toMatchObject([{ email: "ann@example.com" }]);
+      await admin("/resume", "POST");
+      signedIn.userId = "ann";
+      expect(Date.parse((await date(await own("GET"))) ?? "") - Date.now()).toBeGreaterThan(0.99 * DAY);
+      await runJob();
+      await expectUntouched();
+      await endWait();
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+    });
+
+    it("deletes again who was deleted, but resumes only if Clerk says so", async () => {
+      await runJob();
+      await start("ann");
+      await endWait();
+      const restore = await restorePoint();
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+      await restore();
+      clerk.getUser.mockRejectedValue(new Error("down"));
+      expect((await pause()).cameBack).toMatchObject([{ hasSignIn: null }]);
+      expect((await admin("/resume", "POST")).status).toBe(503);
+      expect((await pause()).pausedAt).not.toBeNull();
+      expect(await requests()).toEqual(["ann"]);
+
+      clerkHas("bob");
+      expect((await pause()).cameBack).toMatchObject([{ hasSignIn: false }]);
+      expect((await admin("/resume", "POST")).status).toBe(200);
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+      expect(await rowsOf(ids.bob)).toEqual(ONE_OF_EACH);
+    });
+
+    it("notices a moment from before runs were counted", async () => {
+      await runJob();
+      await d1.exec(`DROP TABLE "DeletionGuard"`);
+      await runJob();
+      expect((await pause()).pausedAt).not.toBeNull();
+    });
+
+    it("deletes nothing while the ledger can't be reached, and nobody is told that it's cancelled", async () => {
+      await start("ann");
+      await endWait();
+      ledger.down = true;
+      await runJob();
+      await expectUntouched();
+      signedIn.userId = "ann";
+      expect((await own("DELETE")).status).toBe(500);
+      ledger.down = false;
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+    });
+
+    it("takes over what was waiting before there was a ledger", async () => {
+      await start("ann");
+      await tellLedger({ do: "forget", userId: "ann" });
+      signedIn.userId = "ann";
+      expect(await date(await own("GET"))).not.toBeNull();
+      await runJob();
+      expect(Object.keys((await tellLedger({ do: "read" })).ledger.wanted)).toEqual(["ann"]);
+      await endWait();
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+    });
+
+    it("isn't suspected when the ledger wasn't told of a deletion", async () => {
+      await runJob();
+      await start("ann");
+      const { wanted } = (await tellLedger({ do: "read" })).ledger;
+      await endWait();
+      await runJob();
+      await tellLedger({ do: "want", userId: "ann", ...wanted.ann });
+      await runJob();
+      expect((await tellLedger({ do: "read" })).ledger).toMatchObject({ pausedAt: null, wanted: {} });
+    });
+
+    it("tells the owner once a day, without saying who", async () => {
+      const send = vi.fn<(url: string, init: { body: string }) => Promise<Response>>(() => Promise.resolve(Response.json({})));
+      vi.stubGlobal("fetch", send);
+      await runJob();
+      await start("ann");
+      const restore = await restorePoint();
+      await cancel("ann");
+      await restore();
+      env.RESEND_API_KEY = "re_test";
+      try {
+        send.mockResolvedValueOnce(new Response("", { status: 422 }));
+        await runJob(); // refused, so the next run tries again
+        await runJob();
+        await runJob();
+        expect(send).toHaveBeenCalledTimes(2);
+        await tellLedger({ do: "mailed", day: "2026-01-01" });
+        await runJob();
+        expect(send).toHaveBeenCalledTimes(3);
+        const mail = JSON.parse(send.mock.calls[2][1].body) as { to: string; subject: string; text: string; html: string };
+        expect(mail).toMatchObject({ to: "larthur.creations@gmail.com", subject: expect.stringMatching(/^IMPORTANT: /) as string });
+        expect(mail.text).toContain("cancelled or done: 1. Requests that were lost: 0.");
+        expect(mail.text).not.toContain("ann");
+        expect(mail.html).toContain('<a href="https://app.seasonsprint.com/admin">');
+      } finally {
+        vi.unstubAllGlobals();
+        delete env.RESEND_API_KEY;
+      }
+    });
+
+    it("is for admins to resume", async () => {
+      expect((await admin("", "GET", "bob")).status).toBe(403);
+      expect((await admin("/resume", "POST", "bob")).status).toBe(403);
+    });
+  });
+
   describe("emails", () => {
     const send = vi.fn<(url: string, init: { headers: Record<string, string>; body: string }) => Promise<Response>>();
     const sent = () => send.mock.calls.map(([, { headers, body }]) => ({ key: headers["Idempotency-Key"], ...(JSON.parse(body) as { to: string; subject: string; from: string; text: string; html: string; reply_to: string }) }));
@@ -530,7 +744,7 @@ describe("people deleting their own account", () => {
         new Request(`https://api.example.test/admin/deletion-requests/${id}/delete-account`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ann@example.com" }),
         }),
-        { ...env, D1: d1 }
+        { ...env, D1: d1, USER_STREAM: ledger.namespace }
       );
       expect(await res.json()).toEqual({ signIn: "deleted", data: "deleted", emailed: true });
     });
