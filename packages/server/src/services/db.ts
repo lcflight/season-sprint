@@ -578,11 +578,7 @@ export class DbService {
    * was an account.
    */
   async deleteAccount(clerkUserId: string, requestId: string): Promise<boolean> {
-    const now = Date.now();
-    const [, , deleted] = await this.d1.batch([
-      this.d1
-        .prepare(`DELETE FROM "DeletedAccount" WHERE "deletedAt" < ?`)
-        .bind(sqlDate(new Date(now - DAY_MS))),
+    const [, deleted] = await this.d1.batch([
       this.d1
         .prepare(
           `INSERT INTO "DeletedAccount" ("clerkUserId", "requestId", "deletedAt")
@@ -590,7 +586,7 @@ export class DbService {
            WHERE NOT EXISTS (SELECT 1 FROM "User" WHERE "clerkUserId" = ?1 AND "isAdmin")
            ON CONFLICT ("clerkUserId") DO NOTHING`
         )
-        .bind(clerkUserId, requestId, sqlDate(new Date(now))),
+        .bind(clerkUserId, requestId, sqlDate(new Date())),
       // The scores, goals, API keys, badge pictures and overrides go with it.
       this.d1.prepare(`DELETE FROM "User" WHERE "clerkUserId" = ? AND NOT "isAdmin" RETURNING "id"`).bind(clerkUserId),
       this.d1
@@ -602,6 +598,14 @@ export class DbService {
     ]);
     if (await this.isUserAdmin(clerkUserId)) throw new Error("became an admin meanwhile");
     return deleted.results.length > 0;
+  }
+
+  /** Forgets the IDs of accounts deleted over a day ago. The privacy policy promises this. */
+  async forgetDeletedAccounts(): Promise<void> {
+    await this.d1
+      .prepare(`DELETE FROM "DeletedAccount" WHERE "deletedAt" < ?`)
+      .bind(sqlDate(new Date(Date.now() - DAY_MS)))
+      .run();
   }
 
   /** Whether an account was deleted through this request, in the last day or so. */

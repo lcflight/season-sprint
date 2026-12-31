@@ -140,7 +140,7 @@ model BadgeSample {
 
 // Accounts that were deleted (see DbService.deleteAccount). A sign-in keeps working for
 // about a minute after Clerk deleted it: this stops a save in that time from making the
-// account again. Rows older than a day are removed with the next deletion.
+// account again. The 6-hourly job removes rows older than a day.
 model DeletedAccount {
   clerkUserId String   @id
   requestId   String
