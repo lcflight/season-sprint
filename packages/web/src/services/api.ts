@@ -265,13 +265,12 @@ export function getAccountDeletion(authorizationHeader: Authorization): Promise<
   return meFetch('/me/account-deletion', authorizationHeader, { signal: giveUp() })
 }
 
-/** Has it deleted after the waiting period. `email` is the account's address, typed to confirm. */
+/** Has it deleted after the waiting period. They have to confirm that it's them first (confirmIdentity.ts). */
 export async function scheduleAccountDeletion(
-  email: string,
   reason: string,
   authorizationHeader: Authorization,
 ): Promise<AccountDeletionAnswer> {
-  const body = validateBody(ScheduleDeletionInputSchema, { email, reason: reason || undefined })
+  const body = validateBody(ScheduleDeletionInputSchema, { reason: reason || undefined })
   return meFetch('/me/account-deletion', authorizationHeader, {
     method: 'POST',
     body: JSON.stringify(body),

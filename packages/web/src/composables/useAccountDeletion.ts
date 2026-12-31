@@ -88,9 +88,9 @@ function show(user: string, date: string | null) {
 }
 
 /** Runs a request that changes it, for whoever is signed in now. */
-async function change(request: (auth: string) => Promise<{ deleteAfter: string | null }>) {
+async function change(request: (auth: string) => Promise<{ deleteAfter: string | null }>, { fresh = false } = {}) {
   // Fetched now, not when the page opened: it's only good for about a minute.
-  const auth = await getAuthorizationHeader()
+  const auth = await getAuthorizationHeader({ fresh })
   const user = currentUser()
   if (!auth || !user) throw Object.assign(new Error('Not signed in'), { status: 401 })
   latest++
@@ -99,7 +99,8 @@ async function change(request: (auth: string) => Promise<{ deleteAfter: string |
   if (user === currentUser()) show(user, answer.deleteAfter)
 }
 
-const schedule = (email: string, reason: string) => change((auth) => scheduleAccountDeletion(email, reason, auth))
+// fresh: an older token doesn't say yet that they just confirmed that it's them.
+const schedule = (reason: string) => change((auth) => scheduleAccountDeletion(reason, auth), { fresh: true })
 const cancel = () => change((auth) => cancelAccountDeletion(auth))
 
 if (typeof window !== 'undefined') {

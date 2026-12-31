@@ -3,21 +3,28 @@ export default { name: 'DeleteAccountView' }
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth, useClerk } from '@clerk/vue'
 import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
 import DeletionNotice from '@/components/DeletionNotice.vue'
 import { useAccountDeletion } from '@/composables/useAccountDeletion'
 import { getAuthorizationHeader } from '@/services/api'
-import { getClerkUser } from '@/services/clerk'
+import { getClerkUser, isClerkEnabled } from '@/services/clerk'
+import {
+  confirm,
+  explainRefusal,
+  sendCode,
+  startConfirming,
+  type Method,
+  type Methods,
+} from '@/services/confirmIdentity'
 
 const checking = ref(true)
 const signedIn = ref(false)
 const accountEmail = ref('')
-const typed = ref('')
 const reason = ref('')
-const submitting = ref(false)
+const busy = ref(false)
 const error = ref('')
 const { deleteAfter, schedule } = useAccountDeletion()
 
@@ -35,7 +42,7 @@ let clerk: ReturnType<typeof useClerk> | null = null
 try {
   clerk = useClerk()
   watch(useAuth().userId, () => {
-    typed.value = ''
+    goBack()
     check()
   })
 } catch {
@@ -51,32 +58,91 @@ function signIn() {
   } else router.push('/') // says what's wrong when sign-in can't load
 }
 
-const matches = computed(() => {
-  const address = typed.value.trim().toLowerCase()
-  return !!address && (!accountEmail.value || address === accountEmail.value.trim().toLowerCase())
-})
+// Confirming that it's them, once they've pressed the button.
+const methods = ref<Methods | null>(null)
+const method = ref<Method>('password')
+const answer = ref('')
+const confirmed = ref(false)
 
-function explain(e: unknown) {
-  const status = (e as { status?: number } | null)?.status
-  if (status === 401) return "You're signed out. Sign in again to delete your account."
-  if (status === 409) return "This is an admin's account, so it can't be deleted."
-  if (status === 400) return "That isn't your account's email address, or the reason is over 1,000 characters."
-  return "Couldn't reach the server, so we can't tell whether that worked. Try again: that's safe."
+function goBack() {
+  methods.value = null
+  answer.value = ''
+  confirmed.value = false
+  error.value = ''
 }
 
-async function submit() {
-  if (submitting.value || !matches.value) return
+/** Runs one step at a time, and says what went wrong. */
+async function run(step: () => Promise<void>, explain: (e: unknown) => string) {
+  if (busy.value) return
   error.value = ''
-  submitting.value = true
+  busy.value = true
   try {
-    await schedule(typed.value.trim(), reason.value.trim())
-    typed.value = ''
-    reason.value = ''
+    await step()
   } catch (e) {
     error.value = explain(e)
   } finally {
-    submitting.value = false
+    busy.value = false
   }
+}
+
+const begin = () =>
+  run(async () => {
+    if (!isClerkEnabled()) return scheduleIt() // a developer's computer
+    const found = await startConfirming()
+    if (!found.password && !found.email) {
+      error.value = "We can't check that it's you here. Email us instead, at the address below."
+      return
+    }
+    if (!found.password) await sendCode()
+    method.value = found.password ? 'password' : 'email_code'
+    methods.value = found
+  }, explainRefusal)
+
+const useCode = () =>
+  run(async () => {
+    await sendCode()
+    method.value = 'email_code'
+    answer.value = ''
+  }, explainRefusal)
+
+function usePassword() {
+  method.value = 'password'
+  answer.value = ''
+  error.value = ''
+}
+
+async function submit() {
+  if (!confirmed.value) {
+    if (!answer.value) return
+    await run(async () => {
+      // A password can begin or end with a space.
+      await confirm(method.value, method.value === 'password' ? answer.value : answer.value.trim())
+      confirmed.value = true
+      answer.value = ''
+    }, explainRefusal)
+  }
+  if (confirmed.value) await run(scheduleIt, explainSchedule)
+}
+
+async function scheduleIt() {
+  try {
+    await schedule(reason.value.trim())
+  } catch (e) {
+    // It took them too long: they have to confirm it again.
+    if ((e as { status?: number } | null)?.status === 403) goBack()
+    throw e
+  }
+  goBack()
+  reason.value = ''
+}
+
+function explainSchedule(e: unknown) {
+  const status = (e as { status?: number } | null)?.status
+  if (status === 401) return "You're signed out. Sign in again to delete your account."
+  if (status === 403) return "The server couldn't tell that it's you. Try again."
+  if (status === 409) return "This is an admin's account, so it can't be deleted."
+  if (status === 400) return 'Please keep the reason to 1,000 characters or fewer.'
+  return "Couldn't reach the server, so we can't tell whether that worked. Try again: that's safe."
 }
 </script>
 
@@ -117,25 +183,12 @@ async function submit() {
           account, and change your mind. After that it can't be undone.
         </p>
 
-        <form class="delete-form" @submit.prevent="submit">
-          <div v-if="accountEmail" class="field">
-            <span>Account</span>
-            <div class="account-email">{{ accountEmail }}</div>
-          </div>
+        <div v-if="accountEmail" class="field account">
+          <span>Account</span>
+          <div class="account-email">{{ accountEmail }}</div>
+        </div>
 
-          <label class="field">
-            <span>Type your account's email address to confirm</span>
-            <input
-              v-model="typed"
-              type="text"
-              inputmode="email"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              :disabled="submitting"
-            />
-          </label>
-
+        <form v-if="!methods" class="delete-form" @submit.prevent="begin">
           <label class="field">
             <span>Reason (optional)</span>
             <textarea v-model="reason" rows="3" maxlength="1000" placeholder="Optional — helps us improve"></textarea>
@@ -143,9 +196,52 @@ async function submit() {
 
           <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-          <button class="btn-danger" type="submit" :disabled="submitting || !matches">
-            {{ submitting ? 'One moment…' : 'Delete my account' }}
+          <button class="btn-danger" type="submit" :disabled="busy">
+            {{ busy ? 'One moment…' : 'Delete my account…' }}
           </button>
+        </form>
+
+        <form v-else class="delete-form" @submit.prevent="submit">
+          <h2>Confirm that it's you</h2>
+          <p v-if="confirmed">Thanks, that's confirmed.</p>
+          <label v-else-if="method === 'password'" key="password" class="field">
+            <span>Your password</span>
+            <input v-model="answer" type="password" autocomplete="current-password" autofocus :disabled="busy" />
+          </label>
+          <label v-else key="code" class="field">
+            <span>The code we sent to {{ methods.email }}</span>
+            <input
+              v-model="answer"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              autofocus
+              :disabled="busy"
+            />
+          </label>
+
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+          <button class="btn-danger" type="submit" :disabled="busy || (!confirmed && !answer)">
+            {{ busy ? 'One moment…' : 'Delete my account' }}
+          </button>
+          <div class="other-ways">
+            <template v-if="!confirmed">
+              <button v-if="methods.email" class="btn-ghost" type="button" :disabled="busy" @click="useCode">
+                {{ method === 'password' ? 'Email me a code instead' : 'Send a new code' }}
+              </button>
+              <button
+                v-if="methods.password && method !== 'password'"
+                class="btn-ghost"
+                type="button"
+                :disabled="busy"
+                @click="usePassword"
+              >
+                Use my password
+              </button>
+            </template>
+            <button class="btn-ghost" type="button" :disabled="busy" @click="goBack">Cancel</button>
+          </div>
         </form>
       </template>
     </section>
@@ -218,6 +314,23 @@ async function submit() {
   display: grid;
   gap: 14px;
   margin-top: 16px;
+}
+
+.delete-form h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.account {
+  margin-top: 16px;
+}
+
+.other-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .field {
