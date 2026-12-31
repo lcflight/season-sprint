@@ -455,12 +455,12 @@ async function adminFetch<T>(
   return response.json()
 }
 
-export function adminGetStats(authorizationHeader: Authorization): Promise<UsageStats> {
-  return adminFetch('/admin/stats', authorizationHeader)
+export function adminGetStats(withAdmins: boolean, authorizationHeader: Authorization): Promise<UsageStats> {
+  return adminFetch(`/admin/stats${withAdmins ? '?admins=1' : ''}`, authorizationHeader)
 }
 
-export function adminGetUsage(authorizationHeader: Authorization): Promise<UsageCounts> {
-  return adminFetch('/admin/usage', authorizationHeader)
+export function adminGetUsage(withAdmins: boolean, authorizationHeader: Authorization): Promise<UsageCounts> {
+  return adminFetch(`/admin/usage${withAdmins ? '?admins=1' : ''}`, authorizationHeader)
 }
 
 /** The newest that nobody reviewed yet, at most 200. `kind`: see BadgeSampleKindSchema; without it, all. */
