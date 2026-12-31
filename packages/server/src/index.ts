@@ -27,6 +27,7 @@ import badgeSamples from "./routes/badgeSamples";
 interface Bindings {
   D1: D1Database;
   USER_STREAM: DurableObjectNamespace;
+  DELETION_LEDGER: DurableObjectNamespace;
   // "production" in deployed config; "development" only in local .dev.vars.
   // Closed set + required so a missing/typoed value can't silently enable the
   // dev-token bypass (the gate checks ENVIRONMENT === "development").
@@ -191,6 +192,7 @@ app.post("/me/stream/token", async (c) => {
 });
 
 export { app };
+export { DeletionLedger } from "./durable-objects/DeletionLedger";
 export { UserStream } from "./durable-objects/UserStream";
 
 export default {

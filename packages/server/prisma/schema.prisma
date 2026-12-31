@@ -146,3 +146,11 @@ model DeletedAccount {
   requestId   String
   deletedAt   DateTime @default(now())
 }
+
+// One row, with how often accounts were deleted by the job. The same number is kept
+// outside the database: if this one is behind, the database was restored
+// (see utils/deletionGuard.ts).
+model DeletionGuard {
+  id   Int @id
+  runs Int
+}

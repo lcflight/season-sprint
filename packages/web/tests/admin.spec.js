@@ -5,7 +5,7 @@ const api = vi.hoisted(() => ({}))
 vi.mock('@/services/api', () => {
   const names = ['ListFlags', 'CreateFlag', 'ToggleFlag', 'SearchUsers', 'SetUserOverride', 'ClearUserOverride']
   names.push('SetUserAdmin', 'ListDeletionRequests', 'DismissDeletionRequest')
-  names.push('GetAccountToDelete', 'DeleteAccount')
+  names.push('GetAccountToDelete', 'DeleteAccount', 'GetDeletionsPause', 'ResumeDeletions')
   for (const name of names) api[`admin${name}`] = vi.fn()
   return Object.assign(api, { getAuthorizationHeader: async () => 'Bearer t' })
 })
@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.adminListFlags.mockResolvedValue([{ key: 'maintenance', description: '', enabledGlobally: false }])
   api.adminListDeletionRequests.mockResolvedValue([])
+  api.adminGetDeletionsPause.mockResolvedValue({ pausedAt: null, cameBack: [], lost: [] })
   useFlags().isAdmin.value = true
 })
 afterEach(() => page.stop())
@@ -93,4 +94,39 @@ it('only says there are no deletion requests when it knows', async () => {
   await vm.loadDeletionRequests()
   expect(await html()).toContain('No pending requests.')
   expect(await html()).not.toContain("Couldn't load.")
+})
+
+it('shows that deletions are paused and what resuming does', async () => {
+  await open()
+  expect(await html()).not.toContain('Deletions are paused')
+  page.stop()
+  const none = { pausedAt: null, cameBack: [], lost: [] }
+  api.adminGetDeletionsPause.mockResolvedValue({
+    pausedAt: '2027-01-01T06:00:00.000Z',
+    cameBack: [
+      { id: '1', email: 'ann@example.com', hasSignIn: true },
+      { id: '2', email: 'bob@example.com', hasSignIn: false },
+      { id: '3', email: 'carl@example.com', hasSignIn: null },
+    ],
+    lost: [{ id: '4', email: 'dora@example.com', deleteAfter: '2027-01-05T00:00:00.000Z' }],
+  })
+  const vm = await open()
+  const shown = (await html()).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')
+  expect(shown).toMatch(/ann@example.com ?: cancelled their deletion, so they keep/)
+  expect(shown).toMatch(/bob@example.com ?: was deleted already/)
+  expect(shown).toMatch(/carl@example.com ?: Clerk didn't say/)
+  expect(shown).toMatch(/dora@example.com ?: asked to be deleted, but the request was lost/)
+
+  api.adminResumeDeletions.mockImplementationOnce(down)
+  await vm.resumeDeletions()
+  expect([!!vm.pause.pausedAt, vm.error, vm.resuming]).toEqual([true, 'Request failed: 500', false])
+  api.adminResumeDeletions.mockResolvedValue(none)
+  await vm.resumeDeletions()
+  expect(await html()).not.toContain('Deletions are paused')
+})
+
+it("says so when it can't check whether deletions are paused", async () => {
+  api.adminGetDeletionsPause.mockImplementation(down)
+  await open()
+  expect(await html()).toContain("Couldn't check")
 })

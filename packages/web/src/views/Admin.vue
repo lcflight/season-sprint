@@ -88,6 +88,41 @@
       <p v-if="searched && !users.length" class="muted">No users found.</p>
     </div>
 
+    <!-- Only there if deletions are paused, or if that couldn't be checked. -->
+    <div v-if="pause === null || pause?.pausedAt" class="card">
+      <h2 class="card-title">Deletions are paused</h2>
+      <template v-if="pause?.pausedAt">
+        <p class="muted">
+          The database looks restored to an earlier moment, noticed on {{ new Date(pause.pausedAt).toLocaleString() }}.
+          Nobody's account is deleted until you resume deletions. Resuming does this first:
+        </p>
+        <ul>
+          <li v-for="r in pause.cameBack" :key="r.id">
+            <strong>{{ r.email }}</strong>
+            <template v-if="r.hasSignIn">: cancelled their deletion, so they keep their account.</template>
+            <template v-else-if="r.hasSignIn === false">: was deleted already, and will be again.</template>
+            <template v-else>: Clerk didn't say whether they cancelled. Try again later.</template>
+          </li>
+          <li v-for="r in pause.lost" :key="r.id">
+            <strong>{{ r.email }}</strong>: asked to be deleted, but the request was lost. It's put back, with at least
+            a day to cancel.
+          </li>
+          <li v-if="!pause.cameBack.length && !pause.lost.length">Nothing: all deletion requests are still right.</li>
+        </ul>
+        <p class="muted">
+          Also check what else the restore undid: API keys revoked since then work again, people who are no longer an
+          admin are one again, and deleted badge pictures are back.
+        </p>
+        <button class="btn-ghost" type="button" :disabled="resuming" @click="resumeDeletions">
+          {{ resuming ? 'Resuming…' : 'Resume deletions' }}
+        </button>
+      </template>
+      <p v-else class="muted">
+        Couldn't check whether they are.
+        <button class="btn-ghost" type="button" @click="loadPause">Try again</button>
+      </p>
+    </div>
+
     <!-- Deletion requests -->
     <div class="card">
       <h2 class="card-title">Deletion requests</h2>
@@ -157,8 +192,10 @@ import {
   adminSetUserAdmin,
   adminListDeletionRequests,
   adminDismissDeletionRequest,
+  adminGetDeletionsPause,
+  adminResumeDeletions,
 } from '@/services/api'
-import type { DeletionRequestInfo, Flag, FoundUser } from '@season-sprint/shared'
+import type { DeletionRequestInfo, DeletionsPause, Flag, FoundUser } from '@season-sprint/shared'
 
 // undefined while loading, null if that failed.
 const flags = ref<Flag[] | null>()
@@ -171,6 +208,8 @@ const error = ref('')
 const deletionRequests = ref<DeletionRequestInfo[] | null>()
 // The request whose account is about to be deleted.
 const deleting = ref<DeletionRequestInfo | null>(null)
+const pause = ref<DeletionsPause | null>()
+const resuming = ref(false)
 const emptyText = (list: unknown[] | null | undefined, none: string) =>
   list ? none : list === null ? "Couldn't load." : 'Loading…'
 
@@ -298,6 +337,23 @@ function forgetRequests(clerkUserId: string | null) {
   deletionRequests.value = deletionRequests.value!.filter((r) => r.clerkUserId !== clerkUserId)
 }
 
+async function loadPause() {
+  try {
+    pause.value = await adminGetDeletionsPause(await auth())
+  } catch {
+    pause.value = null // the card says so
+  }
+}
+
+async function resumeDeletions() {
+  resuming.value = true
+  await run(async () => {
+    pause.value = await adminResumeDeletions(await auth())
+  })
+  resuming.value = false
+  if (!pause.value?.pausedAt) await loadDeletionRequests()
+}
+
 // The flags, and with them who is an admin, may come in after the page has opened.
 watch(
   isAdmin,
@@ -305,6 +361,7 @@ watch(
     if (!yes) return
     loadFlags()
     loadDeletionRequests()
+    loadPause()
   },
   { immediate: true },
 )
