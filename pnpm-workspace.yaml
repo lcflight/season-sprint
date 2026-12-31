@@ -1,2 +1,10 @@
 packages:
   - "packages/*"
+
+# Prisma's setup tool and the local Worker (miniflare) pin versions with known security
+# problems. None of them is part of the live server. Remove a line once an update of
+# Prisma or miniflare brings a newer version itself: `pnpm why -r effect` shows it.
+overrides:
+  "@prisma/config>effect": ^3.22.1
+  "@prisma/config>deepmerge-ts": ^8.0.0
+  "miniflare>ws": ^8.23.4
