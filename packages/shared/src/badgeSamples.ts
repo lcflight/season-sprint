@@ -15,6 +15,11 @@ export const BADGE_METALS = [
 ] as const;
 export const BadgeMetalSchema = z.enum(BADGE_METALS);
 
+/** The tracker names a metal by itself when it matches this well… */
+export const MATCH_MIN = 0.9;
+/** …and no other metal is this close. */
+export const MATCH_MARGIN = 0.03;
+
 /** "Platinum 4" etc.: a metal and a tier 1-4. */
 export const BadgeLabelSchema = z
   .string()
@@ -110,6 +115,15 @@ export interface ReviewBadgeSampleAnswer {
   ok: boolean;
 }
 
+/** A read with a wrong best guess, or one the tracker wasn't sure of. */
+export interface BadgeDoubt extends BadgeSampleInfo {
+  /** What the badge really is. */
+  truth: string;
+  /** Its bars in the graphs of BadgeMetrics. Null when it's in neither. */
+  scoreBin: number | null;
+  marginBin: number | null;
+}
+
 /** `rate` is null when there was nothing to count. */
 export interface BadgeRate {
   hit: number;
@@ -133,6 +147,8 @@ export interface BadgeMetrics {
     marginBins: number[];
     marginRight: number[];
     marginWrong: number[];
+    /** Newest first. */
+    doubts: BadgeDoubt[];
   };
   tier: { accuracy: BadgeRate; missing: BadgeRate };
   userAnswers: BadgeRate;

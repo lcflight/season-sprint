@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/services/api', () => api)
 import AdminBadgeLab from '@/components/AdminBadgeLab.vue'
+import AdminBadgeReads from '@/components/AdminBadgeReads.vue'
 import AdminBars from '@/components/AdminBars.vue'
 import { start } from './helpers/component'
 
@@ -36,6 +37,13 @@ const badge = (id, more = {}) => ({
   ...more,
 })
 const rate = (hit, total) => ({ hit, total, rate: total ? hit / total : null })
+const doubt = (id, more) => ({ ...badge(id), user: undefined, scoreBin: 0, marginBin: 0, ...more })
+const doubts = [
+  doubt('x', { truth: 'Diamond 4', predictedMetal: 'Platinum' }),
+  doubt('y', { truth: 'Diamond 3', predictedMetal: 'Platinum' }),
+  // Right, and only its lead was too small.
+  doubt('z', { truth: 'Diamond 2', scoreBin: 1 }),
+]
 const metrics = {
   days: 30,
   mode: 'world-tour',
@@ -50,6 +58,7 @@ const metrics = {
     marginBins: [0.02, 0.03],
     marginRight: [0, 1],
     marginWrong: [2, 0],
+    doubts,
   },
   tier: { accuracy: rate(0, 0), missing: rate(0, 0) },
   userAnswers: rate(0, 0),
@@ -177,7 +186,43 @@ it('shows the numbers, with a day for every day', async () => {
   const text = await html()
   expect(text).toContain('67%')
   expect(text).toMatch(/Right tier digit<\/dt><dd[^>]*>–</) // nothing to count isn't 0%
-  expect(text).toMatch(/class="right"[^>]*>1</)
+  expect(text).toMatch(/class="right"[^>]*><span[^>]*>1</)
+})
+
+it('shows the reads behind a bar or a wrong guess, and hides them again', async () => {
+  const vm = await open()
+  const ids = () => vm.picked?.reads.map((r) => r.id)
+  // Right of the line only wrong guesses open.
+  expect([vm.scores.opens, vm.margins.opens]).toEqual([
+    [true, false, false],
+    [true, false],
+  ])
+  vm.pick('score', 0)
+  expect([ids(), vm.scores.picked, vm.margins.picked]).toEqual([['x', 'y'], 0, undefined])
+  vm.pick('margin', 0)
+  expect(ids()).toEqual(['x', 'y', 'z'])
+  vm.pickMetals('Diamond', 'Platinum')
+  expect([vm.picked.title, ids()]).toEqual(['Really Diamond, best guess Platinum', ['x', 'y']])
+  vm.pickMetals('Diamond', 'Platinum')
+  expect(vm.picked).toBeNull()
+  vm.pick('score', 0)
+  await vm.loadMetrics()
+  expect(vm.picked).toBeNull()
+})
+
+it('says what happened with a read, and loads a few pictures at a time', async () => {
+  const reads = Array.from({ length: 14 }, (_, i) => doubt(`r${i}`, { truth: 'Emerald 4', decidedLabel: 'Emerald 4' }))
+  page = start(AdminBadgeReads, { title: 'T', reads })
+  await settle()
+  expect(api.adminGetBadgePicture).toHaveBeenCalledTimes(12)
+  const text = await html()
+  expect(text).toContain('Had to ask, saved as Emerald 4')
+  expect(text).toContain('Show more (2)')
+  page.vm.most += 12
+  await settle()
+  expect(api.adminGetBadgePicture).toHaveBeenCalledTimes(14)
+  page.stop()
+  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(14)
 })
 
 it("says so when it can't load, and can be tried again", async () => {
