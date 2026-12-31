@@ -6,7 +6,7 @@ vi.mock('@/services/api', () => {
   const names = ['ListFlags', 'CreateFlag', 'ToggleFlag', 'SearchUsers', 'SetUserOverride', 'ClearUserOverride']
   names.push('SetUserAdmin', 'ListDeletionRequests', 'DismissDeletionRequest')
   names.push('GetAccountToDelete', 'DeleteAccount', 'ListGoneAccounts', 'DeleteGoneAccount')
-  names.push('GetDeletionsPause', 'ResumeDeletions')
+  names.push('GetDeletionsPause', 'ResumeDeletions', 'GetStats')
   for (const name of names) api[`admin${name}`] = vi.fn()
   return Object.assign(api, { getAuthorizationHeader: async () => 'Bearer t' })
 })
@@ -24,6 +24,7 @@ beforeEach(() => {
   api.adminListDeletionRequests.mockResolvedValue([])
   api.adminGetDeletionsPause.mockResolvedValue({ pausedAt: null, cameBack: [], lost: [] })
   api.adminListGoneAccounts.mockResolvedValue([])
+  api.adminGetStats.mockImplementation(down)
   useFlags().isAdmin.value = true
 })
 afterEach(() => page.stop())

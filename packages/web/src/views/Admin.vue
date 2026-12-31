@@ -1,11 +1,16 @@
 <template>
   <section v-if="isAdmin" class="admin">
     <header class="admin-head">
-      <h1 class="admin-title">Admin · Feature Flags</h1>
+      <h1 class="admin-title">Admin</h1>
       <router-link class="btn-ghost back-link" to="/">Back</router-link>
     </header>
 
     <p v-if="error" class="admin-error">{{ error }}</p>
+
+    <div class="card">
+      <h2 class="card-title">Stats</h2>
+      <AdminStats />
+    </div>
 
     <!-- Global flags -->
     <div class="card">
@@ -212,6 +217,7 @@ export default { name: 'AdminView' }
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import AdminStats from '@/components/AdminStats.vue'
 import DeleteAccountModal from '@/components/modals/DeleteAccountModal.vue'
 import { useFlags } from '@/composables/useFlags'
 import {
