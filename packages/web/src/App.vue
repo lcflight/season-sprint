@@ -3,6 +3,7 @@
   <HeaderBar v-else />
   <!-- In the app layout this is the scrolling pane between the two bars. -->
   <div ref="scroller" class="app-scroll" :class="{ 'no-bar': !showBar }">
+    <DeletionNotice v-if="$route.name !== 'DeleteAccount'" />
     <!--
       Gate the app body behind Clerk's auth state so signed-out visitors never
       see app content flash before the sign-in redirect. While Clerk loads we
@@ -54,9 +55,11 @@ import AppActionBar from './components/AppActionBar.vue'
 import SignInLoading from './components/SignInLoading.vue'
 import SignInView from './components/SignInView.vue'
 import AppBody from './components/AppBody.vue'
+import DeletionNotice from './components/DeletionNotice.vue'
 import { ClerkLoading, ClerkLoaded, SignedIn, SignedOut } from '@clerk/vue'
 import { isClerkEnabled } from '@/services/clerk'
 import { useFlags } from '@/composables/useFlags'
+import { useAccountDeletion } from '@/composables/useAccountDeletion'
 import { useAppMode } from '@/composables/useAppMode'
 import { useOnboarding } from '@/composables/useOnboarding'
 
@@ -69,6 +72,7 @@ export default defineComponent({
     SignInLoading,
     SignInView,
     AppBody,
+    DeletionNotice,
     ClerkLoading,
     ClerkLoaded,
     SignedIn,
@@ -78,9 +82,13 @@ export default defineComponent({
     const { loadFlags } = useFlags()
     // Flags depend on auth — load now, and reload when Clerk sign-in changes.
     loadFlags()
+    // The same goes for whether the account is going to be deleted.
+    const { load: loadDeletion } = useAccountDeletion()
+    loadDeletion()
     try {
-      const { isSignedIn } = useAuth()
+      const { isSignedIn, userId } = useAuth()
       watch(isSignedIn, () => loadFlags())
+      watch(userId, () => loadDeletion())
     } catch {
       // Clerk not available (e.g. dev mode) — initial load above is enough.
     }

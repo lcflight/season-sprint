@@ -6,11 +6,12 @@ import {
   ToggleFlagInputSchema,
   SetUserOverrideInputSchema,
   SetUserAdminInputSchema,
-  CreateDeletionRequestInputSchema,
+  ScheduleDeletionInputSchema,
   DeleteAccountInputSchema,
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
   UpdateRecordInputSchema,
+  type AccountDeletionAnswer,
   type AccountToDelete,
   type ApiKeyInfo,
   type BarChoice,
@@ -19,7 +20,6 @@ import {
   type CountBadgeSamplesAnswer,
   type CreateApiKeyAnswer,
   type CreateBadgeSampleAnswer,
-  type CreateDeletionRequestAnswer,
   type DeleteAccountAnswer,
   type CreateRecordAnswer,
   type DeleteAllRecordsAnswer,
@@ -46,6 +46,7 @@ interface RequestOptions {
   method?: string
   body?: string
   headers?: Record<string, string>
+  signal?: AbortSignal
 }
 
 /** The part of a zod schema that is used here. */
@@ -257,34 +258,32 @@ export async function revokeApiKey(keyId: string, authorizationHeader: Authoriza
   return response.json()
 }
 
-// ── Deletion requests ────────────────────────────────────────────────────────
+// ── Deleting your own account ───────────────────────────────────────────────
 
-// Authenticated — the account email is derived server-side from the
-// caller's session, never sent from the client. Otherwise anyone could
-// request deletion of someone else's account just by typing their email.
-export async function requestAccountDeletion(
-  reason: string | undefined,
-  authorizationHeader: Authorization,
-): Promise<CreateDeletionRequestAnswer> {
-  if (!authorizationHeader) {
-    throw new Error('Missing authorization header')
-  }
-  const apiBase = requireApiBaseUrl()
-  const response = await fetch(`${apiBase}/me/deletion-requests`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: authorizationHeader,
-    },
-    body: JSON.stringify(validateBody(CreateDeletionRequestInputSchema, { reason: reason || undefined })),
-  })
-
-  if (!response.ok) {
-    throw new Error(`Failed to submit deletion request: ${response.status}`)
-  }
-
-  return response.json()
+/** Whether the account of whoever is signed in is going to be deleted, and when. */
+export function getAccountDeletion(authorizationHeader: Authorization): Promise<AccountDeletionAnswer> {
+  return meFetch('/me/account-deletion', authorizationHeader, { signal: giveUp() })
 }
+
+/** Has it deleted after the waiting period. `email` is the account's address, typed to confirm. */
+export async function scheduleAccountDeletion(
+  email: string,
+  reason: string,
+  authorizationHeader: Authorization,
+): Promise<AccountDeletionAnswer> {
+  const body = validateBody(ScheduleDeletionInputSchema, { email, reason: reason || undefined })
+  return meFetch('/me/account-deletion', authorizationHeader, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    signal: giveUp(),
+  })
+}
+
+export function cancelAccountDeletion(authorizationHeader: Authorization): Promise<AccountDeletionAnswer> {
+  return meFetch('/me/account-deletion', authorizationHeader, { method: 'DELETE', signal: giveUp() })
+}
+
+// ── Deletion requests (admin) ───────────────────────────────────────────────
 
 export function adminListDeletionRequests(authorizationHeader: Authorization): Promise<DeletionRequestInfo[]> {
   return adminFetch('/admin/deletion-requests', authorizationHeader)
@@ -331,7 +330,7 @@ async function meFetch<T>(path: string, authorizationHeader: Authorization, opti
     },
   })
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`)
+    throw withStatus(response.status, `Request failed: ${response.status}`)
   }
   return response.json()
 }

@@ -60,6 +60,22 @@ it('says which account asked to be deleted, if known', async () => {
   expect(await html()).not.toContain('Delete account')
 })
 
+it('leaves a deletion that is waiting alone, and offers help with one that is stuck', async () => {
+  const HOUR = 60 * 60 * 1000
+  const show = async (ms) => {
+    const deleteAfter = new Date(Date.now() + ms).toISOString()
+    const request = { id: 'r', email: 'ann@example.com', clerkUserId: 'user_1', createdAt: '2026-12-01T00:00:00Z' }
+    api.adminListDeletionRequests.mockResolvedValue([{ ...request, deleteAfter }])
+    page?.stop()
+    await open()
+    const text = await html()
+    return ['by itself', 'keeps failing', 'Delete account…', 'Keep account'].map((t) => text.includes(t))
+  }
+  expect(await show(100 * HOUR)).toEqual([true, false, false, false])
+  expect(await show(-5 * HOUR)).toEqual([true, false, false, false])
+  expect(await show(-25 * HOUR)).toEqual([false, true, true, true])
+})
+
 it('drops every request of a deleted account', async () => {
   const from = (id, clerkUserId) => ({ id, clerkUserId, email: `${id}@example.com`, createdAt: '2026-12-01T00:00:00Z' })
   api.adminListDeletionRequests.mockResolvedValue([from('a', 'user_1'), from('b', 'user_2'), from('c', 'user_1')])

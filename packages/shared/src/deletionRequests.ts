@@ -1,7 +1,25 @@
 import { z } from "zod";
 
+/** How long somebody can change their mind after deleting their own account. */
+export const DELETION_WAIT_DAYS = 7;
+
+/** POST /me/account-deletion body. */
+export const ScheduleDeletionInputSchema = z.object({
+  /** The account's address, typed to confirm. It isn't used to find the account. */
+  email: z.string().trim().min(1).max(320),
+  reason: z.string().trim().max(1000, "Please keep the reason to 1,000 characters or fewer.").optional(),
+});
+export type ScheduleDeletionInput = z.infer<typeof ScheduleDeletionInputSchema>;
+
+/** GET, POST and DELETE /me/account-deletion answer. */
+export interface AccountDeletionAnswer {
+  /** When the account is deleted, within about 6 hours. Until then it can be cancelled. Null: it isn't. */
+  deleteAfter: string | null;
+}
+
 /**
- * POST /me/deletion-requests body. Authenticated — the account email is
+ * POST /me/deletion-requests body: asks an admin to delete the account. The website used
+ * this until January 2027; installed apps may still have that version. Authenticated — the account email is
  * derived server-side from the caller's session, never taken from the
  * request body. Otherwise anyone could request deletion of someone else's
  * account just by typing their email address.
@@ -21,12 +39,14 @@ export interface DeletionRequestInfo {
   clerkUserId: string | null;
   reason: string | null;
   createdAt: string;
+  /** When the server deletes the account by itself. Null: an admin has to. */
+  deleteAfter: string | null;
 }
 
 /** POST /me/deletion-requests answer. */
 export interface CreateDeletionRequestAnswer {
   message: string;
-  request: Omit<DeletionRequestInfo, "clerkUserId">;
+  request: Omit<DeletionRequestInfo, "clerkUserId" | "deleteAfter">;
 }
 
 /** DELETE /admin/deletion-requests/:id answer. */

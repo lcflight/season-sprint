@@ -1,4 +1,5 @@
-// An admin deletes the account somebody asked to have deleted (#317).
+// Deleting accounts: by an admin when somebody asks (#317), and by people themselves
+// after a waiting period (#350).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const clerk = vi.hoisted(() => ({ getUser: vi.fn(), deleteUser: vi.fn() }));
@@ -8,9 +9,10 @@ vi.mock("@clerk/hono", () => ({
   clerkMiddleware: () => (_: unknown, next: () => Promise<void>) => next(),
   getAuth: () => ({ tokenType: "session_token", isAuthenticated: true, ...signedIn }),
 }));
-import type { AccountToDelete, DeleteAccountAnswer } from "@season-sprint/shared";
+vi.mock("../src/services/seasonScraper", () => ({ scrapeAndStore: () => Promise.resolve(), getCachedSeasons: vi.fn() }));
+import type { AccountDeletionAnswer, AccountToDelete, DeleteAccountAnswer } from "@season-sprint/shared";
 import { createTestD1 } from "./helpers/d1";
-import { app } from "../src/index";
+import worker, { app } from "../src/index";
 import { DbService } from "../src/services/db";
 
 // Everything a person can have, straight from the database, so a new table can't be forgotten.
@@ -267,5 +269,170 @@ describe("refuses", () => {
     expect((await call("GET", `${id}/account`)).status).toBe(403);
     expect((await remove(id)).status).toBe(403);
     await expectUntouched();
+  });
+});
+
+describe("people deleting their own account", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const env = { ENVIRONMENT: "production" as const, ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" };
+  const own = async (method: string, body?: object, headers = {}) =>
+    app.fetch(
+      new Request("https://api.example.test/me/account-deletion", {
+        method,
+        headers: { "Content-Type": "application/json", ...headers },
+        body: body && JSON.stringify(body),
+      }),
+      { ...env, D1: d1 }
+    );
+  const date = async (res: Response) => {
+    expect(res.status).toBe(200);
+    return (await res.json<AccountDeletionAnswer>()).deleteAfter;
+  };
+  const start = (name = "ann") => {
+    signedIn.userId = name;
+    clerk.getUser.mockResolvedValue({ primaryEmailAddressId: "e", emailAddresses: [{ id: "e", emailAddress: `${name}@example.com` }] });
+    return own("POST", { email: ` ${name.toUpperCase()}@example.com `, reason: "bye" });
+  };
+  /** Makes every waiting period end that long ago. */
+  const endWait = (msAgo = DAY / 4) =>
+    d1.prepare(`UPDATE "DeletionRequest" SET "deleteAfter" = ? WHERE "deleteAfter" IS NOT NULL`)
+      .bind(new Date(Date.now() - msAgo).toISOString().replace("Z", "+00:00")).run();
+  /** What the server does every 6 hours. */
+  const runJob = async () => {
+    const work: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (w: Promise<unknown>) => work.push(w) } as unknown as ExecutionContext;
+    worker.scheduled({} as ScheduledEvent, { ...env, D1: d1 } as unknown as Parameters<typeof worker.scheduled>[1], ctx);
+    await Promise.all(work);
+  };
+  const audits = () => logs.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as Record<string, unknown>);
+
+  it("waits 7 days, and then deletes it and nobody else's", async () => {
+    expect(await date(await start())).toBe(await date(await own("GET")));
+    const at = Date.parse((await date(await own("GET"))) ?? "");
+    expect(Math.abs(at - Date.now() - 7 * DAY)).toBeLessThan(60_000);
+    signedIn.userId = "bob";
+    expect(await date(await own("GET"))).toBeNull();
+
+    await runJob();
+    await expectUntouched();
+    await endWait();
+    await runJob();
+    expect(clerk.deleteUser.mock.calls).toEqual([["ann"]]);
+    expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+    expect(await rowsOf(ids.bob)).toEqual(ONE_OF_EACH);
+    expect(await requests()).toEqual([]);
+    expect(audits().map((a) => [a.actor, a.action])).toEqual([["ann", "account.delete.schedule"], ["schedule", "account.delete"]]);
+    expect(logs.join("\n")).not.toContain("@");
+    // Their sign-in may work for another moment
+    expect((await start()).status).toBe(401);
+    expect(await requests()).toEqual([]);
+  });
+
+  it("can be cancelled, but not once the date has passed", async () => {
+    await start();
+    expect(await date(await own("DELETE"))).toBeNull();
+    expect(await date(await own("DELETE"))).toBeNull(); // twice is fine
+    expect(await date(await own("GET"))).toBeNull();
+    await endWait();
+    await runJob();
+    await expectUntouched();
+
+    await start();
+    await endWait(1000);
+    expect((await own("DELETE")).status).toBe(409);
+    expect(await requests()).toEqual(["ann"]);
+    await runJob(); // a moment later than the last chance to cancel
+    await expectUntouched();
+    await endWait();
+    await runJob();
+    expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+  });
+
+  it("cancels nobody else's", async () => {
+    await start("ann");
+    await start("bob");
+    expect(await date(await own("DELETE"))).toBeNull();
+    expect(await requests()).toEqual(["ann"]);
+  });
+
+  it("keeps the first date when asked twice, also at once", async () => {
+    const answers = await Promise.all([start(), start(), start()]);
+    const dates = await Promise.all(answers.map(date));
+    expect(new Set(dates).size).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await date(await start())).toBe(dates[0]);
+    expect(await requests()).toEqual(["ann"]);
+  });
+
+  it("replaces requests an admin could act on sooner, but no others", async () => {
+    await ask("ann");
+    await ask("bob");
+    await start();
+    expect((await db.listDeletionRequests()).map((r) => [r.clerkUserId, !!r.deleteAfter]).sort()).toEqual([["ann", true], ["bob", false]]);
+  });
+
+  it("leaves requests without a date to an admin", async () => {
+    await ask("ann");
+    await d1.exec(`UPDATE "DeletionRequest" SET "createdAt" = '2020-01-01T00:00:00.000+00:00'`);
+    await runJob();
+    await expectUntouched();
+    expect(await requests()).toEqual(["ann"]);
+  });
+
+  it("tries again if a step fails, and one that keeps failing doesn't stop others", async () => {
+    await start("ann");
+    await start("bob");
+    await endWait();
+    clerk.deleteUser.mockImplementation((id: string) => (id === "ann" ? Promise.reject(new Error("down")) : Promise.resolve({})));
+    await runJob();
+    expect([await rowsOf(ids.ann), await rowsOf(ids.bob)]).toEqual([ONE_OF_EACH, NOTHING]);
+    expect(await requests()).toEqual(["ann"]);
+
+    clerk.deleteUser.mockReset().mockResolvedValue({});
+    await d1.exec(`CREATE TRIGGER refuse BEFORE DELETE ON "User" BEGIN SELECT RAISE(ABORT, 'no'); END`);
+    await runJob();
+    expect(await requests()).toEqual(["ann"]);
+    await d1.exec("DROP TRIGGER refuse");
+    clerk.deleteUser.mockRejectedValue(Object.assign(new Error("not found"), { status: 404 }));
+    await runJob();
+    expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+    expect(await requests()).toEqual([]);
+  });
+
+  it("refuses admins, also ones who became it while waiting", async () => {
+    expect((await start("boss")).status).toBe(409);
+    await start("ann");
+    await db.setUserAdmin(ids.ann, true);
+    await endWait();
+    await runJob();
+    await expectUntouched();
+    expect((await start("ann")).status).toBe(409);
+    expect(await requests()).toEqual(["ann"]); // stays, for an admin to see
+  });
+
+  it("wants the account's own address, and a session", async () => {
+    await start("ann");
+    await own("DELETE");
+    for (const email of ["bob@example.com", "ann", ""]) expect((await own("POST", { email })).status).toBe(400);
+    clerk.getUser.mockRejectedValue(new Error("down"));
+    signedIn.userId = "carl"; // never saved anything, so the address isn't known here either
+    expect((await own("POST", { email: "carl@unknown.local" })).status).toBe(503);
+    const key = "sk_test";
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))), (b) => b.toString(16).padStart(2, "0")).join("");
+    await d1.prepare(`UPDATE "ApiKey" SET "keyHash" = ? WHERE "id" = 'k-ann'`).bind(hash).run();
+    for (const method of ["GET", "DELETE"]) expect((await own(method, undefined, { Authorization: key })).status).toBe(403);
+    expect((await own("POST", { email: "ann@example.com" }, { Authorization: key })).status).toBe(403);
+    expect(await requests()).toEqual([]);
+  });
+
+  it("an admin can't delete or dismiss it while they can still cancel, but can if it's stuck", async () => {
+    await start();
+    const [{ id }] = await db.listDeletionRequests();
+    signedIn.userId = "boss";
+    expect((await remove(id)).status).toBe(409);
+    expect(await (await call("DELETE", id)).json()).toEqual({ dismissed: false });
+    await expectUntouched();
+    await endWait();
+    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted" });
   });
 });

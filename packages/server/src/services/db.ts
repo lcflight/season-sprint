@@ -492,6 +492,62 @@ export class DbService {
     });
   }
 
+  /** When the account will be deleted, or null if it won't. */
+  async getScheduledDeletion(clerkUserId: string): Promise<Date | null> {
+    const request = await this.prisma.deletionRequest.findFirst({
+      where: { clerkUserId, deleteAfter: { not: null } },
+      select: { deleteAfter: true },
+    });
+    return request?.deleteAfter ?? null;
+  }
+
+  /**
+   * Has the account deleted after a date. If that was already so, the first date stays.
+   * Replaces requests without a date, which an admin could act on sooner.
+   */
+  async scheduleDeletion(clerkUserId: string, email: string, deleteAfter: Date, reason?: string) {
+    await this.d1.batch([
+      // One statement, so asking twice at once makes one request.
+      this.d1
+        .prepare(
+          `INSERT INTO "DeletionRequest" ("id", "clerkUserId", "email", "reason", "createdAt", "deleteAfter")
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6
+           WHERE NOT EXISTS (SELECT 1 FROM "DeletedAccount" WHERE "clerkUserId" = ?2)
+             AND NOT EXISTS (SELECT 1 FROM "DeletionRequest" WHERE "clerkUserId" = ?2 AND "deleteAfter" IS NOT NULL)`
+        )
+        .bind(crypto.randomUUID(), clerkUserId, email, reason ?? null, sqlDate(new Date()), sqlDate(deleteAfter)),
+      this.d1
+        .prepare(`DELETE FROM "DeletionRequest" WHERE "clerkUserId" = ? AND "deleteAfter" IS NULL`)
+        .bind(clerkUserId),
+    ]);
+    const request = await this.prisma.deletionRequest.findFirst({
+      where: { clerkUserId, deleteAfter: { not: null } },
+      select: { id: true, deleteAfter: true },
+    });
+    if (!request?.deleteAfter) throw accountDeleted();
+    return { id: request.id, deleteAfter: request.deleteAfter };
+  }
+
+  /** Returns whether there was one to cancel. Not once its date has passed: it may have begun. */
+  async cancelScheduledDeletion(clerkUserId: string): Promise<boolean> {
+    const { count } = await this.prisma.deletionRequest.deleteMany({
+      where: { clerkUserId, deleteAfter: { gt: new Date() } },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Requests whose date has passed, by a minute so that no cancelling is under way.
+   * In any order: ones that keep failing mustn't hold up the rest.
+   */
+  async dueDeletions(limit: number): Promise<string[]> {
+    const { results } = await this.d1
+      .prepare(`SELECT "id" FROM "DeletionRequest" WHERE "deleteAfter" < ? ORDER BY random() LIMIT ?`)
+      .bind(sqlDate(new Date(Date.now() - 60_000)), limit)
+      .all<{ id: string }>();
+    return results.map((r) => r.id);
+  }
+
   async listDeletionRequests() {
     return await this.prisma.deletionRequest.findMany({
       orderBy: { createdAt: "desc" },
@@ -552,9 +608,10 @@ export class DbService {
     return (await this.prisma.deletedAccount.count({ where: { requestId } })) > 0;
   }
 
+  /** Not one that is waiting for its date: the person was told that it will happen. */
   async dismissDeletionRequest(id: string): Promise<boolean> {
     const result = await this.prisma.deletionRequest.deleteMany({
-      where: { id },
+      where: { id, OR: [{ deleteAfter: null }, { deleteAfter: { lte: new Date() } }] },
     });
     return result.count > 0;
   }
