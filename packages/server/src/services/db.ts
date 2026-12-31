@@ -529,12 +529,61 @@ export class DbService {
     return { id: request.id, deleteAfter: request.deleteAfter, isNew: added.meta.changes > 0 };
   }
 
-  /** Returns whether there was one to cancel. Not once its date has passed: it may have begun. */
-  async cancelScheduledDeletion(clerkUserId: string): Promise<boolean> {
+  /**
+   * Returns whether there was one to cancel. Ask the ledger first: it knows whether it's
+   * too late (utils/deletionLedger.ts).
+   */
+  async cancelScheduledDeletion(clerkUserId: string, createdBefore = new Date()): Promise<boolean> {
     const { count } = await this.prisma.deletionRequest.deleteMany({
-      where: { clerkUserId, deleteAfter: { gt: new Date() } },
+      where: { clerkUserId, deleteAfter: { not: null }, createdAt: { lte: createdBefore } },
     });
     return count > 0;
+  }
+
+  /** All requests with a date. */
+  async scheduledDeletions() {
+    const { results } = await this.d1
+      .prepare(
+        `SELECT "id", "clerkUserId", "email", "deleteAfter" FROM "DeletionRequest"
+         WHERE "deleteAfter" IS NOT NULL AND "clerkUserId" IS NOT NULL`
+      )
+      .all<{ id: string; clerkUserId: string; email: string; deleteAfter: string }>();
+    return results.map((r) => ({ ...r, deleteAfter: new Date(r.deleteAfter) }));
+  }
+
+  /** Puts back a request that restoring the database removed. */
+  async putBackDeletion(request: { id: string; clerkUserId: string; email: string; deleteAfter: Date }): Promise<void> {
+    await this.prisma.deletionRequest.upsert({
+      where: { id: request.id },
+      create: request,
+      update: { deleteAfter: request.deleteAfter },
+    });
+  }
+
+  async removeDeletionRequest(id: string): Promise<void> {
+    await this.prisma.deletionRequest.deleteMany({ where: { id } });
+  }
+
+  /** How many runs of the job this database knows of. 0 if it's from before they were counted. */
+  async getGuardRuns(): Promise<number> {
+    try {
+      return (await this.d1.prepare(`SELECT "runs" FROM "DeletionGuard" WHERE "id" = 1`).first<number>("runs")) ?? 0;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("no such table")) return 0;
+      throw err;
+    }
+  }
+
+  async setGuardRuns(runs: number): Promise<void> {
+    await this.d1
+      .prepare(`INSERT INTO "DeletionGuard" ("id", "runs") VALUES (1, ?1) ON CONFLICT ("id") DO UPDATE SET "runs" = ?1`)
+      .bind(runs)
+      .run();
+  }
+
+  /** Whether an account was deleted in the last day or so. */
+  async wasDeleted(clerkUserId: string): Promise<boolean> {
+    return (await this.prisma.deletedAccount.count({ where: { clerkUserId } })) > 0;
   }
 
   /**

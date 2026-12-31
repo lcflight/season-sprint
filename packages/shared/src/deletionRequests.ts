@@ -16,6 +16,21 @@ export type ScheduleDeletionInput = z.infer<typeof ScheduleDeletionInputSchema>;
 export interface AccountDeletionAnswer {
   /** When the account is deleted, within about 6 hours. Until then it can be cancelled. Null: it isn't. */
   deleteAfter: string | null;
+  /** Deletions are paused: it can be cancelled even after its date. */
+  paused?: boolean;
+}
+
+/**
+ * GET /admin/deletions-pause answer. Deletions are paused when the database looks
+ * restored, until an admin resumes them (POST /admin/deletions-pause/resume).
+ */
+export interface DeletionsPause {
+  /** Null: they aren't. */
+  pausedAt: string | null;
+  /** Requests that are back. With a sign-in, they cancelled and keep their account; without, it was deleted and will be again. Null: Clerk didn't say. */
+  cameBack: { id: string; email: string; hasSignIn: boolean | null }[];
+  /** Requests that were lost and will be put back. */
+  lost: { id: string; email: string; deleteAfter: string }[];
 }
 
 /**

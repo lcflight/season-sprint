@@ -13,6 +13,7 @@ import type {
   ClearUserOverrideAnswer,
   DeleteAccountAnswer,
   DeletionRequestInfo,
+  DeletionsPause,
   DeleteGoneAccountAnswer,
   GoneAccount,
   DismissDeletionRequestAnswer,
@@ -27,6 +28,8 @@ import { requireAdmin, allowlist } from "../middleware/admin";
 import { refuseApiKeys } from "../middleware/auth";
 import { audit } from "../utils/audit";
 import { badgeMetrics } from "../utils/badgeMetrics";
+import { describePause, isStillWanted, mayDelete, resumeDeletions } from "../utils/deletionGuard";
+import { askLedger } from "../utils/deletionLedger";
 import { removeAccount } from "../utils/removeAccount";
 import { deleteGoneAccount, findGoneAccounts } from "../utils/goneAccounts";
 
@@ -120,7 +123,14 @@ admin.get("/deletion-requests", async (c) => {
 
 admin.delete("/deletion-requests/:id", async (c) => {
   const id = c.req.param("id");
-  const dismissed = await c.get("db").dismissDeletionRequest(id);
+  const db = c.get("db");
+  const request = await db.getDeletionRequest(id);
+  // The ledger first, as when people cancel it themselves.
+  if (request?.clerkUserId && request.deleteAfter) {
+    const { done } = request.deleteAfter > new Date() ? { done: false } : await askLedger(c.env, { do: "forget", userId: request.clerkUserId });
+    if (!done) return c.json({ dismissed: false }) satisfies Answer<DismissDeletionRequestAnswer>;
+  }
+  const dismissed = await db.dismissDeletionRequest(id);
   audit(c, "deletionRequest.dismiss", { id });
   return c.json({ dismissed }) satisfies Answer<DismissDeletionRequestAnswer>;
 });
@@ -132,12 +142,13 @@ async function requestedAccount(c: Context<Env>, id: string) {
   if (!request) return null;
   const { email, clerkUserId, deleteAfter } = request;
   const waiting = !!deleteAfter && deleteAfter > new Date();
-  if (!clerkUserId) return { email, waiting, account: null };
+  if (!clerkUserId) return { email, waiting, scheduled: false, account: null };
   const saved = await db.describeAccount(clerkUserId);
   const isAdmin = allowlist(c.env).has(clerkUserId) || !!saved?.isAdmin;
-  return { email, waiting, account: { clerkUserId, saved, isAdmin } };
+  return { email, waiting, scheduled: !!deleteAfter, account: { clerkUserId, saved, isAdmin } };
 }
 
+const PAUSED = "Deletions are paused, as the database looks restored. Resume them first";
 const UNKNOWN_ACCOUNT = "This request doesn't say which account it's about";
 
 admin.get("/deletion-requests/:id/account", async (c) => {
@@ -175,10 +186,29 @@ admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAcc
   if (c.req.valid("json").email.toLowerCase() !== found.email.trim().toLowerCase()) {
     return c.text("That isn't the address in the request", 400);
   }
+  if (!(await mayDelete(c.env, c.get("db")))) return c.text(PAUSED, 409);
+  if (found.scheduled && !(await isStillWanted(c.env, clerkUserId, id))) return c.text("They cancelled this", 409);
 
   const result = await removeAccount(c.env, c.get("db"), { id, email: found.email }, clerkUserId);
   audit(c, "account.delete", { requestId: id, clerkUserId, ...result });
   return c.json(result) satisfies Answer<DeleteAccountAnswer>;
+});
+
+// ── Pausing deletions after a restore (utils/deletionGuard.ts) ─────────────
+
+admin.get("/deletions-pause", async (c) => {
+  const { pausedAt, cameBack, lost } = await describePause(c.env, c.get("db"));
+  return c.json({
+    pausedAt,
+    cameBack: cameBack.map(({ id, email, hasSignIn }) => ({ id, email, hasSignIn })),
+    lost: lost.map(({ requestId, email, deleteAfter }) => ({ id: requestId, email, deleteAfter })),
+  }) satisfies Answer<DeletionsPause>;
+});
+
+admin.post("/deletions-pause/resume", async (c) => {
+  if (!(await resumeDeletions(c.env, c.get("db")))) return c.text("Clerk didn't answer. Try again in a moment", 503);
+  audit(c, "deletions.resume");
+  return c.json({ pausedAt: null, cameBack: [], lost: [] }) satisfies Answer<DeletionsPause>;
 });
 
 // ── Accounts whose sign-in is gone ────────────────────────────────────────
@@ -195,6 +225,7 @@ admin.post("/gone-accounts/:id/delete", async (c) => {
   const account = (await findGoneAccounts(c.env, db)).find((a) => a.id === c.req.param("id"));
   if (!account) return c.json({ deleted: false }) satisfies Answer<DeleteGoneAccountAnswer>;
   if (account.isAdmin) return c.text("Admin accounts can't be deleted", 409);
+  if (!(await mayDelete(c.env, db))) return c.text(PAUSED, 409);
   const deleted = await deleteGoneAccount(c.env, db, account.clerkUserId);
   audit(c, "account.deleteGone", { clerkUserId: account.clerkUserId, deleted });
   return c.json({ deleted }) satisfies Answer<DeleteGoneAccountAnswer>;

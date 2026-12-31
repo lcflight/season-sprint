@@ -5,7 +5,8 @@ import { inTime } from "./inTime";
 // Resend has this domain, with its DNS records at name.com. It can't receive email, so
 // replies go to another address.
 const FROM = "Season Sprint <account@mail.seasonsprint.com>";
-const REPLY_TO = "larthur.creations@gmail.com";
+/** Who runs Season Sprint. The address is on the Delete Account page, too. */
+export const OWNER = "larthur.creations@gmail.com";
 const PAGE = "https://app.seasonsprint.com/delete-account";
 const TIMEOUT_MS = 8000;
 const TRIES = 2;
@@ -37,6 +38,27 @@ export const accountDeleted = (): Email => ({
   ],
 });
 
+/** To the owner. Numbers only: who it's about is on the Admin page. */
+export const deletionsPaused = (cameBack: number, lost: number): Email => ({
+  subject: "IMPORTANT: Season Sprint's database looks restored, account deletions are paused",
+  body: [
+    "The database doesn't match the record that is kept outside it. That happens when it's restored to an earlier moment. No account is deleted until you resume deletions. You get this email every day until then.",
+    `Deletion requests that came back after they were cancelled or done: ${String(cameBack)}. Requests that were lost: ${String(lost)}.`,
+    "See them and resume deletions on the Admin page: https://app.seasonsprint.com/admin",
+    "A restore undoes more than that. Check these yourself: API keys that were revoked since then work again, people who are no longer an admin are one again, and badge pictures that were deleted are back.",
+  ],
+});
+
+/** To the owner, too. */
+export const accountsWaiting = (count: number): Email => ({
+  subject: `Season Sprint: ${String(count)} accounts without a sign-in are waiting for you`,
+  body: [
+    `The data of ${String(count)} accounts is still here, but Clerk no longer has their sign-in. That's too many to delete without asking you. It happens after restoring the database, after deleting people at Clerk, or when something is wrong with Clerk.`,
+    "See them and delete their data on the Admin page: https://app.seasonsprint.com/admin",
+    "You get this email every day until there are 3 or fewer.",
+  ],
+});
+
 /**
  * Sends an email through Resend. Never throws: what it's about has happened either way.
  * `key` says which email this is, so trying again never sends it twice. Returns whether
@@ -55,10 +77,10 @@ export async function sendEmail(env: Env["Bindings"], to: string, key: string, e
     body: JSON.stringify({
       from: FROM,
       to,
-      reply_to: REPLY_TO,
+      reply_to: OWNER,
       subject: email.subject,
       text: email.body.join("\n\n"),
-      html: email.body.map((p) => `<p>${p.replace(PAGE, `<a href="${PAGE}">${PAGE}</a>`)}</p>`).join("\n"),
+      html: email.body.map((p) => `<p>${p.replace(/https:\S+/, (url) => `<a href="${url}">${url}</a>`)}</p>`).join("\n"),
     }),
   };
   for (let i = 1; i <= TRIES; i++) {

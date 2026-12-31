@@ -7,6 +7,7 @@ import {
 } from '@/services/api'
 import { isClerkEnabled } from '@/services/clerk'
 import { currentUser } from '@/services/scoreSync'
+import type { AccountDeletionAnswer } from '@season-sprint/shared'
 import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
 
 /**
@@ -17,6 +18,8 @@ import { loadStateWithKey, saveStateWithKey } from '@/utils/storage'
 
 // When the account of whoever is signed in is deleted, or null. Shared by every component.
 const deleteAfter = ref<string | null>(null)
+// Whether deletions are paused, so it can be cancelled even after its date.
+const paused = ref(false)
 
 const DATES_KEY = 'season-sprint:account-deletion:v1' // { user: date }
 const HOUR_MS = 60 * 60 * 1000
@@ -73,22 +76,24 @@ async function load() {
   const user = currentUser()
   forgetDeleted()
   deleteAfter.value = (user && readDates()[user]) || null // until the server answers
+  paused.value = false
   if (!auth || !user) return
   try {
     const answer = await getAccountDeletion(auth)
-    if (mine === latest && user === currentUser()) show(user, answer.deleteAfter)
+    if (mine === latest && user === currentUser()) show(user, answer)
   } catch (e) {
     console.warn("Couldn't check whether the account is going to be deleted", e)
   }
 }
 
-function show(user: string, date: string | null) {
-  deleteAfter.value = date
-  remember(user, date)
+function show(user: string, answer: AccountDeletionAnswer) {
+  deleteAfter.value = answer.deleteAfter
+  paused.value = !!answer.paused
+  remember(user, answer.deleteAfter)
 }
 
 /** Runs a request that changes it, for whoever is signed in now. */
-async function change(request: (auth: string) => Promise<{ deleteAfter: string | null }>, { fresh = false } = {}) {
+async function change(request: (auth: string) => Promise<AccountDeletionAnswer>, { fresh = false } = {}) {
   // Fetched now, not when the page opened: it's only good for about a minute.
   const auth = await getAuthorizationHeader({ fresh })
   const user = currentUser()
@@ -96,7 +101,7 @@ async function change(request: (auth: string) => Promise<{ deleteAfter: string |
   latest++
   const answer = await request(auth)
   latest++
-  if (user === currentUser()) show(user, answer.deleteAfter)
+  if (user === currentUser()) show(user, answer)
 }
 
 // fresh: an older token doesn't say yet that they just confirmed that it's them.
@@ -118,5 +123,5 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeS
 export const deletionTime = (date: string) => dateFormat.format(new Date(date))
 
 export function useAccountDeletion() {
-  return { deleteAfter, load, schedule, cancel }
+  return { deleteAfter, paused, load, schedule, cancel }
 }
