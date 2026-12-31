@@ -17,7 +17,7 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
 
     <section class="privacy-card">
       <p>
-        Season Sprint ("the app") is an independent, fan-made tracker for THE FINALS season leaderboard progress. It is
+        Season Sprint ("the app") is an independent, fan-made tracker for your season rank progress in THE FINALS. It is
         not affiliated with or endorsed by Embark Studios. This page explains what data the app collects and how it's
         used, on the website and in the retired Android and iPhone apps.
       </p>
@@ -153,7 +153,7 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
 
 <style scoped>
 .privacy-page {
-  width: min(720px, 100%);
+  width: min(1000px, 100%);
   margin: 0 auto;
   display: grid;
   gap: 20px;
