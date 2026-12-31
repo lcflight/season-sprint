@@ -84,7 +84,7 @@ it('says when nothing is counted yet, or it could not load', async () => {
   api.adminGetUsage.mockResolvedValue({ last30: none, before: none, since: null })
   expect(await usage()).toContain('Nothing counted yet')
   api.adminGetUsage.mockRejectedValue(new Error('down'))
-  expect(await usage()).toContain("Couldn't load".replace("'", '&#39;'))
+  expect(await usage()).toContain('Couldn&#39;t load')
 })
 
 it('tells that the tracker was dropped until it runs again', async () => {
