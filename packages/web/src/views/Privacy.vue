@@ -92,9 +92,9 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         It receives your email address and that message for this, under its own privacy policy, available at
         <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer"
           >resend.com/legal/privacy-policy</a
-        >. We send no other emails through it. Resend keeps each email, with your address and whether it was delivered,
-        for 30 days, and its backups for up to 7 days more. We do not sell or share your data with any other third
-        party.
+        >. We also use it to alert ourselves when deletions need attention; those emails contain no personal data. We
+        send no other emails through it. Resend keeps each email, with your address and whether it was delivered, for 30
+        days, and its backups for up to 7 days more. We do not sell or share your data with any other third party.
       </p>
 
       <h2 id="data-deletion" class="card-title">Data deletion</h2>
