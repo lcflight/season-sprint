@@ -161,7 +161,7 @@ admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAcc
   if (!found) {
     // Asked again because the answer got lost: say how it went.
     if (await c.get("db").wasDeletedThrough(id)) {
-      return c.json({ signIn: "deleted", data: "deleted" }) satisfies Answer<DeleteAccountAnswer>;
+      return c.json({ signIn: "deleted", data: "deleted", emailed: false }) satisfies Answer<DeleteAccountAnswer>;
     }
     return c.text("Not found", 404);
   }
@@ -173,7 +173,7 @@ admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAcc
     return c.text("That isn't the address in the request", 400);
   }
 
-  const result = await removeAccount(c.env, c.get("db"), id, clerkUserId);
+  const result = await removeAccount(c.env, c.get("db"), { id, email: found.email }, clerkUserId);
   audit(c, "account.delete", { requestId: id, clerkUserId, ...result });
   return c.json(result) satisfies Answer<DeleteAccountAnswer>;
 });

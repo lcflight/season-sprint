@@ -84,8 +84,14 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
         We use <strong>Clerk</strong> for authentication. Clerk processes your email address on our behalf under its own
         privacy policy, available at
         <a href="https://clerk.com/privacy" target="_blank" rel="noopener noreferrer">clerk.com/privacy</a>. Our hosting
-        providers, <strong>Cloudflare</strong> and <strong>Render</strong>, are described above. We do not sell or share
-        your data with any other third party.
+        providers, <strong>Cloudflare</strong> and <strong>Render</strong>, are described above.
+      </p>
+      <p>
+        <strong>Resend</strong> sends our emails about deleting your account: when you ask for it, and when it's done.
+        It receives your email address and that message for this, under its own privacy policy, available at
+        <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer"
+          >resend.com/legal/privacy-policy</a
+        >. We send no other emails through it. We do not sell or share your data with any other third party.
       </p>
 
       <h2 id="data-deletion" class="card-title">Data deletion</h2>

@@ -17,9 +17,10 @@
         The sign-in {{ result?.signIn === 'missing' ? 'was already gone' : 'is deleted' }}, and
         {{ result?.data === 'missing' ? 'there was no saved data' : 'so is everything the account held' }}.
       </p>
-      <p>
-        They were promised an email about it. Write to <strong class="address">{{ request.email }}</strong> before you
-        close this: the address isn't kept.
+      <p v-if="result?.emailed">They've been told by email, at the address in the request.</p>
+      <p v-else>
+        We couldn't tell whether they got an email about it. If you want to write to them, copy
+        <strong class="address">{{ request.email }}</strong> before you close this: the address isn't kept.
       </p>
     </section>
 

@@ -100,6 +100,17 @@ curl -H "Authorization: $DEV_AUTH_TOKEN" \
      -d '{"date":"2026-03-27","winPoints":100}'
 ```
 
+## Sending email
+
+`src/utils/email.ts` sends two emails through [Resend](https://resend.com), from
+`account@mail.seasonsprint.com`: when somebody has their account deleted, and when it's
+gone. Replies go to the address on the Delete Account page. The key is a secret on the live server; without it no emails are sent, so none are
+during development.
+
+```bash
+pnpm wrangler secret put RESEND_API_KEY   # asks for the key
+```
+
 ## Creating a Database Migration
 
 > **A migration can delete users' data.** Always read the generated SQL. D1

@@ -36,6 +36,9 @@ interface Bindings {
   DEV_USER_ID?: string;
   CLERK_PUBLISHABLE_KEY: string;
   CLERK_SECRET_KEY: string;
+  // Sends emails (utils/email.ts). A secret, set only on the live server; none are
+  // sent without it.
+  RESEND_API_KEY?: string;
   // Comma-separated Clerk user IDs that are always admins. Bootstraps the admin
   // panel so the owner is never locked out regardless of the DB isAdmin flag.
   ADMIN_CLERK_USER_IDS?: string;

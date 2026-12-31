@@ -8,6 +8,8 @@ import { getCurrentEmail } from "../getEmail";
 import { isAdmin } from "../middleware/admin";
 import { recentlyVerified } from "../middleware/auth";
 import { audit } from "../utils/audit";
+import { deletionScheduled, sendEmail } from "../utils/email";
+import { inBackground } from "../utils/inBackground";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,8 +30,11 @@ accountDeletion.post("/", zValidator("json", ScheduleDeletionInputSchema), async
   const { reason } = c.req.valid("json");
   const email = await getCurrentEmail(c);
   const wanted = new Date(Date.now() + DELETION_WAIT_DAYS * DAY_MS);
-  const { id, deleteAfter } = await c.get("db").scheduleDeletion(userId, email, wanted, reason);
-  audit(c, "account.delete.schedule", { requestId: id, deleteAfter });
+  const { id, deleteAfter, isNew } = await c.get("db").scheduleDeletion(userId, email, wanted, reason);
+  if (isNew) {
+    audit(c, "account.delete.schedule", { requestId: id, deleteAfter });
+    inBackground(c, sendEmail(c.env, email, `scheduled-${id}`, deletionScheduled(deleteAfter)));
+  }
   return c.json({ deleteAfter }) satisfies Answer<AccountDeletionAnswer>;
 });
 

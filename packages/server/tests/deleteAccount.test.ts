@@ -117,7 +117,7 @@ it("deletes the sign-in, everything the account holds and its requests, and nobo
   const id = await ask("ann");
   await ask("ann"); // asked twice
   await ask("bob");
-  expect(await answer(await remove(id, " Ann@Example.com "))).toEqual({ signIn: "deleted", data: "deleted" });
+  expect(await answer(await remove(id, " Ann@Example.com "))).toEqual({ signIn: "deleted", data: "deleted", emailed: false });
   expect(clerk.deleteUser.mock.calls).toEqual([["ann"]]);
   expect(await rowsOf(ids.ann)).toEqual(NOTHING);
   expect(await rowsOf(ids.bob)).toEqual(ONE_OF_EACH);
@@ -127,7 +127,7 @@ it("deletes the sign-in, everything the account holds and its requests, and nobo
 });
 
 it("deletes the sign-in of somebody who never saved anything", async () => {
-  expect(await answer(await remove(await ask("carl"), "carl@example.com"))).toEqual({ signIn: "deleted", data: "missing" });
+  expect(await answer(await remove(await ask("carl"), "carl@example.com"))).toEqual({ signIn: "deleted", data: "missing", emailed: false });
   expect(clerk.deleteUser.mock.calls).toEqual([["carl"]]);
   expect(await requests()).toEqual([]);
 });
@@ -136,7 +136,7 @@ it("writes it to the audit log, without the address", async () => {
   const id = await ask("ann");
   await remove(id);
   const line = logs.find((l) => l.includes("account.delete")) ?? "{}";
-  expect(JSON.parse(line)).toMatchObject({ audit: true, actor: "boss", requestId: id, clerkUserId: "ann", signIn: "deleted", data: "deleted" });
+  expect(JSON.parse(line)).toMatchObject({ audit: true, actor: "boss", requestId: id, clerkUserId: "ann", signIn: "deleted", data: "deleted", emailed: false });
   expect(logs.join("\n")).not.toContain("@");
 });
 
@@ -198,7 +198,7 @@ describe("a sign-in that still works for a moment", () => {
 it("says that it's done when asked again because the answer got lost", async () => {
   const id = await ask("ann");
   await remove(id);
-  expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted" });
+  expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted", emailed: false });
   expect(clerk.deleteUser).toHaveBeenCalledTimes(1);
   // Marked as handled is not the same as deleted
   const other = await ask("bob");
@@ -211,10 +211,10 @@ describe("when only part of it works", () => {
   it("keeps the data and the request if Clerk fails, and can be tried again", async () => {
     const id = await ask("ann");
     clerk.deleteUser.mockRejectedValueOnce(Object.assign(new Error("oops"), { status: 500 }));
-    expect(await answer(await remove(id))).toEqual({ signIn: "failed", data: "kept" });
+    expect(await answer(await remove(id))).toEqual({ signIn: "failed", data: "kept", emailed: false });
     expect(await rowsOf(ids.ann)).toEqual(ONE_OF_EACH);
     expect(await requests()).toEqual(["ann"]);
-    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted" });
+    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted", emailed: false });
   });
 
   it("doesn't wait forever for Clerk", async () => {
@@ -225,20 +225,20 @@ describe("when only part of it works", () => {
     await vi.waitFor(() => { expect(clerk.deleteUser).toHaveBeenCalled(); });
     await vi.advanceTimersByTimeAsync(10_000);
     vi.useRealTimers();
-    expect(await answer(await removing)).toEqual({ signIn: "failed", data: "kept" });
+    expect(await answer(await removing)).toEqual({ signIn: "failed", data: "kept", emailed: false });
     expect(await rowsOf(ids.ann)).toEqual(ONE_OF_EACH);
   });
 
   it("keeps the request if the data can't be deleted, and finishes on the next try", async () => {
     const id = await ask("ann");
     await d1.exec(`CREATE TRIGGER refuse BEFORE DELETE ON "User" BEGIN SELECT RAISE(ABORT, 'no'); END`);
-    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "failed" });
+    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "failed", emailed: false });
     expect(await requests()).toEqual(["ann"]);
     expect(await rowsOf(ids.ann)).toEqual(ONE_OF_EACH);
     await d1.exec("DROP TRIGGER refuse");
     // Clerk doesn't know them any more
     clerk.deleteUser.mockRejectedValueOnce(Object.assign(new Error("not found"), { status: 404 }));
-    expect(await answer(await remove(id))).toEqual({ signIn: "missing", data: "deleted" });
+    expect(await answer(await remove(id))).toEqual({ signIn: "missing", data: "deleted", emailed: false });
     expect(await rowsOf(ids.ann)).toEqual(NOTHING);
     expect(await requests()).toEqual([]);
   });
@@ -283,7 +283,7 @@ describe("refuses", () => {
 
 describe("people deleting their own account", () => {
   const DAY = 24 * 60 * 60 * 1000;
-  const env = { ENVIRONMENT: "production" as const, ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" };
+  const env: { ENVIRONMENT: "production"; ADMIN_CLERK_USER_IDS: string; CLERK_SECRET_KEY: string; RESEND_API_KEY?: string } = { ENVIRONMENT: "production", ADMIN_CLERK_USER_IDS: "boss", CLERK_SECRET_KEY: "x" };
   const own = async (method: string, body?: object, headers = {}) =>
     app.fetch(
       new Request("https://api.example.test/me/account-deletion", {
@@ -449,6 +449,88 @@ describe("people deleting their own account", () => {
     expect(await (await call("DELETE", id)).json()).toEqual({ dismissed: false });
     await expectUntouched();
     await endWait();
-    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted" });
+    expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted", emailed: false });
+  });
+
+  describe("emails", () => {
+    const send = vi.fn<(url: string, init: { headers: Record<string, string>; body: string }) => Promise<Response>>();
+    const sent = () => send.mock.calls.map(([, { headers, body }]) => ({ key: headers["Idempotency-Key"], ...(JSON.parse(body) as { to: string; subject: string; from: string; text: string; html: string; reply_to: string }) }));
+    beforeEach(() => {
+      send.mockReset().mockImplementation(() => Promise.resolve(Response.json({ id: "1" })));
+      vi.stubGlobal("fetch", send);
+      env.RESEND_API_KEY = "re_test";
+      return () => {
+        vi.unstubAllGlobals();
+        delete env.RESEND_API_KEY;
+      };
+    });
+
+    it("go to the account's address when it's scheduled and when it's gone, once each", async () => {
+      const at = new Date((await date(await start())) ?? "");
+      await start(); // asked again
+      const [{ id }] = await db.listDeletionRequests();
+      expect(sent()).toMatchObject([{ to: "ann@example.com", key: `scheduled-${id}`, from: "Season Sprint <account@mail.seasonsprint.com>", reply_to: "larthur.creations@gmail.com" }]);
+      expect(sent()[0].text).toContain(at.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }));
+      expect(sent()[0].html).toContain('<a href="https://app.seasonsprint.com/delete-account">');
+      const [url, { headers }] = send.mock.calls[0];
+      expect([url, headers.Authorization, !!headers["User-Agent"]]).toEqual(["https://api.resend.com/emails", "Bearer re_test", true]);
+
+      await runJob();
+      expect(send).toHaveBeenCalledTimes(1);
+      await endWait();
+      await runJob();
+      await runJob();
+      expect(sent().slice(1)).toMatchObject([{ to: "ann@example.com", key: `deleted-${id}`, subject: expect.stringMatching(/is deleted/) as string }]);
+      expect(logs.join("\n")).not.toContain("@");
+    });
+
+    it("never say that it's gone while it isn't", async () => {
+      await start();
+      await endWait();
+      clerk.deleteUser.mockRejectedValueOnce(new Error("down"));
+      await runJob();
+      await d1.exec(`CREATE TRIGGER refuse BEFORE DELETE ON "User" BEGIN SELECT RAISE(ABORT, 'no'); END`);
+      await runJob();
+      expect(send).toHaveBeenCalledTimes(1); // only that it's scheduled
+    });
+
+    it.each([
+      ["refuses", () => Promise.resolve(Response.json({ message: "bad address ann@example.com" }, { status: 422 })), 1],
+      ["is busy", () => Promise.resolve(new Response("", { status: 429 })), 2],
+      ["can't be reached", () => Promise.reject(new Error("offline")), 2],
+    ])("don't hold up the deletion when Resend %s", async (_, answer, tries) => {
+      send.mockImplementation(answer);
+      expect(await date(await start())).not.toBeNull();
+      await vi.waitFor(() => { expect(send).toHaveBeenCalledTimes(tries); });
+      await endWait();
+      await runJob();
+      expect(await rowsOf(ids.ann)).toEqual(NOTHING);
+      expect(await requests()).toEqual([]);
+      expect(send).toHaveBeenCalledTimes(2 * tries);
+      expect(logs.join("\n")).toContain("wasn't sent");
+      expect(logs.join("\n")).not.toContain("@");
+    });
+
+    it("aren't sent without a key or a real address", async () => {
+      delete env.RESEND_API_KEY;
+      await start();
+      env.RESEND_API_KEY = "re_test";
+      signedIn.userId = "carl";
+      clerk.getUser.mockRejectedValue(new Error("down"));
+      expect(await date(await own("POST", {}))).not.toBeNull();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("tell the admin whether they were told", async () => {
+      const id = await ask("ann");
+      signedIn.userId = "boss";
+      const res = await app.fetch(
+        new Request(`https://api.example.test/admin/deletion-requests/${id}/delete-account`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ann@example.com" }),
+        }),
+        { ...env, D1: d1 }
+      );
+      expect(await res.json()).toEqual({ signIn: "deleted", data: "deleted", emailed: true });
+    });
   });
 });
