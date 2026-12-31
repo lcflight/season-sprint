@@ -1,0 +1,517 @@
+<template>
+  <div class="lab">
+    <section class="card">
+      <div class="head">
+        <h2 class="card-title">What badge is this really?</h2>
+        <label
+          >Show
+          <select v-model="kind" @change="loadQueue">
+            <option value="prompt">Asked the player</option>
+            <option value="auto">Named by the tracker</option>
+            <option value="">All pictures</option>
+          </select></label
+        >
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="last" class="muted">
+        Saved: {{ last.text }}. <button class="btn-ghost" type="button" :disabled="saving" @click="undo">Undo</button>
+      </p>
+      <p v-if="!queue" class="muted">
+        {{ queue === null ? "Couldn't load." : 'Loading…' }}
+        <button v-if="queue === null" class="btn-ghost" type="button" @click="loadQueue">Try again</button>
+      </p>
+      <p v-else-if="!sample" class="muted">Nothing waiting.</p>
+      <div v-else class="sample">
+        <img v-if="picture" class="picture" :src="picture" alt="The shared badge picture" />
+        <div v-else class="picture muted">{{ picture === null ? "Couldn't load the picture." : '' }}</div>
+        <div class="verdict">
+          <dl>
+            <template v-for="[name, value] in facts" :key="name">
+              <dt>{{ name }}</dt>
+              <dd>{{ value }}</dd>
+            </template>
+          </dl>
+          <div class="choices" role="group" aria-label="Metal">
+            <button
+              v-for="m in metals"
+              :key="m"
+              type="button"
+              :class="m === metal ? 'btn-primary' : 'btn-ghost'"
+              :aria-pressed="m === metal"
+              @click="metal = m"
+            >
+              {{ m }}
+            </button>
+          </div>
+          <div class="choices" role="group" aria-label="Tier">
+            <button
+              v-for="t in [4, 3, 2, 1]"
+              :key="t"
+              type="button"
+              :class="t === tier ? 'btn-primary' : 'btn-ghost'"
+              :aria-label="`Tier ${t}`"
+              :aria-pressed="t === tier"
+              @click="tier = t"
+            >
+              {{ t }}
+            </button>
+          </div>
+          <div class="choices">
+            <button class="btn-primary" type="button" :disabled="saving || !label" @click="review(label)">
+              {{ label ? `Save ${label}` : 'Pick the badge' }}
+            </button>
+            <button class="btn-ghost" type="button" :disabled="saving" @click="review(null)">Not a badge</button>
+            <button v-if="queue.length > 1" class="btn-ghost" type="button" :disabled="saving" @click="later">
+              Later
+            </button>
+            <span class="muted">{{ queue.length }}{{ queue.length === MOST ? ' or more' : '' }} waiting</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2 class="card-title">How well badges are read</h2>
+        <div class="filters">
+          <label
+            >Period
+            <select v-model.number="days" @change="loadMetrics">
+              <option v-for="n in [7, 30, 90, 365]" :key="n" :value="n">Last {{ n }} days</option>
+            </select></label
+          >
+          <label
+            >Mode
+            <select v-model="mode" @change="loadMetrics">
+              <option value="world-tour">World Tour</option>
+              <option value="ranked">Ranked</option>
+              <option value="">Both</option>
+            </select></label
+          >
+        </div>
+      </div>
+      <p v-if="!metrics" class="muted">
+        {{ metrics === null ? "Couldn't load." : 'Loading…' }}
+        <button v-if="metrics === null" class="btn-ghost" type="button" @click="loadMetrics">Try again</button>
+      </p>
+      <p v-else-if="!metrics.totals.samples" class="muted">Nobody shared a picture in this period.</p>
+      <template v-else>
+        <dl class="tiles">
+          <div v-for="[name, r] in rates" :key="name">
+            <dt>{{ name }}</dt>
+            <dd>{{ r.rate === null ? '–' : `${Math.round(100 * r.rate)}%` }}</dd>
+            <dd class="of">{{ r.hit }} of {{ r.total }}</dd>
+          </div>
+        </dl>
+        <AdminBars title="Badges per day" :names="['Named by the tracker', 'Had to ask']" :bars="perDay" />
+        <p class="muted small">
+          {{ metrics.totals.samples }} pictures, players: {{ metrics.totals.users }}. Reads where the score alone gives
+          the badge aren't in the graph.
+        </p>
+
+        <details>
+          <summary>How sure the tracker was</summary>
+          <div class="two">
+            <AdminBars title="Best match" :names="['Right', 'Wrong']" v-bind="scores" />
+            <AdminBars title="Lead over the second metal" :names="['Right', 'Wrong']" v-bind="margins" />
+          </div>
+          <p class="muted small">
+            The tracker names a badge by itself right of both dashed lines: a match of {{ MATCH_MIN }} and a lead of
+            {{ MATCH_MARGIN }}.
+          </p>
+        </details>
+        <details>
+          <summary>Which metals get mixed up</summary>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Really</th>
+                  <th v-for="m in BADGE_METALS" :key="m">{{ m }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="m in BADGE_METALS.filter((x) => metrics!.matcher.confusion[x])" :key="m">
+                  <th>{{ m }}</th>
+                  <td v-for="g in BADGE_METALS" :key="g" :class="{ right: g === m }">
+                    {{ metrics.matcher.confusion[m][g] ?? '' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted small">The tracker's guess is in the columns.</p>
+        </details>
+        <details v-for="[title, lists] in more" :key="title">
+          <summary>{{ title }}</summary>
+          <div class="lists">
+            <div v-for="[name, items] in lists" :key="name">
+              <strong>{{ name }}</strong>
+              <div v-for="[key, count] in items" :key="key">{{ key }}: {{ count }}</div>
+              <div v-if="!items.length" class="muted">None</div>
+            </div>
+          </div>
+        </details>
+      </template>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+// Reviewing the badge pictures that players share, and how well the screen tracker reads
+// badges. The Badge Lab phone app shows the same.
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { BADGE_METALS, type BadgeMetrics, type BadgeRate, type BadgeSampleInfo } from '@season-sprint/shared'
+import AdminBars from '@/components/AdminBars.vue'
+import {
+  adminGetBadgeMetrics,
+  adminGetBadgePicture,
+  adminListBadgesToReview,
+  adminReviewBadge,
+  getAuthorizationHeader,
+} from '@/services/api'
+import { MATCH_MARGIN, MATCH_MIN } from '@/tracker/badgeMemory'
+
+const props = defineProps<{
+  /** Whether its tab is open. The numbers are only loaded then. */
+  active: boolean
+}>()
+const emit = defineEmits<{
+  /** How many answers of players wait for a review. */
+  waiting: [count: number]
+}>()
+
+/** What the server sends at once. */
+const MOST = 200
+
+async function auth() {
+  const header = await getAuthorizationHeader()
+  if (!header) throw new Error('Not authenticated')
+  return header
+}
+const messageOf = (e: unknown) => (e as Error | null)?.message || 'Request failed'
+
+// ── Reviewing ──
+
+const kind = ref('prompt')
+// undefined while loading, null if that failed. The first one is on the page.
+const queue = ref<BadgeSampleInfo[] | null>()
+const sample = computed(() => queue.value?.[0])
+const picture = ref<string | null>()
+const metal = ref<string | null>(null)
+const tier = ref<number | null>(null)
+const label = computed(() => (metal.value && tier.value ? `${metal.value} ${tier.value}` : null))
+const saving = ref(false)
+const error = ref('')
+const last = ref<{ sample: BadgeSampleInfo; text: string } | null>(null)
+
+async function loadQueue() {
+  const asked = kind.value
+  queue.value = undefined
+  last.value = null
+  error.value = ''
+  let answer: BadgeSampleInfo[] | null
+  try {
+    answer = await adminListBadgesToReview(asked, await auth())
+  } catch {
+    answer = null
+  }
+  if (asked === kind.value) queue.value = answer
+}
+// The number on the tab is always about what players answered.
+watch(queue, (q) => {
+  if (q && kind.value === 'prompt') emit('waiting', q.length)
+})
+
+const metals = computed(() => (sample.value?.mode === 'ranked' ? BADGE_METALS.slice(0, 5) : BADGE_METALS))
+const facts = computed((): [string, string][] => {
+  const s = sample.value!
+  const sure = (name: string | null, score: number | null) => `${name}, ${score?.toFixed(2) ?? '?'}`
+  return [
+    ['Player said', s.userLabel ?? (s.kind === 'prompt' ? 'Skipped the question' : "Wasn't asked")],
+    [
+      'Tracker thinks',
+      s.predictedMetal
+        ? sure(s.predictedMetal, s.predictedScore) +
+          (s.secondMetal ? ` (then ${sure(s.secondMetal, s.secondScore)})` : '')
+        : "Doesn't know any yet",
+    ],
+    ['Tier digit', s.tierRead ? String(s.tierRead) : "Couldn't be read"],
+    ['Score read', `${s.inRank.toLocaleString()} / ${s.required.toLocaleString()}`],
+    ...(s.knownLabel ? [['Score says', s.knownLabel] as [string, string]] : []),
+    ['Mode', s.mode === 'ranked' ? 'Ranked' : 'World Tour'],
+    ['From', `${s.user}, ${new Date(s.createdAt).toLocaleString()}, ${s.captureWidth}×${s.captureHeight}`],
+  ]
+})
+
+function forgetPicture() {
+  if (picture.value) URL.revokeObjectURL(picture.value)
+  picture.value = undefined
+}
+onUnmounted(forgetPicture)
+watch([() => sample.value?.id, () => props.active], async ([id, active], [oldId]) => {
+  if (id !== oldId) {
+    forgetPicture()
+    const s = sample.value
+    const known = s && (s.userLabel ?? s.knownLabel ?? s.decidedLabel)
+    metal.value = known?.split(' ')[0] ?? s?.predictedMetal ?? null
+    tier.value = Number(known?.split(' ')[1]) || (s?.tierRead ?? null)
+  }
+  if (!id || !active || picture.value) return
+  let url: string | null
+  try {
+    url = URL.createObjectURL(await adminGetBadgePicture(id, await auth()))
+  } catch {
+    url = null
+  }
+  if (sample.value?.id === id && !picture.value) picture.value = url
+  else if (url) URL.revokeObjectURL(url)
+})
+
+function later() {
+  queue.value = [...queue.value!.slice(1), queue.value![0]]
+}
+
+async function save(work: () => Promise<void>) {
+  if (saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    await work()
+  } catch (e) {
+    error.value = `That wasn't saved: ${messageOf(e)}`
+  }
+  saving.value = false
+}
+
+/** Null: it isn't a badge. */
+async function review(reviewLabel: string | null) {
+  const reviewed = sample.value!
+  await save(async () => {
+    await adminReviewBadge(reviewed.id, { reviewLabel, reviewInvalid: reviewLabel === null }, await auth())
+    // There may be more than the server sent at once.
+    if (queue.value?.length === 1) await loadQueue()
+    else queue.value = queue.value?.filter((s) => s.id !== reviewed.id)
+    last.value = { sample: reviewed, text: reviewLabel ?? 'not a badge' }
+  })
+}
+
+async function undo() {
+  const back = last.value!.sample
+  await save(async () => {
+    await adminReviewBadge(back.id, { reviewLabel: null }, await auth())
+    queue.value = [back, ...(queue.value ?? []).filter((s) => s.id !== back.id)]
+    last.value = null
+  })
+}
+
+// ── Numbers ──
+
+const days = ref(30)
+const mode = ref('world-tour')
+const metrics = ref<BadgeMetrics | null>()
+
+async function loadMetrics() {
+  const asked = [days.value, mode.value] as const
+  metrics.value = undefined
+  let answer: BadgeMetrics | null
+  try {
+    answer = await adminGetBadgeMetrics(...asked, await auth())
+  } catch {
+    answer = null
+  }
+  if (asked[0] === days.value && asked[1] === mode.value) metrics.value = answer
+}
+
+const rates = computed((): [string, BadgeRate][] => {
+  const m = metrics.value!
+  return [
+    ['Named without asking', m.autoRate],
+    ['Right metal', m.matcher.accuracy],
+    ['Right tier digit', m.tier.accuracy],
+    ['Players were right', m.userAnswers],
+  ]
+})
+/** From the first day with a picture until today, in UTC like the server's days. */
+const perDay = computed(() => {
+  const { daily } = metrics.value!
+  const bars: { label: string; counts: [number, number] }[] = []
+  for (let at = Date.parse(daily[0]?.day); at <= Date.now(); at += 24 * 60 * 60 * 1000) {
+    const d = daily.find((x) => x.day === new Date(at).toISOString().slice(0, 10))
+    const name = new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    bars.push({ label: name, counts: [d?.auto ?? 0, (d?.prompt ?? 0) + (d?.skipped ?? 0)] })
+  }
+  return bars
+})
+const sureness = (bins: number[], right: number[], wrong: number[], least: number) => ({
+  bars: bins.map((b, i) => ({ label: `From ${b.toFixed(2)}`, counts: [right[i], wrong[i]] as [number, number] })),
+  line: bins.findIndex((b) => b >= least - 1e-9),
+})
+const scores = computed(() => {
+  const m = metrics.value!.matcher
+  return sureness(m.scoreBins, m.scoreRight, m.scoreWrong, MATCH_MIN)
+})
+const margins = computed(() => {
+  const m = metrics.value!.matcher
+  return sureness(m.marginBins, m.marginRight, m.marginWrong, MATCH_MARGIN)
+})
+const more = computed((): [string, [string, [string, number][]][]][] => {
+  const m = metrics.value!
+  const pairs = (list: { key: string; count: number }[]) => list.map((x): [string, number] => [x.key, x.count])
+  const learned = [
+    ['New answers', 'pending'],
+    ['Same answer on another run', 'confirmed'],
+    ['Badge now known', 'promoted'],
+    ['Answers that disagreed', 'conflict'],
+  ].map(([name, key]): [string, number] => [name, m.learning[key] ?? 0])
+  return [
+    ['What the tracker learned', [["From players' answers", learned]]],
+    [
+      'Screens and versions',
+      [
+        ['Screen', pairs(m.resolutions)],
+        ['App version', pairs(m.clientVersions)],
+        ['What a badge is, known from', Object.entries(m.totals.truthSources)],
+      ],
+    ],
+  ]
+})
+
+loadQueue()
+watch(
+  () => props.active,
+  (active) => {
+    if (active && metrics.value === undefined) loadMetrics()
+  },
+  { immediate: true },
+)
+</script>
+
+<style scoped>
+.card {
+  border: 1px solid color-mix(in oklab, var(--primary) 16%, var(--surface));
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background: color-mix(in oklab, var(--surface) 90%, #000);
+}
+.card-title {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.head,
+.filters,
+.sample,
+.choices,
+.lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.head {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.error {
+  color: var(--danger);
+  font-weight: 700;
+}
+.sample {
+  align-items: flex-start;
+  gap: 24px;
+}
+.picture {
+  flex: none;
+  width: 160px;
+  height: 229px;
+  border-radius: 8px;
+  background: #000;
+  font-size: 13px;
+}
+.verdict {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.choices {
+  gap: 6px;
+}
+dl,
+dd {
+  margin: 0;
+}
+.verdict dl {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: 14px;
+}
+dt,
+.of {
+  color: var(--muted);
+}
+.verdict dd:first-of-type {
+  color: var(--text-strong);
+  font-weight: 800;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.tiles dt,
+.tiles .of,
+.small {
+  font-size: 12px;
+}
+.tiles dd:not(.of) {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+details {
+  padding: 12px 0;
+  border-top: 1px solid color-mix(in oklab, var(--primary) 12%, var(--surface));
+}
+summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 24px;
+  margin-top: 12px;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 6px 10px;
+  text-align: left;
+}
+td {
+  border: 1px solid color-mix(in oklab, var(--muted) 25%, var(--surface));
+}
+.right {
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.lists {
+  align-items: flex-start;
+  gap: 32px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+</style>

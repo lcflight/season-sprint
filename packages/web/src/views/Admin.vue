@@ -17,6 +17,9 @@
           replace
         >
           {{ t.label }}
+          <span v-if="t.id === 'badges' && badgesWaiting" class="tab-count" title="Waiting for a review">{{
+            badgesWaiting
+          }}</span>
           <span v-if="t.id === 'deletions' && deletionsNeedYou" class="tab-alert" title="Needs your attention">!</span>
         </router-link>
       </nav>
@@ -112,6 +115,12 @@
           </div>
           <p v-if="searched && !users.length" class="muted">No users found.</p>
         </div>
+
+        <AdminBadgeLab
+          v-show="tab === 'badges'"
+          :active="tab === 'badges'"
+          @waiting="(n: number) => (badgesWaiting = n)"
+        />
 
         <div v-show="tab === 'deletions'">
           <!-- Only there if deletions are paused, or if that couldn't be checked. -->
@@ -252,6 +261,7 @@ export default { name: 'AdminView' }
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AdminBadgeLab from '@/components/AdminBadgeLab.vue'
 import AdminStats from '@/components/AdminStats.vue'
 import DeleteAccountModal from '@/components/modals/DeleteAccountModal.vue'
 import { useFlags } from '@/composables/useFlags'
@@ -277,11 +287,14 @@ const TABS = [
   { id: 'stats', label: 'Stats' },
   { id: 'flags', label: 'Feature flags' },
   { id: 'users', label: 'Users' },
+  { id: 'badges', label: 'Badge Lab' },
   { id: 'deletions', label: 'Deletions' },
 ] as const
 // In the address, so reloading stays there and the emails can link to it.
 const route = useRoute()
 const tab = computed(() => TABS.find((t) => t.id === route.query.tab)?.id ?? 'stats')
+
+const badgesWaiting = ref(0)
 
 // undefined while loading, null if that failed.
 const flags = ref<Flag[] | null>()
@@ -534,6 +547,16 @@ watch(
   border-color: var(--primary);
   background: color-mix(in oklab, var(--primary) 12%, var(--surface));
 }
+.tab-count {
+  min-width: 10px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #000;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
 .tab-alert {
   width: 18px;
   height: 18px;
@@ -553,8 +576,7 @@ watch(
   .tabs {
     flex-direction: row;
     align-self: auto;
-    min-width: 0;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
   .tab {
     border-left: 0;
