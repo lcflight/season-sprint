@@ -135,29 +135,36 @@
         <details>
           <summary>Which metals get mixed up</summary>
           <div class="scroll">
-            <table>
+            <table class="heat">
               <thead>
                 <tr>
-                  <th>Really</th>
-                  <th v-for="m in BADGE_METALS" :key="m">{{ m }}</th>
+                  <th><span class="muted">Really ↓ Guess →</span></th>
+                  <th v-for="m in BADGE_METALS" :key="m" scope="col">{{ m }}</th>
+                  <th scope="col">Right</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="m in BADGE_METALS.filter((x) => metrics!.matcher.confusion[x])" :key="m">
-                  <th>{{ m }}</th>
-                  <td v-for="g in BADGE_METALS" :key="g" :class="{ right: g === m }">
+                <tr v-for="row in heat" :key="row.metal">
+                  <th scope="row">{{ row.metal }}</th>
+                  <td
+                    v-for="c in row.cells"
+                    :key="c.guess"
+                    :class="{ right: c.right, wrong: !c.right && c.count }"
+                    :style="{ '--share': `${c.strength}%` }"
+                  >
                     <button
-                      v-if="g !== m && metrics.matcher.confusion[m][g]"
-                      class="wrong"
+                      v-if="!c.right && c.count"
                       type="button"
-                      :aria-label="`${metrics.matcher.confusion[m][g]}: really ${m}, best guess ${g}`"
-                      :aria-pressed="picked?.title === mixUp(m, g)"
-                      @click="pickMetals(m, g)"
+                      :title="`${mixUp(row.metal, c.guess)}: ${c.count} of ${row.total}`"
+                      :aria-label="`${mixUp(row.metal, c.guess)}: ${c.count} of ${row.total}`"
+                      :aria-pressed="picked?.title === mixUp(row.metal, c.guess)"
+                      @click="pickMetals(row.metal, c.guess)"
                     >
-                      {{ metrics.matcher.confusion[m][g] }}
+                      {{ c.count }}
                     </button>
-                    <span v-else>{{ metrics.matcher.confusion[m][g] ?? '' }}</span>
+                    <span v-else>{{ c.count || '' }}</span>
                   </td>
+                  <td class="rate">{{ row.rate }}%</td>
                 </tr>
               </tbody>
             </table>
@@ -387,6 +394,19 @@ function pick(graph: Graph, bar: number) {
   const name = graph === 'score' ? 'Best match' : 'Lead over the second metal'
   show({ from: graph, bar, title: `${name}: ${bars[bar].label.toLowerCase()}`, reads: readsIn(graph, bar, line) })
 }
+/** The table of guesses: a row for each true metal, its cells stronger the more of the row they are. */
+const heat = computed(() => {
+  const { confusion } = metrics.value!.matcher
+  return BADGE_METALS.filter((m) => confusion[m]).map((metal) => {
+    const total = Object.values(confusion[metal]).reduce((sum, n) => sum + n, 0)
+    const cells = BADGE_METALS.map((guess) => {
+      const count = confusion[metal][guess] ?? 0
+      // Even one of many has to stand out from an empty cell.
+      return { guess, count, right: guess === metal, strength: count ? Math.round(25 + (60 * count) / total) : 0 }
+    })
+    return { metal, total, cells, rate: Math.round((100 * (confusion[metal][metal] ?? 0)) / total) }
+  })
+})
 const mixUp = (really: string, guess: string) => `Really ${really}, best guess ${guess}`
 function pickMetals(really: string, guess: string) {
   const reads = doubts().filter((r) => r.truth.split(' ')[0] === really && r.predictedMetal === guess)
@@ -546,32 +566,60 @@ summary {
 .scroll {
   overflow-x: auto;
 }
-table {
-  border-collapse: collapse;
+.heat {
+  width: 100%;
+  max-width: 680px;
+  min-width: 480px;
   margin-top: 12px;
+  border-spacing: 4px;
+  table-layout: fixed;
   font-size: 13px;
 }
-th,
-td {
-  padding: 6px 10px;
-  text-align: left;
+.heat th {
+  padding: 4px;
+  font-size: 12px;
+  font-weight: 600;
 }
-td {
-  border: 1px solid color-mix(in oklab, var(--muted) 25%, var(--surface));
+.heat th[scope='row'] {
+  text-align: right;
 }
-.right {
-  font-weight: 800;
+.heat td {
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--cell, var(--muted)) var(--share), var(--empty));
+  --empty: color-mix(in oklab, var(--muted) 9%, var(--surface));
   color: var(--text-strong);
-}
-.wrong {
-  padding: 0 6px;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font: inherit;
+  font-size: 15px;
   font-weight: 800;
-  text-decoration: underline;
+  text-align: center;
+}
+.heat .right {
+  --cell: #2f8fc4;
+}
+.heat .wrong {
+  --cell: var(--primary);
+}
+.heat .rate {
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.heat button {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  /* The yellow behind it can be bright. */
+  text-shadow: 0 0 4px #000;
   cursor: pointer;
+}
+.heat button:hover,
+.heat button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--text-strong);
 }
 .lists {
   align-items: flex-start;

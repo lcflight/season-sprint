@@ -187,6 +187,8 @@ it('shows the numbers, with a day for every day', async () => {
   expect(text).toContain('67%')
   expect(text).toMatch(/Right tier digit<\/dt><dd[^>]*>–</) // nothing to count isn't 0%
   expect(text).toMatch(/class="right"[^>]*><span[^>]*>1</)
+  expect(vm.heat.map((r) => [r.metal, r.total, r.rate])).toEqual([['Diamond', 3, 33]])
+  expect(text).toContain('aria-label="Really Diamond, best guess Platinum: 2 of 3"')
 })
 
 it('shows the reads behind a bar or a wrong guess, and hides them again', async () => {
