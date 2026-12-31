@@ -76,6 +76,13 @@ function openAdmin() {
   router.push('/admin')
 }
 
+// Ours, not the one Clerk can show under "Manage account": that deletes only the
+// sign-in, at once, and leaves the data behind. It has to stay off in Clerk's settings.
+function deleteAccount() {
+  close()
+  router.push('/delete-account')
+}
+
 function manageAccount() {
   close()
   if (props.dev) return
@@ -151,6 +158,8 @@ onBeforeUnmount(() => {
         <button v-if="isAdmin" class="menu-item" type="button" role="menuitem" @click="openAdmin"> Admin </button>
 
         <button class="menu-item" type="button" role="menuitem" @click="manageAccount"> Manage account </button>
+
+        <button class="menu-item" type="button" role="menuitem" @click="deleteAccount"> Delete account </button>
 
         <div class="menu-divider" />
 
