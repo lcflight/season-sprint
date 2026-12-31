@@ -22,6 +22,7 @@ import apiKeys from "./routes/apiKeys";
 import stream from "./routes/stream";
 import flags from "./routes/flags";
 import admin from "./routes/admin";
+import usage from "./routes/usage";
 import goals from "./routes/goals";
 import accountDeletion from "./routes/accountDeletion";
 import badgeSamples from "./routes/badgeSamples";
@@ -141,6 +142,8 @@ app.use("/me/api-keys/*", refuseApiKeys);
 app.use("/me/stream/token", refuseApiKeys);
 app.use("/me/deletion-requests", refuseApiKeys);
 app.use("/me/account-deletion", refuseApiKeys);
+// Counts what people do on the website, not what scripts do.
+app.use("/me/usage", refuseApiKeys);
 
 // Authenticated routes
 app.route("/me/records", records);
@@ -149,6 +152,7 @@ app.route("/me/flags", flags);
 app.route("/me/goals", goals);
 app.route("/me/account-deletion", accountDeletion);
 app.route("/me/badge-samples", badgeSamples);
+app.route("/me/usage", usage);
 app.route("/admin", admin);
 
 // Only for installed apps that still have an old version of the website: it promises

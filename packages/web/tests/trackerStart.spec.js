@@ -241,3 +241,20 @@ it('loads when the browser blocks site data (#285)', async () => {
   tracker.useScreenTracker()
   expect(state.shareBadges).toBe(true) // for this page only
 })
+
+it('counts how a run ended: by the player, or as the sharing ended (#355)', async () => {
+  const ends = []
+  vi.doMock('@/tracker/trackerRuns', () => ({ beginRun: () => ({ saved() {}, end: (why) => ends.push(why) }) }))
+  try {
+    const state = await load()
+    await tracker.start({ stream: stream() })
+    expect(state.status).toBe('running')
+    tracker.stop()
+    tracker.stop()
+    await tracker.start({ stream: stream() })
+    track.end()
+    expect(ends).toEqual(['tracker-stopped', 'tracker-share-ended'])
+  } finally {
+    vi.doUnmock('@/tracker/trackerRuns')
+  }
+})

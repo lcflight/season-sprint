@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { getRecords, upsertRecord, getAuthorizationHeader } from '@/services/api'
+import { countUse } from '@/services/usage'
 import { formatDate } from '@/utils/date'
 import { primeRecords, clearRecordsCache } from '@/services/recordsCache'
 import { getClerkUserSync, isClerkEnabled } from '@/services/clerk'
@@ -137,6 +138,7 @@ export function useOnboarding() {
       const today = formatDate(new Date())
       for (const [mode, winPoints] of Object.entries(values) as [GameMode, number | string][]) {
         await upsertRecord(today, Number(winPoints), authHeader, mode)
+        countUse('saved-hand')
       }
       // We just wrote records, so anything the check cached is now stale — the
       // dashboard must fetch fresh or it would render the pre-save empty state.

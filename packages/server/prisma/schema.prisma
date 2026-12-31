@@ -154,3 +154,13 @@ model DeletionGuard {
   id   Int @id
   runs Int
 }
+
+// How often something was used on a day (see COUNTED in the shared package). Nothing about
+// who: the privacy policy promises that.
+model UsageCount {
+  day  String // YYYY-MM-DD, UTC
+  name String
+  n    Int
+
+  @@id([day, name])
+}

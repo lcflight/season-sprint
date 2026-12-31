@@ -10,6 +10,7 @@ import {
   DeleteAccountInputSchema,
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
+  CountUseInputSchema,
   UpdateRecordInputSchema,
   type AccountDeletionAnswer,
   type AccountToDelete,
@@ -40,6 +41,8 @@ import {
   type SetGoalAnswer,
   type SetUserAdminAnswer,
   type UsageStats,
+  type UsageCounts,
+  type Counted,
   type BadgeMetrics,
   type BadgeSampleInfo,
   type ReviewBadgeSampleAnswer,
@@ -385,6 +388,18 @@ export function deleteSharedBadgeSamples(authorizationHeader: Authorization): Pr
 // ── Goal ranks ─────────────────────────────────────────────────────────────
 
 /** The account's goal rank per mode, e.g. { "world-tour": "Gold 2" }. */
+/** Adds one to today's total of `name`. Use countUse() in usage.ts. */
+export async function addUse(name: Counted, authorizationHeader: Authorization): Promise<void> {
+  if (!authorizationHeader) throw new Error('Missing authorization header')
+  const response = await fetch(`${requireApiBaseUrl()}/me/usage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: authorizationHeader },
+    body: JSON.stringify(validateBody(CountUseInputSchema, { name })),
+    signal: giveUp(),
+  })
+  if (!response.ok) throw withStatus(response.status, `Couldn't count: ${response.status}`)
+}
+
 export async function getGoals(authorizationHeader: Authorization): Promise<GoalsAnswer['goals']> {
   return (await meFetch<GoalsAnswer>('/me/goals', authorizationHeader)).goals
 }
@@ -442,6 +457,10 @@ async function adminFetch<T>(
 
 export function adminGetStats(authorizationHeader: Authorization): Promise<UsageStats> {
   return adminFetch('/admin/stats', authorizationHeader)
+}
+
+export function adminGetUsage(authorizationHeader: Authorization): Promise<UsageCounts> {
+  return adminFetch('/admin/usage', authorizationHeader)
 }
 
 /** The newest that nobody reviewed yet, at most 200. `kind`: see BadgeSampleKindSchema; without it, all. */

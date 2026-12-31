@@ -24,6 +24,7 @@ import type {
   ReviewBadgeSampleAnswer,
   SetUserAdminAnswer,
   SetUserOverrideAnswer,
+  UsageCounts,
   UsageStats,
 } from "@season-sprint/shared";
 import type { Env } from "../index";
@@ -36,6 +37,7 @@ import { describePause, isStillWanted, mayDelete, resumeDeletions } from "../uti
 import { askLedger } from "../utils/deletionLedger";
 import { removeAccount } from "../utils/removeAccount";
 import { usageStats } from "../utils/usageStats";
+import { usageCounts } from "../utils/usageCounts";
 import { deleteGoneAccount, findGoneAccounts } from "../utils/goneAccounts";
 
 const admin = new Hono<Env>();
@@ -54,6 +56,10 @@ admin.use("*", limitApiKeys);
 
 admin.get("/stats", async (c) => {
   return c.json(await usageStats(c.env.D1, allowlist(c.env))) satisfies Answer<UsageStats>;
+});
+
+admin.get("/usage", async (c) => {
+  return c.json(await usageCounts(c.env.D1)) satisfies Answer<UsageCounts>;
 });
 
 // ── Flags ─────────────────────────────────────────────────────────────────

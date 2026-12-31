@@ -3,6 +3,7 @@ import { dateToMs, formatDate, isValidDateStr, msToDateInput } from '@/utils/dat
 import { connectLiveUpdates } from '@/services/liveUpdates'
 import { clearRecordsCache } from '@/services/recordsCache'
 import { createScoreSync, currentUser, type ScoreSync } from '@/services/scoreSync'
+import { countUse } from '@/services/usage'
 import { useToday } from '@/composables/useToday'
 import { dayError } from '@/utils/score'
 import type { Point, ScorePoint } from '@/utils/types'
@@ -237,8 +238,16 @@ export function usePointsData({
   /** Scores are kept per day, written as YYYY-MM-DD. */
   const dayOf = (date: string) => msToDateInput(dateToMs(date))
 
-  function save(date: string, y: number) {
-    return sync.set([{ date: dayOf(date), y }])
+  async function save(date: string, y: number) {
+    const mine = sync
+    await mine.set([{ date: dayOf(date), y }])
+    countSaved('saved-hand', mine)
+  }
+
+  /** Unless something isn't saved: it would take more to tell what. */
+  function countSaved(name: 'saved-hand' | 'saved-import', from: ScoreSync) {
+    const { unsent, rejected, conflicts } = from.unsaved()
+    if (!unsent.length && !rejected.length && !conflicts.length) countUse(name)
   }
 
   async function removePoint(index: number) {
@@ -254,7 +263,9 @@ export function usePointsData({
     if (!isFinite(yNum)) return
     if (old?.date !== dayOf(date) && dayError(dayOf(date), firstDay?.value, today.value)) return
     if (old && old.date !== dayOf(date)) {
-      await sync.move(old.date, dayOf(date), yNum)
+      const mine = sync
+      await mine.move(old.date, dayOf(date), yNum)
+      countSaved('saved-hand', mine)
       if (old.bar) await onSetBar({ date: dayOf(date), bar: old.bar })
     } else await save(date, yNum)
   }
@@ -281,7 +292,8 @@ export function usePointsData({
   async function onImportedRows(rows: Point[]) {
     if (!canChange()) return
     if (!Array.isArray(rows) || !rows.length) return
-    const saving = sync.set(rows)
+    const mine = sync
+    const saving = mine.set(rows)
     // Only while the season's own dates aren't known: scores outside those are another season's.
     if (autoSetSeasonFromImport.value && !firstDay?.value) {
       // Widen only: narrowing would hide the scores that were already there.
@@ -292,6 +304,7 @@ export function usePointsData({
       seasonEnd.value = msToDateInput(max)
     }
     await saving
+    countSaved('saved-import', mine)
   }
 
   async function addWinPoints(value: number | string) {
