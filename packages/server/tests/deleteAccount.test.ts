@@ -666,7 +666,7 @@ describe("people deleting their own account", () => {
         expect(mail).toMatchObject({ to: "larthur.creations@gmail.com", subject: expect.stringMatching(/^IMPORTANT: /) as string });
         expect(mail.text).toContain("cancelled or done: 1. Requests that were lost: 0.");
         expect(mail.text).not.toContain("ann");
-        expect(mail.html).toContain('<a href="https://app.seasonsprint.com/admin">');
+        expect(mail.html).toContain('<a href="https://app.seasonsprint.com/admin?tab=deletions">');
       } finally {
         vi.unstubAllGlobals();
         delete env.RESEND_API_KEY;
