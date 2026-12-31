@@ -86,4 +86,6 @@ export interface DeleteAccountAnswer {
   signIn: "deleted" | "missing" | "failed";
   /** "kept": not tried, as the sign-in is still there. */
   data: "deleted" | "missing" | "failed" | "kept";
+  /** Whether they were told by email. False too if we can't tell any more. */
+  emailed: boolean;
 }

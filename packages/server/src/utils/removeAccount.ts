@@ -4,26 +4,31 @@ import type { DbService } from "../services/db";
 import { allowlist } from "../middleware/admin";
 import { auditAs } from "./audit";
 import { deleteSignIn } from "./deleteSignIn";
+import { accountDeleted, sendEmail } from "./email";
 
 /**
  * Deletes an account: first the sign-in at Clerk, then everything it holds and its
- * deletion requests. Safe to repeat. Check first that it isn't an admin's.
+ * deletion requests, and then tells them by email. Safe to repeat. Check first that it
+ * isn't an admin's.
  */
 export async function removeAccount(
   env: Env["Bindings"],
   db: DbService,
-  requestId: string,
+  request: { id: string; email: string },
   clerkUserId: string
 ): Promise<DeleteAccountAnswer> {
   // The sign-in goes first: if that fails, nothing has changed yet for the person.
   const signIn = await deleteSignIn(clerkUserId, env.CLERK_SECRET_KEY);
-  if (signIn === "failed") return { signIn, data: "kept" };
+  if (signIn === "failed") return { signIn, data: "kept", emailed: false };
+  let data: DeleteAccountAnswer["data"];
   try {
-    return { signIn, data: (await db.deleteAccount(clerkUserId, requestId)) ? "deleted" : "missing" };
+    data = (await db.deleteAccount(clerkUserId, request.id)) ? "deleted" : "missing";
   } catch (err) {
     console.error(`[removeAccount] Couldn't delete the data of userId=${clerkUserId}:`, err);
-    return { signIn, data: "failed" };
+    return { signIn, data: "failed", emailed: false };
   }
+  // The address is gone from the database now; this is the last use of it.
+  return { signIn, data, emailed: await sendEmail(env, request.email, `deleted-${request.id}`, accountDeleted()) };
 }
 
 // Each takes several database queries, and a run may only make so many.
@@ -45,7 +50,7 @@ export async function deleteDueAccounts(env: Env["Bindings"], db: DbService): Pr
         auditAs("schedule", "account.delete", { ...details, refused: "admin" });
         continue;
       }
-      auditAs("schedule", "account.delete", { ...details, ...(await removeAccount(env, db, id, clerkUserId)) });
+      auditAs("schedule", "account.delete", { ...details, ...(await removeAccount(env, db, request, clerkUserId)) });
     } catch (err) {
       console.error(`[deleteDueAccounts] Request ${id} failed:`, err);
     }

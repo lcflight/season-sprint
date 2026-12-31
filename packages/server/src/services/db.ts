@@ -503,10 +503,11 @@ export class DbService {
 
   /**
    * Has the account deleted after a date. If that was already so, the first date stays.
-   * Replaces requests without a date, which an admin could act on sooner.
+   * Replaces requests without a date, which an admin could act on sooner. `isNew`: it
+   * wasn't going to be deleted yet.
    */
   async scheduleDeletion(clerkUserId: string, email: string, deleteAfter: Date, reason?: string) {
-    await this.d1.batch([
+    const [added] = await this.d1.batch([
       // One statement, so asking twice at once makes one request.
       this.d1
         .prepare(
@@ -525,7 +526,7 @@ export class DbService {
       select: { id: true, deleteAfter: true },
     });
     if (!request?.deleteAfter) throw accountDeleted();
-    return { id: request.id, deleteAfter: request.deleteAfter };
+    return { id: request.id, deleteAfter: request.deleteAfter, isNew: added.meta.changes > 0 };
   }
 
   /** Returns whether there was one to cancel. Not once its date has passed: it may have begun. */

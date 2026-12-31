@@ -113,3 +113,16 @@ it('offers another try when the account could not be loaded', async () => {
   await page.vm.load()
   expect([page.vm.loadFailed, page.vm.account.saved.scores]).toEqual(['', 1200])
 })
+
+it.each([
+  [true, "They've been told by email", 'copy'],
+  [false, 'copy', "They've been told by email"],
+])('says whether they were told by email (%s)', async (emailed, shown, hidden) => {
+  const vm = await open()
+  vm.typed = request.email
+  api.adminDeleteAccount.mockResolvedValueOnce({ signIn: 'deleted', data: 'deleted', emailed })
+  await vm.submit()
+  const text = (await page.html()).replaceAll('&#39;', "'")
+  expect(text).toContain(shown)
+  expect(text).not.toContain(hidden)
+})
