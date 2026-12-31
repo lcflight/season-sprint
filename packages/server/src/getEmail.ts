@@ -2,6 +2,7 @@ import { createClerkClient } from "@clerk/backend";
 import type { Context } from "hono";
 import type { Env } from "./index";
 import { inBackground } from "./utils/inBackground";
+import { inTime } from "./utils/inTime";
 
 const CLERK_TIMEOUT_MS = 3000;
 // How long a saved address is used without asking Clerk whether it changed.
@@ -13,21 +14,13 @@ export const isPlaceholder = (email: string) => email.endsWith(PLACEHOLDER);
 
 /** The account's primary address at Clerk, or null if it doesn't answer in time. */
 async function askClerk(userId: string, secretKey: string): Promise<string | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const user = await Promise.race([
-      createClerkClient({ secretKey }).users.getUser(userId),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { reject(new Error("no answer in time")); }, CLERK_TIMEOUT_MS);
-      }),
-    ]);
+    const user = await inTime(createClerkClient({ secretKey }).users.getUser(userId), CLERK_TIMEOUT_MS);
     const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
     return (primary ?? user.emailAddresses.at(0))?.emailAddress ?? null;
   } catch (err) {
     console.warn(`[getEmail] Clerk lookup failed for userId=${userId}:`, err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

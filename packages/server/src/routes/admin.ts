@@ -1,4 +1,4 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   CreateFlagInputSchema,
@@ -6,9 +6,12 @@ import {
   SetUserOverrideInputSchema,
   SetUserAdminInputSchema,
   ReviewBadgeSampleInputSchema,
+  DeleteAccountInputSchema,
 } from "@season-sprint/shared";
 import type {
+  AccountToDelete,
   ClearUserOverrideAnswer,
+  DeleteAccountAnswer,
   DeletionRequestInfo,
   DismissDeletionRequestAnswer,
   Flag,
@@ -22,6 +25,7 @@ import { requireAdmin, allowlist } from "../middleware/admin";
 import { refuseApiKeys } from "../middleware/auth";
 import { audit } from "../utils/audit";
 import { badgeMetrics } from "../utils/badgeMetrics";
+import { deleteSignIn } from "../utils/deleteSignIn";
 
 const admin = new Hono<Env>();
 
@@ -116,6 +120,70 @@ admin.delete("/deletion-requests/:id", async (c) => {
   const dismissed = await c.get("db").dismissDeletionRequest(id);
   audit(c, "deletionRequest.dismiss", { id });
   return c.json({ dismissed }) satisfies Answer<DismissDeletionRequestAnswer>;
+});
+
+/** Who a request is about. The account is null if it was made before requests said so. */
+async function requestedAccount(c: Context<Env>, id: string) {
+  const db = c.get("db");
+  const request = await db.getDeletionRequest(id);
+  if (!request) return null;
+  const { email, clerkUserId } = request;
+  if (!clerkUserId) return { email, account: null };
+  const saved = await db.describeAccount(clerkUserId);
+  const isAdmin = allowlist(c.env).has(clerkUserId) || !!saved?.isAdmin;
+  return { email, account: { clerkUserId, saved, isAdmin } };
+}
+
+const UNKNOWN_ACCOUNT = "This request doesn't say which account it's about";
+
+admin.get("/deletion-requests/:id/account", async (c) => {
+  const found = await requestedAccount(c, c.req.param("id"));
+  if (!found) return c.text("Not found", 404);
+  if (!found.account) return c.text(UNKNOWN_ACCOUNT, 409);
+  const { saved, isAdmin } = found.account;
+  return c.json({
+    isAdmin,
+    saved: saved && {
+      email: saved.email,
+      createdAt: saved.createdAt,
+      scores: saved._count.records,
+      goals: saved._count.goals,
+      apiKeys: saved._count.apiKeys,
+      badgePictures: saved._count.badgeSamples,
+    },
+  }) satisfies Answer<AccountToDelete>;
+});
+
+admin.post("/deletion-requests/:id/delete-account", zValidator("json", DeleteAccountInputSchema), async (c) => {
+  const id = c.req.param("id");
+  const found = await requestedAccount(c, id);
+  if (!found) {
+    // Asked again because the answer got lost: say how it went.
+    if (await c.get("db").wasDeletedThrough(id)) {
+      return c.json({ signIn: "deleted", data: "deleted" }) satisfies Answer<DeleteAccountAnswer>;
+    }
+    return c.text("Not found", 404);
+  }
+  if (!found.account) return c.text(UNKNOWN_ACCOUNT, 409);
+  const { clerkUserId, isAdmin } = found.account;
+  if (isAdmin) return c.text("Admin accounts can't be deleted", 409);
+  if (c.req.valid("json").email.toLowerCase() !== found.email.trim().toLowerCase()) {
+    return c.text("That isn't the address in the request", 400);
+  }
+
+  // The sign-in goes first: if that fails, nothing has changed yet for the person.
+  const signIn = await deleteSignIn(clerkUserId, c.env.CLERK_SECRET_KEY);
+  let data: DeleteAccountAnswer["data"] = "kept";
+  if (signIn !== "failed") {
+    try {
+      data = (await c.get("db").deleteAccount(clerkUserId, id)) ? "deleted" : "missing";
+    } catch (err) {
+      console.error(`[admin] Couldn't delete the data of userId=${clerkUserId}:`, err);
+      data = "failed";
+    }
+  }
+  audit(c, "account.delete", { requestId: id, clerkUserId, signIn, data });
+  return c.json({ signIn, data }) satisfies Answer<DeleteAccountAnswer>;
 });
 
 // ── Badge samples (Badge Lab) ─────────────────────────────────────────────

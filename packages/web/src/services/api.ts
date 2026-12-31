@@ -7,9 +7,11 @@ import {
   SetUserOverrideInputSchema,
   SetUserAdminInputSchema,
   CreateDeletionRequestInputSchema,
+  DeleteAccountInputSchema,
   CreateBadgeSampleInputSchema,
   SetGoalInputSchema,
   UpdateRecordInputSchema,
+  type AccountToDelete,
   type ApiKeyInfo,
   type BarChoice,
   type BulkUpsertAnswer,
@@ -18,6 +20,7 @@ import {
   type CreateApiKeyAnswer,
   type CreateBadgeSampleAnswer,
   type CreateDeletionRequestAnswer,
+  type DeleteAccountAnswer,
   type CreateRecordAnswer,
   type DeleteAllRecordsAnswer,
   type DeleteBadgeSamplesAnswer,
@@ -296,6 +299,23 @@ export function adminDismissDeletionRequest(
   })
 }
 
+/** What deleting the account behind a request would delete. */
+export function adminGetAccountToDelete(id: string, authorizationHeader: Authorization): Promise<AccountToDelete> {
+  return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}/account`, authorizationHeader)
+}
+
+/** Deletes it for good. `email` is the request's address, typed by the admin. */
+export async function adminDeleteAccount(
+  id: string,
+  email: string,
+  authorizationHeader: Authorization,
+): Promise<DeleteAccountAnswer> {
+  return adminFetch(`/admin/deletion-requests/${encodeURIComponent(id)}/delete-account`, authorizationHeader, {
+    method: 'POST',
+    body: JSON.stringify(validateBody(DeleteAccountInputSchema, { email })),
+  })
+}
+
 // ── Badge samples (opt-in, from the screen tracker) ────────────────────────
 
 async function meFetch<T>(path: string, authorizationHeader: Authorization, options: RequestOptions = {}): Promise<T> {
@@ -373,7 +393,7 @@ async function adminFetch<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   if (!authorizationHeader) {
-    throw new Error('Missing authorization header')
+    throw withStatus(401, 'Missing authorization header')
   }
   const apiBase = requireApiBaseUrl()
   const response = await fetch(`${apiBase}${path}`, {
@@ -386,7 +406,7 @@ async function adminFetch<T>(
   })
 
   if (!response.ok) {
-    throw new Error(`Admin request failed: ${response.status}`)
+    throw withStatus(response.status, `Admin request failed: ${response.status}`)
   }
 
   return response.json()

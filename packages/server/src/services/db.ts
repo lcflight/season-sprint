@@ -1,6 +1,7 @@
 import { createD1Adapter } from "./d1Adapter";
 import { Prisma, PrismaClient } from "../generated/prisma";
 import type { BarChoice, CreateBadgeSampleInput, GameMode } from "@season-sprint/shared";
+import { HTTPException } from "hono/http-exception";
 import { isPlaceholder } from "../getEmail";
 
 /** What is read of a score. The routes check `mode` and `bar` before they're saved; to Prisma they're any text. */
@@ -40,6 +41,10 @@ async function orNull<T>(write: Promise<T>): Promise<T | null> {
 /** A date as Prisma writes it, for SQL of our own. */
 const sqlDate = (date: Date) => date.toISOString().replace("Z", "+00:00");
 
+/** For somebody whose account was deleted while their sign-in still worked. */
+const accountDeleted = () => new HTTPException(401, { message: "This account was deleted" });
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Records are keyed by day, stored as midnight UTC. */
 function startOfDay(date: Date): Date {
   const day = new Date(date);
@@ -63,13 +68,20 @@ export class DbService {
     const where = { clerkUserId };
     let user = await this.prisma.user.findUnique({ where });
     if (!user) {
-      try {
-        return await this.prisma.user.create({ data: { clerkUserId, email: userEmail } });
-      } catch (e) {
-        // Another request of this new account got there first.
-        user = isUniqueViolation(e) ? await this.prisma.user.findUnique({ where }) : null;
-        if (!user) throw e;
-      }
+      // Checking for a deleted account and creating this one has to be one statement:
+      // the account could be deleted in between. On a conflict, another request of this
+      // new account got there first.
+      await this.d1
+        .prepare(
+          `INSERT INTO "User" ("id", "clerkUserId", "email", "createdAt", "updatedAt")
+           SELECT ?1, ?2, ?3, ?4, ?4
+           WHERE NOT EXISTS (SELECT 1 FROM "DeletedAccount" WHERE "clerkUserId" = ?2)
+           ON CONFLICT ("clerkUserId") DO NOTHING`
+        )
+        .bind(crypto.randomUUID(), clerkUserId, userEmail, sqlDate(new Date()))
+        .run();
+      user = await this.prisma.user.findUnique({ where });
+      if (!user) throw accountDeleted();
     }
     // Only fill in a missing address here. One that changed comes in through
     // setUserEmail, and this one may be from just before that.
@@ -473,6 +485,7 @@ export class DbService {
   // ── Deletion requests ────────────────────────────────────────────────────
 
   async createDeletionRequest(clerkUserId: string, email: string, reason?: string) {
+    if (await this.prisma.deletedAccount.findUnique({ where: { clerkUserId } })) throw accountDeleted();
     return await this.prisma.deletionRequest.create({
       data: { clerkUserId, email, reason },
       select: { id: true, email: true, reason: true, createdAt: true },
@@ -483,6 +496,60 @@ export class DbService {
     return await this.prisma.deletionRequest.findMany({
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  async getDeletionRequest(id: string) {
+    return await this.prisma.deletionRequest.findUnique({ where: { id } });
+  }
+
+  /** An account and how much it holds, or null if it never saved anything. */
+  async describeAccount(clerkUserId: string) {
+    return await this.prisma.user.findUnique({
+      where: { clerkUserId },
+      select: {
+        email: true,
+        isAdmin: true,
+        createdAt: true,
+        _count: { select: { records: true, goals: true, apiKeys: true, badgeSamples: true } },
+      },
+    });
+  }
+
+  /**
+   * Deletes an account with everything it holds and its deletion requests, and makes sure
+   * it can't be made again: all of it or nothing. Never an admin's. Returns whether there
+   * was an account.
+   */
+  async deleteAccount(clerkUserId: string, requestId: string): Promise<boolean> {
+    const now = Date.now();
+    const [, , deleted] = await this.d1.batch([
+      this.d1
+        .prepare(`DELETE FROM "DeletedAccount" WHERE "deletedAt" < ?`)
+        .bind(sqlDate(new Date(now - DAY_MS))),
+      this.d1
+        .prepare(
+          `INSERT INTO "DeletedAccount" ("clerkUserId", "requestId", "deletedAt")
+           SELECT ?1, ?2, ?3
+           WHERE NOT EXISTS (SELECT 1 FROM "User" WHERE "clerkUserId" = ?1 AND "isAdmin")
+           ON CONFLICT ("clerkUserId") DO NOTHING`
+        )
+        .bind(clerkUserId, requestId, sqlDate(new Date(now))),
+      // The scores, goals, API keys, badge pictures and overrides go with it.
+      this.d1.prepare(`DELETE FROM "User" WHERE "clerkUserId" = ? AND NOT "isAdmin" RETURNING "id"`).bind(clerkUserId),
+      this.d1
+        .prepare(
+          `DELETE FROM "DeletionRequest" WHERE "clerkUserId" = ?1
+           AND NOT EXISTS (SELECT 1 FROM "User" WHERE "clerkUserId" = ?1)`
+        )
+        .bind(clerkUserId),
+    ]);
+    if (await this.isUserAdmin(clerkUserId)) throw new Error("became an admin meanwhile");
+    return deleted.results.length > 0;
+  }
+
+  /** Whether an account was deleted through this request, in the last day or so. */
+  async wasDeletedThrough(requestId: string): Promise<boolean> {
+    return (await this.prisma.deletedAccount.count({ where: { requestId } })) > 0;
   }
 
   async dismissDeletionRequest(id: string): Promise<boolean> {

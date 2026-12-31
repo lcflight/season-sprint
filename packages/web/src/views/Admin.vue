@@ -95,10 +95,16 @@
         <div class="deletion-head">
           <span class="user-email">{{ r.email }}</span>
           <span class="deletion-date">{{ new Date(r.createdAt).toLocaleDateString() }}</span>
+          <button v-if="r.clerkUserId" class="btn-ghost delete-account-open" type="button" @click="deleting = r">
+            Delete account…
+          </button>
           <button class="btn-ghost" type="button" @click="dismissRequest(r)"> Mark handled </button>
         </div>
         <p v-if="r.clerkUserId" class="muted">
           Account: <span class="mono">{{ r.clerkUserId }}</span>
+        </p>
+        <p v-else class="muted">
+          From before requests said which account they're about, so it can't be deleted here. Ask them to send it again.
         </p>
         <p v-if="r.reason" class="deletion-reason">{{ r.reason }}</p>
       </div>
@@ -109,6 +115,14 @@
         </button>
       </p>
     </div>
+
+    <DeleteAccountModal
+      v-if="deleting"
+      :key="deleting.id"
+      :request="deleting"
+      @close="deleting = null"
+      @deleted="forgetRequests(deleting.clerkUserId)"
+    />
   </section>
 </template>
 
@@ -119,6 +133,7 @@ export default { name: 'AdminView' }
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import DeleteAccountModal from '@/components/modals/DeleteAccountModal.vue'
 import { useFlags } from '@/composables/useFlags'
 import {
   getAuthorizationHeader,
@@ -143,6 +158,8 @@ const searchEmail = ref('')
 const searched = ref(false)
 const error = ref('')
 const deletionRequests = ref<DeletionRequestInfo[] | null>()
+// The request whose account is about to be deleted.
+const deleting = ref<DeletionRequestInfo | null>(null)
 const emptyText = (list: unknown[] | null | undefined, none: string) =>
   list ? none : list === null ? "Couldn't load." : 'Loading…'
 
@@ -259,6 +276,11 @@ async function dismissRequest(request: DeletionRequestInfo) {
     await adminDismissDeletionRequest(request.id, await auth())
     deletionRequests.value = deletionRequests.value!.filter((r) => r.id !== request.id)
   })
+}
+
+/** Their account is gone, and the server has removed all their requests. */
+function forgetRequests(clerkUserId: string | null) {
+  deletionRequests.value = deletionRequests.value!.filter((r) => r.clerkUserId !== clerkUserId)
 }
 
 // The flags, and with them who is an admin, may come in after the page has opened.
@@ -387,9 +409,17 @@ watch(
 }
 .deletion-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.deletion-head .user-email {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.delete-account-open {
+  color: var(--danger);
 }
 .deletion-date {
   font-size: 12px;

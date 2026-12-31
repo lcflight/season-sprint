@@ -33,3 +33,36 @@ export interface CreateDeletionRequestAnswer {
 export interface DismissDeletionRequestAnswer {
   dismissed: boolean;
 }
+
+/** GET /admin/deletion-requests/:id/account answer: what deleting it would delete. */
+export interface AccountToDelete {
+  /** Admin accounts aren't deleted. */
+  isAdmin: boolean;
+  /** What is saved here, or null if they never saved anything. They can still sign in. */
+  saved: {
+    /** Usually the request's, unless it changed since. */
+    email: string;
+    createdAt: string;
+    scores: number;
+    goals: number;
+    apiKeys: number;
+    badgePictures: number;
+  } | null;
+}
+
+/** POST /admin/deletion-requests/:id/delete-account body: the request's address, typed by the admin. */
+export const DeleteAccountInputSchema = z.object({
+  email: z.string().trim().min(1).max(320),
+});
+export type DeleteAccountInput = z.infer<typeof DeleteAccountInputSchema>;
+
+/**
+ * POST /admin/deletion-requests/:id/delete-account answer. The sign-in goes first; if
+ * that fails, the data is kept. Once neither failed, the request is gone too.
+ */
+export interface DeleteAccountAnswer {
+  /** "missing": there was none, for example because an earlier try removed it. */
+  signIn: "deleted" | "missing" | "failed";
+  /** "kept": not tried, as the sign-in is still there. */
+  data: "deleted" | "missing" | "failed" | "kept";
+}
