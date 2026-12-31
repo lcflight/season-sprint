@@ -202,6 +202,8 @@ export default {
     ctx: ExecutionContext
   ) {
     ctx.waitUntil(scrapeAndStore(env.D1));
-    ctx.waitUntil(deleteDueAccounts(env, new DbService(env.D1)));
+    const db = new DbService(env.D1);
+    ctx.waitUntil(deleteDueAccounts(env, db));
+    ctx.waitUntil(db.forgetDeletedAccounts());
   },
 };

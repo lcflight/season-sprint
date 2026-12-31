@@ -186,13 +186,6 @@ describe("a sign-in that still works for a moment", () => {
     expect((await saveEverything()).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
     expect(await accounts()).toEqual(["bob", "dora"]);
   });
-
-  it("is forgotten with the next deletion a day later", async () => {
-    await remove(await ask("ann"));
-    await d1.exec(`UPDATE "DeletedAccount" SET "deletedAt" = '2026-01-01T00:00:00.000+00:00'`);
-    await remove(await ask("bob"), "bob@example.com");
-    expect((await d1.prepare('SELECT "clerkUserId" AS id FROM "DeletedAccount"').all()).results).toEqual([{ id: "bob" }]);
-  });
 });
 
 it("says that it's done when asked again because the answer got lost", async () => {
@@ -450,6 +443,15 @@ describe("people deleting their own account", () => {
     await expectUntouched();
     await endWait();
     expect(await answer(await remove(id))).toEqual({ signIn: "deleted", data: "deleted", emailed: false });
+  });
+
+  it("forgets a deleted account's ID after a day, and not sooner", async () => {
+    const left = async () => (await d1.prepare('SELECT "clerkUserId" AS id FROM "DeletedAccount" ORDER BY 1').all()).results.map((r) => r.id);
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString().replace("Z", "+00:00");
+    await d1.prepare(`INSERT INTO "DeletedAccount" ("clerkUserId", "requestId", "deletedAt") VALUES ('old', 'r1', ?), ('recent', 'r2', ?)`)
+      .bind(hoursAgo(25), hoursAgo(23)).run();
+    await runJob();
+    expect(await left()).toEqual(["recent"]);
   });
 
   describe("emails", () => {

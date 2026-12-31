@@ -26,8 +26,9 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
       <ul>
         <li>
           <strong>Account information.</strong> When you sign in, our authentication provider, Clerk, collects your
-          email address to send a one-time sign-in code and to maintain your session. We store your email and,
-          optionally, a display name against your account.
+          email address to send you one-time codes and to maintain your session. You can also sign in with a password.
+          Clerk handles it, and we never see it. We store your email and, optionally, a display name against your
+          account.
         </li>
         <li>
           <strong>Season records you enter.</strong> The dates and point totals you log to track your season progress,
@@ -115,6 +116,15 @@ import { DELETION_WAIT_DAYS } from '@season-sprint/shared'
           goals, API keys, and shared badge pictures. Until then you can keep using it, and cancel the deletion.
         </li>
       </ol>
+      <p>
+        For up to 2 days after that, we keep the ID that Clerk gave your account and when it was deleted, so that a
+        browser that's still signed in can't make the account again. That ID can also be in our server's logs, which
+        Cloudflare keeps for up to 7 days.
+      </p>
+      <p>
+        Backups of our database can still hold your data for up to 30 days after it's deleted. We only use them to
+        repair the database if something goes wrong.
+      </p>
       <p>
         Standard infrastructure request logs kept by our hosting providers, Cloudflare and Render (e.g. IP address and
         timestamp of requests — see "Where your data is stored" above), are not covered by this process and age out per

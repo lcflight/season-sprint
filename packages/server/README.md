@@ -138,8 +138,8 @@ pnpm run test
 # 4. Apply locally
 pnpm wrangler d1 migrations apply season-sprint-dev --local
 
-# 5. Back up the live database, then apply there
-pnpm wrangler d1 export season-sprint-dev --remote --output <a file outside this repo>
+# 5. Note the live database's restore point (the bookmark it prints), then apply there
+pnpm wrangler d1 time-travel info season-sprint-dev
 pnpm wrangler d1 migrations apply season-sprint-dev --remote
 ```
 
@@ -155,8 +155,20 @@ pnpm wrangler d1 migrations apply season-sprint-dev --remote
   in every table, and fails if any disappear.
 
 Deploying doesn't run migrations. If new code needs a new table or column, apply
-the migration **before** merging the code. The backup holds users' email
-addresses, so keep it private and never commit it.
+the migration **before** merging the code.
+
+### If a migration goes wrong
+
+Cloudflare can put the live database back to any minute of the last 30 days. This
+overwrites it: everything saved since then is lost.
+
+```bash
+pnpm wrangler d1 time-travel restore season-sprint-dev --bookmark=<the bookmark from step 5>
+```
+
+**Don't export the live database to a file.** It holds people's email addresses, and the
+privacy policy promises that copies of deleted accounts are gone after 30 days.
+Cloudflare drops its own history by then; nothing does that for a file.
 
 ## Deployment
 

@@ -19,6 +19,10 @@ policy itself, not a summary from memory. It matters most when a change:
 - shows somebody's data to other people, admins included
 - changes the screen tracker, badge pictures, sign-in, emails or API keys
 
+**Never save live data on a computer**, such as an export of the live database. The policy
+promises that copies of deleted accounts are gone after 30 days, and only Cloudflare's own
+history (D1 Time Travel) does that by itself.
+
 **If they don't match, stop and ask the developer** before going on with that part. Say
 what the policy promises (quote it), what the code does or would do, and the two ways out:
 
