@@ -36,6 +36,12 @@ const rankedEnabled = computed(() => !!flags.ranked)
       <ApiKeysPanel />
     </section>
 
+    <section class="settings-card">
+      <h2 class="card-title">Account</h2>
+      <p class="card-desc">Deletes your sign-in, scores and everything else after a few days' wait.</p>
+      <router-link class="about-link" to="/delete-account">Delete account…</router-link>
+    </section>
+
     <!-- The app layout has no page footer, so its contents live here. -->
     <section v-if="isApp" class="settings-card">
       <h2 class="card-title">About</h2>
