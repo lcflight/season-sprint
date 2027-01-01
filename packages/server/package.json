@@ -15,7 +15,7 @@
     "@clerk/hono": "^1.0.9",
     "@hono/zod-validator": "^0.9.3",
     "@prisma/adapter-d1": "^6.19.3",
-    "@prisma/client": "^6.19.3",
+    "@prisma/client": "^7.10.1",
     "@season-sprint/shared": "workspace:*",
     "dotenv": "^17.4.2",
     "hono": "^4.13.28",
