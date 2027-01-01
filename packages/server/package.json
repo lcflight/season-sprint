@@ -27,7 +27,7 @@
     "globals": "^16.5.0",
     "jiti": "^2.7.0",
     "miniflare": "^5.20261217.1",
-    "prisma": "^6.19.3",
+    "prisma": "^8.0.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^4.1.12",
